@@ -1,4 +1,7 @@
+import type { AnswerMark } from './answers'
+import type { DecideAct, DecideShort } from './decide'
 import { LEAD_GOAL_MAX } from './lead/plan'
+import { ROOM_TEXT_MAX } from './rooms'
 
 /**
  * M1260. WHAT THE MENU BAR PANEL AND THE APP'S OWN WINDOW SAY TO EACH OTHER.
@@ -27,6 +30,8 @@ export interface QuickWait {
   place: QuickPlace
   /** A plan that has not been started. It can be read and started from here. */
   plan?: QuickPlan
+  /** M1261. It can be looked at and answered from here: its id at the door for that (`shared/decide.ts`). */
+  decide?: string
 }
 export interface QuickPlan {
   draftId: string
@@ -57,14 +62,25 @@ export interface QuickNews {
   view: QuickView | null
 }
 
+/** M1261. What may be answered from the panel. Anything else is answered in the app. */
+export const QUICK_ACTS = ['accept', 'send-back', 'allow', 'deny'] as const satisfies readonly DecideAct[]
+export type QuickAct = (typeof QUICK_ACTS)[number]
+/** One thing that waits, read a moment ago. `key` is good for one answer, about exactly this. */
+export interface QuickLook { short: DecideShort; key: string }
+/** What the lead answered. `said` is whole sentences; each card is a way to check them. */
+export interface QuickTold { asked: string; said: string; cards: { id: string; title: string; line: string; mark: AnswerMark; place: QuickPlace }[] }
+
 export type QuickAsk =
-  /** A new room. `folder` is the repository that was on the panel: another one by then is refused. */
-  | { kind: 'say'; text: string; folder: string }
+  /** A question is answered. Anything else is a new room, in `folder`: the repository that was on the panel, and another one by then is refused. Absent: the app asks for it. */
+  | { kind: 'say'; text: string; folder?: string }
   /** The words go to the app's own prompt bar, and the app comes forward: it can ask for what the panel cannot. */
   | { kind: 'hand'; text: string }
   | { kind: 'begin'; draftId: string; version: string }
   | { kind: 'go'; place: QuickPlace }
-export type QuickAnswer = { ok: true; said: string } | { ok: false; reason: string }
+  /** These two are main's own, through the door for answers from outside the window. */
+  | { kind: 'look'; id: string }
+  | { kind: 'decide'; key: string; act: QuickAct; words?: string }
+export type QuickAnswer = { ok: true; said: string; /** The app has something to ask, so it comes forward. */ open?: true; told?: QuickTold; look?: QuickLook } | { ok: false; reason: string }
 
 /** Main to the app's window. `watch`: somebody is looking at the panel, or has stopped. */
 export type QuickToWindow = { kind: 'watch'; on: boolean } | /** Whether nobody sees that window. */ { kind: 'away'; on: boolean } | QuickAsk
@@ -78,7 +94,7 @@ export interface QuickPanelState {
   stayed: boolean
 }
 
-/** All the panel can do: hear where things stand, ask for four things, close itself and say how tall it is. */
+/** All the panel can do: hear where things stand, ask for a few things, close itself and say how tall it is. */
 export interface QuickBridge {
   hello(): Promise<QuickPanelState>
   ask(ask: QuickAsk): Promise<QuickAnswer>
@@ -90,6 +106,9 @@ export interface QuickBridge {
 }
 
 export const QUICK_TEXT_MAX = LEAD_GOAL_MAX
+export const QUICK_BACK_MAX = ROOM_TEXT_MAX
+/** An id at that door is two others, written out. */
+const DOOR_ID_MAX = 2000
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const id = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= 200
@@ -109,10 +128,18 @@ export function parseQuickAsk(v: unknown): QuickAsk | null {
   if (!isRecord(v)) return null
   if (v.kind === 'say') {
     if (typeof v.text !== 'string' || v.text.trim() === '' || v.text.length > QUICK_TEXT_MAX) return null
+    if (v.folder === undefined) return { kind: 'say', text: v.text }
     return typeof v.folder === 'string' && v.folder !== '' && v.folder.length <= 4096 ? { kind: 'say', text: v.text, folder: v.folder } : null
   }
   if (v.kind === 'hand') return typeof v.text === 'string' && v.text.length <= QUICK_TEXT_MAX ? { kind: 'hand', text: v.text } : null
   if (v.kind === 'begin') return id(v.draftId) && id(v.version) ? { kind: 'begin', draftId: v.draftId, version: v.version } : null
   if (v.kind === 'go') { const place = parsePlace(v.place); return place === null ? null : { kind: 'go', place } }
+  if (v.kind === 'look') return typeof v.id === 'string' && v.id !== '' && v.id.length <= DOOR_ID_MAX ? { kind: 'look', id: v.id } : null
+  if (v.kind === 'decide') {
+    const act = QUICK_ACTS.find((a) => a === v.act)
+    if (!id(v.key) || act === undefined) return null
+    if (act !== 'send-back') return { kind: 'decide', key: v.key, act }
+    return typeof v.words === 'string' && v.words.trim() !== '' && v.words.length <= QUICK_BACK_MAX ? { kind: 'decide', key: v.key, act, words: v.words } : null
+  }
   return null
 }

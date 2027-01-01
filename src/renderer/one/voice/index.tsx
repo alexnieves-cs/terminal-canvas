@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { QuickAnswer, QuickAsk, QuickView } from '@shared/voice'
 import { themeAt } from '@renderer/eight/environment'
+import { useApprovals } from '@renderer/chat/chat-store'
+import { readHere } from '../answers/ask-lead'
+import { sayToLead } from '../answers/say'
 import type { OneEngine, Part, PartProps } from '../contract'
 import { useFloor } from '../floor/use-floor'
 import { roomNameFrom } from '../lead/desk'
 import { deskFor, useDesk } from '../lead/desk-for'
 import { useLikelyFolder } from '../lead/say'
 import { unsentOf } from '../lead/unsent'
+import { decideList } from '../proof/decide-list'
 import { useRooms } from '../use-rooms'
 import { setAway } from './away'
-import { goesOn, quickView, versionOf } from './view'
+import { goesOn, quickView, toldOf, versionOf } from './view'
 
 /**
  * M1260. THIS WINDOW'S HALF OF THE MENU BAR PANEL. The panel has no rooms and no
@@ -48,7 +52,10 @@ function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickVi
   const desk = useDesk(deskFor(engine))
   const folder = useLikelyFolder(engine, true, desk.folder)
   const look = useLook()
-  const view = useMemo(() => quickView({ floor, outside, desk, folder, ...look, titleOf: (id) => engine.workItems.find((w) => w.id === id)?.title }), [floor, outside, desk, folder, look, engine.workItems])
+  // What can be answered from outside the window, by the same list its door reads.
+  const rooms = useRooms(engine.rooms), approvals = useApprovals()
+  const items = useMemo(() => decideList(engine, rooms ?? []).items, [engine, rooms, floor, approvals])
+  const view = useMemo(() => quickView({ floor, outside, desk, folder, items, ...look, titleOf: (id) => engine.workItems.find((w) => w.id === id)?.title }), [floor, outside, desk, folder, items, look, engine.workItems])
   const key = JSON.stringify(view)
   const latest = useRef(view)
   latest.current = view
@@ -74,6 +81,12 @@ async function answer({ engine, go }: PartProps, seen: QuickView | null, ask: Qu
   const desk = deskFor(engine)
   switch (ask.kind) {
     case 'say': {
+      // A question is never work, and it starts nothing. What is one, the lead's own reading says.
+      if (readHere(engine, { level: 'floor' }, ask.text).kind !== 'work') {
+        const s = await sayToLead(engine, { text: ask.text })
+        return s.kind === 'answer' ? { ok: true, said: '', told: toldOf(ask.text, s.said, s.cards) } : s.kind === 'refused' ? no(s.reason) : { ok: true, said: 'It has a room' }
+      }
+      if (ask.folder === undefined) { unsentOf(engine.workspaceId).back([ask.text], []); go({ level: 'floor' }); return { ok: true, said: '', open: true } }
       // The panel is a page: what it may start work in is a repository this window offered it, and no other path.
       if (seen?.folder?.path !== ask.folder) return no('The repository is another one now. Look which, and press Start again')
       const made = await desk.ask({ goal: ask.text, folder: ask.folder, rule: 'ask' })
@@ -93,5 +106,7 @@ async function answer({ engine, go }: PartProps, seen: QuickView | null, ask: Qu
     case 'go':
       go(ask.place)
       return { ok: true, said: '' }
+    // Main answers these itself, through the door for them.
+    case 'look': case 'decide': return no('That is not answered here')
   }
 }

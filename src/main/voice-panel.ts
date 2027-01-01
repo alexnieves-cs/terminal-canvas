@@ -2,10 +2,11 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, type IpcMainEvent, type IpcMainInvokeEvent, type Rectangle, type WebContents } from 'electron'
 import { IPC, IPC_EVENTS } from '../shared/ipc-contract'
-import { parseQuickAsk, type QuickAnswer, type QuickAsk, type QuickNews, type QuickPanelState, type QuickToWindow } from '../shared/voice'
+import { parseQuickAsk, QUICK_ACTS, type QuickAnswer, type QuickAsk, type QuickNews, type QuickPanelState, type QuickToWindow } from '../shared/voice'
 import { PANEL } from '../shared/voice-channels'
 import { oneZoomOpen, type OneSettings } from './bootstrap/one-window'
 import { requestFromRendererWith } from './ipc'
+import type { Decide } from './decide'
 import { besideTheApp, hidesInstead, panelBox, PANEL_WIDTH } from './voice-place'
 
 /**
@@ -25,6 +26,8 @@ export interface VoicePanelDeps {
   /** Make the app's window without showing it. */
   openHidden: () => void
   settings: OneSettings
+  /** M1261. The one way to answer from outside the window. */
+  decide: Decide
   /** Where the menu bar item is, or null when it is nowhere on screen. */
   tray: () => Rectangle | null
   /** Holds one fact: that the person has been told a closed window goes on working. */
@@ -42,6 +45,8 @@ export interface VoicePanel {
 /** How long a starting app is waited for, and then an answer from it. */
 const READY_MS = 30_000
 const ANSWER_MS = 20_000
+/** A question the record does not answer by itself goes to a planner, which has a minute of its own. */
+const SAY_MS = 90_000
 /** "Your rooms go on" is on the screen without having been asked for, so it goes by itself. */
 const STAYED_MS = 9000
 /** A press on the menu bar item takes the keyboard from the panel first, which puts it away. The click that follows is that same press. */
@@ -65,6 +70,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let stayedTimer: ReturnType<typeof setTimeout> | null = null
   const waiters = new Set<() => void>()
   const asking = new Map<string, Promise<QuickAnswer>>()
+  const door = deps.decide.for('the menu bar', QUICK_ACTS)
 
   const appWindow = (): BrowserWindow | null => { const w = deps.window(); return w === null || w.isDestroyed() ? null : w }
   const open = (): boolean => panel !== null && !panel.isDestroyed() && panel.isVisible()
@@ -72,8 +78,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   const state = (): QuickPanelState => ({ app: read() ? 'here' : late ? 'stuck' : 'opening', view: news?.view ?? null, stayed })
   const tell = (): void => { if (panel !== null && !panel.isDestroyed()) panel.webContents.send(PANEL.STATE, state()) }
 
-  const toWindow = (wc: WebContents, ask: QuickToWindow): Promise<QuickAnswer> => requestFromRendererWith<QuickAnswer, QuickToWindow>(wc, IPC_EVENTS.QUICK_ASK, ask,
-    { ok: false, reason: 'The app has not answered yet. Open it to see whether that went through before you ask again' }, ANSWER_MS)
+  const toWindow = (wc: WebContents, ask: QuickToWindow, ms = ANSWER_MS): Promise<QuickAnswer> => requestFromRendererWith<QuickAnswer, QuickToWindow>(wc, IPC_EVENTS.QUICK_ASK, ask,
+    { ok: false, reason: 'The app has not answered yet. Open it to see whether that went through before you ask again' }, ms)
   /** The rooms are worked out for the panel only while somebody looks at it, or waits for an answer. */
   function watch(again = false): void {
     const on = open() || asking.size > 0
@@ -153,8 +159,10 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (late && ask.kind === 'go') { if (appWindow() === null) openHidden(); forward(); return { ok: true, said: '' } }
     const win = await ready()
     if (win === null) return { ok: false, reason: 'The app has not opened its rooms. Open Terminal Canvas and look there' }
-    const answer = await toWindow(win.webContents, ask)
-    if (answer.ok && (ask.kind === 'go' || ask.kind === 'hand')) forward()
+    if (ask.kind === 'look') { const r = await door.show(ask.id); return r.ok ? { ok: true, said: '', look: { short: r.short, key: r.key } } : { ok: false, reason: r.reason } }
+    if (ask.kind === 'decide') { const r = await door.answer(ask.key, ask.act, ask.words); return r.ok ? { ok: true, said: r.said } : { ok: false, reason: r.reason } }
+    const answer = await toWindow(win.webContents, ask, ask.kind === 'say' ? SAY_MS : ANSWER_MS)
+    if (answer.ok && (ask.kind === 'go' || ask.kind === 'hand' || answer.open === true)) forward()
     return answer
   }
   /** The same ask again before the first is answered is one ask: two presses must not make two rooms. */
