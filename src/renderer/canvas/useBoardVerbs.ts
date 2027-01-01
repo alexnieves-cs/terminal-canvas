@@ -1,4 +1,4 @@
-import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
+import { ANOTHER_WORKSPACE, FOLDER_COMING, sameWorkspace } from './same-workspace'
 import { useCallback, useMemo, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import type { PlaceFn } from './place-new'
 import {
@@ -279,7 +279,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     const repo = item.key === undefined ? null : repoOfKey(item.key)
     // M1408. The lane is made under this id, so the card names it first: left for another workspace in the middle of it,
     // the next start finds the same lane and does not make a second.
-    if (item.panelId === undefined) patch({ panelId: chatId })
+    if (item.panelId === undefined) patch({ panelId: chatId, note: FOLDER_COMING })
     const lane = await window.canvas.board.lane({ itemId, chatPanelId: chatId, teammateId, ...(repo === null ? {} : { repo }), ...(root === undefined ? {} : { root }) })
     if (!same()) return moved
     if (lane.kind === 'refused') { patch({ panelId: item.panelId, note: lane.reason }); return { kind: 'refused', reason: lane.reason } }
@@ -422,7 +422,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       patch({ note: `the lane and the conversation are ready, but the first message was refused: ${notSent}` })
       return { kind: 'refused', reason: notSent }
     }
-    patch({ note: undefined })
+    if (same()) patch({ note: undefined })
     // M300. The dispatch is RECORDED once it has actually happened — after the
     // lane, the conversation and the first send all landed. Every refusal
     // above returns before this line, because a row written when an action was
@@ -498,7 +498,9 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     const primary = primarySeat(preset)
     if (primary === undefined) return { kind: 'refused', reason: `the ${preset.label} arrangement names no primary seat` }
 
+    const same = sameWorkspace(switchesRef), moved: StartWorkOutcome = { kind: 'refused', reason: ANOTHER_WORKSPACE }
     const started = await dispatchWorkItem(itemId, teammateId, root, { preset: presetId, role: primary.role })
+    if (!same()) return moved
     if (started.kind === 'refused') return started
     const primaryId = started.panelId
     const anchor = panelsRef.current.find((p) => p.rect.id === primaryId)
@@ -556,6 +558,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
         nextIdRef.current = seedAfter([laneId], nextIdRef.current)
         const repo = item.key === undefined ? null : repoOfKey(item.key)
         const lane = await window.canvas.board.lane({ itemId, chatPanelId: laneId, teammateId, root, ...(repo === null ? {} : { repo }) })
+        if (!same()) { undoCreated(); return moved }
         if (lane.kind === 'refused') { undoCreated(); patchNote(swarmSeatRefusal(seat, lane.reason)); return { kind: 'refused', reason: swarmSeatRefusal(seat, lane.reason) } }
         cwd = lane.path
       }
@@ -564,8 +567,9 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       const sessionId = crypto.randomUUID()
       const mark: SwarmMark = { preset: presetId, role: seat.role }
       const create = await window.canvas.agentSession.create({ id, cwd, sessionId, teammateId, appendSystemPrompt: swarmSystemPrompt(mark, SUPERVISOR_PROMPT) })
+      if (create.kind !== 'refused') createdChats.push(id)
+      if (!same()) { undoCreated(); return moved }
       if (create.kind === 'refused') { undoCreated(); patchNote(swarmSeatRefusal(seat, create.reason)); return { kind: 'refused', reason: swarmSeatRefusal(seat, create.reason) } }
-      createdChats.push(id)
       const chat = { cwd, sessionId, teammateId, swarm: mark, ...(seat.role === 'supervisor' ? { supervisor: true as const } : {}) }
       madePanels.push({ ...makeChatPanel(id, at, 1, chat, { ...(seat.w === undefined ? {} : { w: seat.w }), ...(seat.h === undefined ? {} : { h: seat.h }) }), title: seat.title })
       minted.set(seat.key, id)

@@ -177,7 +177,7 @@ async function boot(): Promise<void> {
   let allPanelIds: string[] = initial.panels.map((p) => p.id)
   try {
     const rows = await asked.workspaces
-    allPanelIds = rows.flatMap((w) => w.panelIds)
+    allPanelIds = rows.flatMap((w) => [...w.panelIds, ...(w.namedByTasks ?? [])])
     allPanelIds = [...allPanelIds, ...await namedInRooms(rows.map((w) => w.id))]
   } catch (error: unknown) {
     // Degrades to the active workspace's ids — the M4b behaviour — or, when only

@@ -512,7 +512,7 @@ export function Canvas({
   })
   // M1020. Running a workflow template, lifted into useInstantiateTemplate.ts at exactly this position.
   useInstantiateTemplate({
-    addToSelection, commitHistory, hostRef, instantiateCountRef, instantiateTemplateRef, mergedRef, nextIdRef, poolTargetsRef, runNodeRef, runsApi, sayRef, selectOnly, setPanels, viewportRef
+    addToSelection, commitHistory, hostRef, instantiateCountRef, instantiateTemplateRef, mergedRef, nextIdRef, poolTargetsRef, runNodeRef, runsApi, sayRef, selectOnly, setPanels, switchesRef, viewportRef
   })
 
   // M507. The layout marks, task membership and the related-item lens, lifted into useTaskLens.ts at exactly this position.

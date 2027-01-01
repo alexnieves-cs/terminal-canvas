@@ -1348,6 +1348,11 @@ const preset = (over = {}) => ({ id: 'u1', name: 'Claude here', cwd: '/tmp', arg
   const ids = res === null ? [] : [...res.allPanelIds].sort()
   ok('91 allPanelIds spans every workspace',
     ids.join() === 'n1,n3,n7', ids.join())
+  // M1408. A task names its conversation before there is a panel for it. A chat of your own that took the name was sent the task.
+  const named = s.activateWorkspace(other, { ...empty, panels: [], workItems: [{ id: 'w1', source: 'typed', title: 'One', state: 'todo', panelId: 'c9', createdAt: 1, updatedAt: 1 }] })
+  ok('layout.ids.1 and what its tasks name, on a switch and at the start',
+    named !== null && named.allPanelIds.includes('c9') && s.workspaces().some((w) => w.namedByTasks.includes('c9')) &&
+      /\.\.\.\(w\.namedByTasks \?\? \[\]\)/.test(readFileSync(join(__dirname, '../src/renderer/main.tsx'), 'utf8')), JSON.stringify(named && named.allPanelIds))
 }
 
 // 92. An unknown id returns null and changes NOTHING — in particular it must

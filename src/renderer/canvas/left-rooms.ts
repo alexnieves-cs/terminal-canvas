@@ -12,6 +12,8 @@ export function sayLeft(): boolean {
   left.said = true
   return true
 }
+/** Another workspace is open: what waits there they have not seen. */
+export function otherRooms(): void { if (left !== null) left.seen = true }
 /** True once for each time they left: what waits now is no news. */
 export function takeSeen(): boolean {
   if (left === null || left.seen) return false

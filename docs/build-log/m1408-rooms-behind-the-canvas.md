@@ -23,6 +23,10 @@ room, and not with every workspace open at once.
   the agent turned up in the other one while its task was given to a second agent. Whoever waits asks after each wait whether
   it is still the same workspace (`same-workspace.ts`); if not, what it opened is closed, and the room starts the task again
   when you are back, in the folder it had begun.
+- A card now names its conversation before its folder is made. Ids for new panels were counted from panels alone, so after a
+  relaunch a chat of your own could get that name, and the room's task was sent to it. What tasks name is counted too, in
+  every workspace, and Focus and Decisions do not take such a card for one whose conversation was closed.
+- An arrangement and a template open several agents in turn, and had the same fault: they land where they were started, or nowhere.
 - A starter caption's undo knows its moment by the state itself, and joining makes every state a new one. They are moved along
   (`joinedState`), or ⌘Z would skip the caption and take back an older edit.
 - The switch is off until the settings are read, which looks the same as "the canvas is in front". Mounting on that would start a
@@ -45,3 +49,5 @@ that the page's stand-in did not give. It has one now. Two window suites were re
 - What waits is said once and then goes. Nothing on the canvas keeps showing that a room waits for you.
 - With every workspace open at once the rooms wait, because no agent can be opened there.
 - A room of another workspace than the open one waits, as it does in the window.
+- Leave for another workspace while the first message is being sent, and the card says it was not sent until you start it again. After
+  a relaunch that start sends it once more.

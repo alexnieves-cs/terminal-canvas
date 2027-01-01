@@ -1859,6 +1859,8 @@ export interface WorkspaceRow {
   id: string
   name: string
   panelIds: string[]
+  /** M1408. Conversations its tasks name, with a panel or not: no new panel takes one of these. */
+  namedByTasks?: string[]
   active: boolean
   /**
    * M337. Present on a shared workspace: the share's id and this person's

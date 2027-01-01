@@ -1,3 +1,4 @@
+import { otherRooms } from './left-rooms'
 import type { Annotation } from '@shared/annotations'
 import type { PersistedStarter } from '@shared/starter'
 import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
@@ -180,6 +181,7 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
       if (transitionRef.current) return false
       transitionRef.current = true
       switchesRef.current += 1
+      otherRooms()
       /**
        * A SWITCH WHILE MERGED LEAVES THE MERGED VIEW FIRST, and it happens
        * HERE rather than in the chord that made it a one-keystroke gesture:

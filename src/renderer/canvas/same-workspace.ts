@@ -12,5 +12,8 @@ export function sameWorkspace(switches: RefObject<number>): () => boolean {
   return () => switches.current === at
 }
 
+/** On a card that names its conversation before its folder is there, so that nobody takes the conversation for a closed one. */
+export const FOLDER_COMING = 'its folder is being made. If nothing is happening, start it again'
+
 /** The refusal. A room's runner tries again when its workspace is open again, and does not count this as a failure. */
 export const ANOTHER_WORKSPACE = 'another workspace was opened while this was starting. Start it again where it belongs'
