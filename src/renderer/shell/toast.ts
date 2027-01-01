@@ -38,7 +38,7 @@ export function notify (request: ToastRequest, restKind?: PillRest['kind']): Toa
   const decision = toastDecision(request, restKind)
   if (decision.kind !== 'show') return decision
   const options = {
-    duration: TOAST_MS[decision.outcome],
+    duration: request.ms ?? TOAST_MS[decision.outcome],
     ...(decision.detail === undefined ? {} : { description: decision.detail })
   }
   // Three calls rather than one with a variant prop, because sonner gives each

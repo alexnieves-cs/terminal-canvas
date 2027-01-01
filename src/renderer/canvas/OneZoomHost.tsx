@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, type JSX, type ReactNode } from '
 import type { OneEngine } from '../one/contract'
 import { isHosted } from '../hosted'
 import { labOn } from '../labs/useLabs'
-import { notifyDone } from '../shell/toast'
+import { notify } from '../shell/toast'
 import { floorStands } from './one-first'
 
 // M1001. Lazy: with the switch off the current app loads none of the new window.
@@ -37,7 +37,7 @@ export function OneZoomHost({ engine }: { engine: Omit<OneEngine, 'rooms'> }): J
   useEffect(() => () => {
     delete document.body.dataset.oneZoom
     // M1407. From here, so that every way to the canvas says it. What hands work on is in the window, and stops with it.
-    if (!labOn('oneZoom')) notifyDone('This is the canvas', `Your rooms give out no new work until you go back: ${isHosted() ? 'Settings, then Show your rooms' : 'View, then Your Rooms'}.`)
+    if (!labOn('oneZoom')) notify({ sentence: 'This is the canvas', outcome: 'done', ms: 8000, detail: `Your rooms give out no new work until you go back: ${isHosted() ? 'Settings, then Show your rooms' : 'View, then Your Rooms'}.` })
   }, [])
   return <Guard><Suspense fallback={null}><OneZoom engine={engine} /></Suspense></Guard>
 }

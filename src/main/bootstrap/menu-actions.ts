@@ -199,7 +199,7 @@ export function createMenuActions(
         // M1407. On a Mac the menu is there with no window, or with one that is hidden while it works: choosing either opens it.
         if (id !== 'labs.oneZoom') return
         if (state.window === null || state.window.isDestroyed()) app.emit('activate')
-        else if (!state.window.isVisible()) state.window.show()
+        else { if (state.window.isMinimized()) state.window.restore(); if (!state.window.isVisible()) state.window.show() }
       },
       onReset: () => {
         unlessOne({ kind: 'reset' }, () => { void confirmReset() })
