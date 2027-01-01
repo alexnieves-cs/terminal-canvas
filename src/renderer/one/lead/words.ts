@@ -2,13 +2,14 @@ import { whenStopped } from '@shared/answers'
 import type { LeadAsk } from '@shared/lead'
 import { handoverOpen, handoverState, orderProblem, type HandoverStage, type Room, type RoomMove, type RoomWork, type WaitingItem } from '@shared/rooms'
 import type { Mark } from '@renderer/eight'
+import type { PlanStep } from '../depth/forms'
 import type { DeskState, Draft } from './desk'
 
 export { ago, money, sentence } from '@shared/answers/words'
 
 /** M1132. What the lead's surfaces say about a room. No React, so a check can read every sentence. */
 
-export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number }
+export interface Step { work: RoomWork; title: string; line: string; mark: Mark; rank: number; /** Somebody is at it now. */ going: boolean }
 
 /** One task of a running plan: what is happening to it now, in one line. `waiting` is `waitingFor`'s answer; `on`: that agent is in a turn, so it has not stopped whatever you asked. */
 export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent: string) => string, titleOf: (itemId: string) => string | undefined, waiting: readonly WaitingItem[], on: (agent: string) => boolean = () => false): Step {
@@ -16,7 +17,7 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   const who = s.agent === undefined ? undefined : nameOf(s.agent)
   const halted = room.stopped !== undefined
   // While the room is stopped nothing is at work, so no row looks as if it were.
-  const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark: halted && who === undefined && (mark === 'build' || mark === 'check') ? 'idle' : mark, rank })
+  const is = (line: string, mark: Mark, rank: number): Step => ({ work, title, line, mark: halted && who === undefined && (mark === 'build' || mark === 'check') ? 'idle' : mark, rank, going: rank === 1 && who !== undefined && (!halted || (s.agent !== undefined && on(s.agent))) })
   if (s.stage === 'accepted') return is(s.accepted?.by === 'you' ? 'You accepted it' : s.accepted?.by === 'rule' ? 'Accepted under your rule' : 'It was merged outside this room', 'done', 4)
   if (s.stage === 'dropped') return is('Dropped', 'idle', 5)
   if (s.blocked !== undefined) return is(whenStopped(s.blocked, halted), 'need', 0)
@@ -38,6 +39,10 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   if (s.stage === 'breaking') return is(who === undefined ? 'Waits for somebody to try to break it' : `${who} is ${DOING.breaking}`, 'check', 1)
   return is(who === undefined ? 'Waits for somebody who has not seen it' : `${who} is ${DOING.reading}`, 'check', 1)
 }
+
+const IS: readonly PlanStep['is'][] = ['waiting', 'to come', 'to come', 'to come', 'done', 'dropped']
+/** A task as the depths know it. Its order here is the order of the list, so both say the same of it. Begun, with nobody at it, it is not under way. */
+export const planStep = (step: Step): PlanStep & { step: Step } => ({ id: step.work.itemId, title: step.title, says: step.line, is: step.going ? 'under way' : IS[step.rank] ?? 'to come', step })
 
 const DOING: Partial<Record<HandoverStage, string>> = { building: 'building it', fixing: 'fixing it', breaking: 'trying to break it', reading: 'reading it cold' }
 
