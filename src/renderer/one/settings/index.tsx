@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } fr
 import { GearGlyph, IconButton, Sheet } from '@renderer/eight'
 import type { PartProps } from '../contract'
 import { ChoiceLine, SwitchLine } from './parts'
+import { sample } from '../feel/sound'
+import type { SoundWhen } from '../feel/notes'
 import { filledSections, type SectionProps } from './sections'
 import { settingNow, useSetting, useUnread } from './use-setting'
 import './settings.css'
@@ -45,8 +47,11 @@ function Section({ title, children }: { title: string; children: ReactNode }): J
 type Theme = 'system' | 'light' | 'dark'
 const THEMES: readonly { id: Theme; label: string }[] = [{ id: 'system', label: 'Same as the Mac' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]
 
+const SOUNDS: readonly { id: SoundWhen; label: string }[] = [{ id: 'off', label: 'Off' }, { id: 'behind', label: 'In the background' }, { id: 'on', label: 'On' }]
+
 function Sections(props: SectionProps): JSX.Element {
   const theme = useSetting<Theme>('appearance.theme')
+  const light = useSetting<boolean>('one.light'), sounds = useSetting<SoundWhen>('one.sound')
   const contrast = useSetting<boolean>('accessibility.highContrast')
   const unread = useUnread()
   return (
@@ -55,6 +60,10 @@ function Sections(props: SectionProps): JSX.Element {
       <Section title="Look">
         <ChoiceLine title="Theme" value={theme.value} options={THEMES} onChange={theme.set} problem={theme.problem} />
         <SwitchLine title="Increase contrast" words="Stronger lines, and no see-through paper." on={contrast.value} onChange={contrast.set} problem={contrast.problem} />
+      </Section>
+      <Section title="Light and sound">
+        <SwitchLine title="Show what happens" words="Light where work is handed over, breaks, is fixed or is accepted." on={light.value} onChange={light.set} problem={light.problem} />
+        <ChoiceLine title="Sounds" words="One quiet sound when something needs you, and for what breaks, is fixed or is accepted. In the background means only while you are in another window." value={sounds.value} options={SOUNDS} onChange={(v) => { sounds.set(v); if (v !== 'off') sample() }} problem={sounds.problem} />
       </Section>
       {filledSections().map(({ id, title, Body }) => <Section key={id} title={title}><Body {...props} /></Section>)}
       <p className="one-set__rest">Everything else is in the current app’s settings.</p>

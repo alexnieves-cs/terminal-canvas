@@ -10,7 +10,8 @@ import type { MoveChanges, MovePlan } from './types'
 export type MoveLook =
   /** `seal` stands for the rooms of this plan, and not for the list of what stays. Handed back with the yes, it says which rooms the person saw. */
   | { kind: 'plan'; plan: MovePlan; seal: string }
-  | { kind: 'refused'; reason: string }
+  /** `newer`: the canvas is there, and only a newer app can read it. */
+  | { kind: 'refused'; reason: string; newer?: true }
 
 export type MoveMade =
   | { kind: 'moved'; moveId: string; roomIds: string[] }

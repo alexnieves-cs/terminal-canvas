@@ -35,6 +35,8 @@ export interface LeadFacts {
   roster: (room: Room) => readonly LeadHand[]
   /** The folder this room works in. Undefined: nobody new can be made for it. */
   folder: (room: Room) => string | undefined
+  /** The room's runner would give it work: `takesWork`. */
+  takes: (agent: AgentId) => boolean
   /** An agent is in the middle of a turn, for whatever reason, so it is not idle. */
   working: (agent: AgentId) => boolean
   nameOf: (agent: AgentId) => string
@@ -122,11 +124,11 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
   for (const p of wanting) {
     // Whoever built it three times is not a fresh pair of eyes.
     const may = (a: AgentId): boolean => whoCouldTake(p.state, [a]).length > 0 && !(p.state.stuck && p.state.builders.includes(a))
-    const here = workingHere(p.room)
+    const here = takers(p.room, facts)
     if (here.some(may)) continue
     const because = p.state.stuck
       ? `${said(p.title)} came back broken ${p.state.rounds} times`
-      : `Nobody here may ${VERB[p.state.stage]} ${said(p.title)}: ${here.length === 0 ? 'the room is empty' : 'they have all had a part in it'}`
+      : `Nobody here may ${VERB[p.state.stage]} ${said(p.title)}: ${here.length > 0 ? 'they have all had a part in it' : workingHere(p.room).length === 0 ? 'the room is empty' : 'the conversations in it have folders of their own'}`
     const out = p.room.team.find((s) => s.lentTo !== undefined && rooms.find((r) => r.id === s.lentTo)?.stopped === undefined && may(s.agentId) && free(rooms, s.agentId, facts) && lentByLead(moves, s.agentId) && !undidLike(idOf('return', s.agentId, p.room.id, '')))
     if (out !== undefined) {
       yield { move: { id: nth(moves, idOf('return', out.agentId, p.room.id, '')), why: `${because}, so ${facts.nameOf(out.agentId)} comes back`, act: { kind: 'return', roomId: p.room.id, agentId: out.agentId } } }
@@ -209,9 +211,11 @@ function needsHands(p: Piece, facts: LeadFacts): boolean {
   return p.state.stuck || handoverBegun(handoverOf(p.room, p.work.itemId)) || (startProblem(p.room, facts.waiting(p.room)) === null && orderProblem(p.room, p.work.itemId) === null)
 }
 
+const takers = (room: Room, facts: LeadFacts): AgentId[] => workingHere(room).filter(facts.takes)
+
 /** Not in a turn, and with no piece in its hands in any room. */
 const free = (rooms: readonly Room[], a: AgentId, facts: LeadFacts): boolean => !facts.working(a) && rooms.every((r) => busyWith(r, a) === undefined)
-const handsFree = (rooms: readonly Room[], p: Piece, facts: LeadFacts): boolean => whoCouldTake(p.state, workingHere(p.room)).some((a) => free(rooms, a, facts))
+const handsFree = (rooms: readonly Room[], p: Piece, facts: LeadFacts): boolean => whoCouldTake(p.state, takers(p.room, facts)).some((a) => free(rooms, a, facts))
 
 const lastLend = (moves: readonly RoomMove[], agent: AgentId): RoomMove | undefined =>
   moves.filter((m) => m.kind === 'lend' && m.undone === undefined && m.changes.some((c) => c.part === 'team' && c.key === agent)).sort((a, b) => b.seq - a.seq)[0]

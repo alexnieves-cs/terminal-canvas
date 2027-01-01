@@ -143,8 +143,11 @@ export const PROPOSAL_SYSTEM_PROMPT = [
  * fields lose them before they are sent (M571's critic: "ASCII smuggling"
  * would put an instruction in CLAUDE.md that the page shows as nothing).
  */
-const INVISIBLE = /(?![\n\t])[\p{Cc}\p{Cf}\p{Co}]/u
-const INVISIBLE_ALL = /(?![\n\t])[\p{Cc}\p{Cf}\p{Co}]/gu
+// M1241. And letters that are drawn as nothing (fillers, the blank Braille cell), and the selectors that can spell a
+// message after any letter. U+FE0F stays: it is what makes ⚠️ a picture.
+const HIDDEN = '(?![\\n\\t])[\\p{Cc}\\p{Cf}\\p{Co}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0E\\u{E0100}-\\u{E01EF}]'
+const INVISIBLE = new RegExp(HIDDEN, 'u')
+const INVISIBLE_ALL = new RegExp(HIDDEN, 'gu')
 export const hasInvisible = (s: string): boolean => INVISIBLE.test(s)
 const visible = (s: string): string => s.replace(INVISIBLE_ALL, '')
 
