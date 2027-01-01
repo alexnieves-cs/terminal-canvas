@@ -106,7 +106,7 @@ function world(o = {}) {
     now, rooms, item: (i) => items.get(i), mate: (m) => m[0].toUpperCase() + m.slice(1), facts: (r) => M.roomFacts(r, chatOf, (i) => items.get(i)?.checks ?? []),
     lane: async (i) => (laneMade && items.get(i).worktreeId ? { path: lane, root, base: git(lane, 'merge-base', 'HEAD', git(root, 'rev-parse', 'HEAD')) } : null),
     chats: () => [...chats.values()], chat: chatOf, held: (p) => o.held?.(p) === true,
-    ...(o.ready ? { ready: o.ready } : {}),
+    ...(o.ready ? { ready: o.ready } : {}), ...(o.full ? { full: o.full } : {}),
     start: async (i, mate, note = '') => {
       log.push(`start ${mate}`)
       if (!laneMade) git(root, 'worktree', 'add', '-q', '-b', `task-${id}`, lane)

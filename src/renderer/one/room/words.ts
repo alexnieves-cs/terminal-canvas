@@ -118,8 +118,10 @@ export function readOrder(t: Task, base: string, head: string | null, ref: strin
 export const NO_VERDICT = 'Your answer did not end with a verdict the app can read.'
 export const NO_RULES = 'What you said of the rules of this room cannot be read for certain.'
 export const NOT_TIDY = 'The files in this folder are not what you were given.'
+export const PLAN_OPEN = 'The plan you run on was used up while you were working on this, and it is open again.'
 /** `rules` in these three: as they stand now, which may not be how they stood when the work was handed over. */
-export const goOn = (ref: string, rules: readonly RuleInForce[] = [], judged = false): string => line(`The app was closed while you were working on this. Look at what is already done, finish what is left, and end the way you were asked to.${theRules(rules, judged)}`, ref)
+// `opens`: why it stopped half way.
+export const goOn = (ref: string, rules: readonly RuleInForce[] = [], judged = false, opens = 'The app was closed while you were working on this.'): string => line(`${opens} Look at what is already done, finish what is left, and end the way you were asked to.${theRules(rules, judged)}`, ref)
 export const askVerdict = (stage: 'breaking' | 'reading', ref: string, rules: readonly RuleInForce[] = []): string => line(`${NO_VERDICT}${theRules(rules, true)}${rules.length === 0 ? ' ' : '\n\n'}${answerForm(stage, rules.length > 0)}`, ref)
 /** The verdict was there. What was wrong is said, or it gives the same answer again. */
 export const askRules = (stage: 'breaking' | 'reading', ref: string, rules: readonly RuleInForce[]): string => line(`${NO_RULES} Name a rule by its code, once, with "kept" true or false and "how", and nothing else beside them. Leave out a rule that has nothing to do with this change. Anything else that is wrong belongs under "findings".${theRules(rules, true)}\n\n${answerForm(stage, rules.length > 0)}`, ref)
@@ -262,7 +264,7 @@ const ORDERS: readonly (readonly [RegExp, string])[] = [
   [/^The work in this folder has a problem\./, 'The room gave it this to fix'],
   [/^Read this change cold\./, 'The room gave it this to read cold'],
   [/^.{1,300} moved on while this was being checked\. (?:It is in this branch now|The app brought it into this branch)/, 'The room gave it a clash to settle'],
-  [/^The app was closed while you were working on this\./, 'The room asked it to go on'],
+  [new RegExp(`^(?:The app was closed while you were working on this\\.|${PLAN_OPEN})`), 'The room asked it to go on'],
   [new RegExp(`^(?:${NO_VERDICT}|${NO_RULES}|${NOT_TIDY})`), 'The room asked for its answer again']
 ]
 
