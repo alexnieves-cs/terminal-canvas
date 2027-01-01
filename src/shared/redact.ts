@@ -154,8 +154,9 @@ function signInEnd(text: string, from: number): number {
       if (c === 92 && text.charCodeAt(at + 1) === 47) { at++; c = 47 }
       const six = c < 128 ? SIX[c] as number : -1
       if (six === -1) break
-      // Long enough to be sure of. The rest of the word is its.
-      if (letters + here++ > 1200) continue
+      // Long enough to be sure of: the rest of the word is its. With no colon yet it is none, or every `auth+` in one long
+      // word would be read to the end of it.
+      if (letters + here++ > 1200) { if (colon) continue; good = false; break }
       bits = ((bits << 6) | six) & 0xfff; have += 6
       if (have < 8) continue
       have -= 8
@@ -188,11 +189,12 @@ function basics(text: string): Cut[] {
   for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
     const from = leads.lastIndex
     let to = signInEnd(text, from)
-    if (to === -1 && m[1]!.length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
+    if (m[1]!.length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
       // In letters that do not decode here. Known by the header before it, and by not being a word.
       token.lastIndex = from
-      let last = token.exec(text)?.[0]
-      if (last !== undefined && MIXED.test(last)) to = from + last.length
+      // What did decode may be only the first lines of it.
+      let last = to === -1 ? token.exec(text)?.[0] : text.slice(from, to).split(/[\r\n \t]|\\n/).pop()
+      if (to === -1 && last !== undefined && MIXED.test(last)) to = from + last.length
       while (to !== -1 && last !== undefined && last.length >= 40 && !last.endsWith('=')) {
         on.lastIndex = to
         last = on.exec(text)?.[1]

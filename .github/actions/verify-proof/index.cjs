@@ -174,7 +174,11 @@ function signInEnd(text, from) {
       }
       const six = c < 128 ? SIX[c] : -1;
       if (six === -1) break;
-      if (letters + here++ > 1200) continue;
+      if (letters + here++ > 1200) {
+        if (colon) continue;
+        good = false;
+        break;
+      }
       bits = (bits << 6 | six) & 4095;
       have += 6;
       if (have < 8) continue;
@@ -210,10 +214,10 @@ function basics(text) {
   for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
     const from = leads.lastIndex;
     let to = signInEnd(text, from);
-    if (to === -1 && m[1].length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
+    if (m[1].length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
       token.lastIndex = from;
-      let last = token.exec(text)?.[0];
-      if (last !== void 0 && MIXED.test(last)) to = from + last.length;
+      let last = to === -1 ? token.exec(text)?.[0] : text.slice(from, to).split(/[\r\n \t]|\\n/).pop();
+      if (to === -1 && last !== void 0 && MIXED.test(last)) to = from + last.length;
       while (to !== -1 && last !== void 0 && last.length >= 40 && !last.endsWith("=")) {
         on.lastIndex = to;
         last = on.exec(text)?.[1];
