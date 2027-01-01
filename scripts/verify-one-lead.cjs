@@ -249,6 +249,12 @@ check('lead.look.17 conversations from the canvas are not hands: somebody is bro
   return l.move?.act.kind === 'hire' && /nobody in it can be given work/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined &&
     M.look([gone], facts({ takes: (a) => M.takesWork(a, () => false) })).move?.act.kind === 'hire' && M.look([gone], facts()).move === undefined || [l, next]
 })
+check('lead.look.19 an agent the lead lent out is not fetched home once its profile is deleted', () => {
+  const rooms = [newRoom('r', { team: [], plan: work('x') }), newRoom('q', { team: seats('t:c', 't:d'), plan: [] })], on = { roster: () => [HAND('c'), HAND('d')] }, lent = does(rooms, M.look(rooms, facts(on))).value
+  const who = lent.find((r) => r.id === 'r').team[0]?.agentId, back = lent.map((r) => (r.id === 'r' ? { ...r, plan: [] } : { ...r, plan: work('y'), team: r.team.filter((s) => s.agentId === who) }))
+  const home = M.look(back, facts(on)).move?.act, gone = M.look(back, facts({ ...on, takes: (a) => a !== who })).move?.act
+  return home?.kind === 'return' && home.agentId === who && home.roomId === 'q' && gone?.kind !== 'return' || [who, home, gone]
+})
 check('lead.go.4 an agent whose profile was deleted is never offered the work, and a conversation from the canvas is offered last', () => {
   const stuck = after(newRoom('r', { team: [...seats('t:a', 't:b', 't:gone'), { agentId: 'p:1', panelId: '1' }, ...seats('t:new')], plan: work('x') }), 'x', STUCK)
   const has = (...ids) => (a) => M.takesWork(a, (id) => ids.includes(id)), got = [M.whoGoesOn(stuck, 'x', has('a', 'b', 'new')), M.whoGoesOn(stuck, 'x', has('a', 'b')), M.whoGoesOn(stuck, 'x')]
@@ -257,7 +263,11 @@ check('lead.go.4 an agent whose profile was deleted is never offered the work, a
 check('lead.look.18 a room with no seat left says so, and one with a seat left is given somebody', () => {
   const full = newRoom('r', { team: Array.from({ length: R.ROOM_TEAM_MAX }, (_, i) => ({ agentId: `p:${i}`, panelId: `${i}` })), plan: work('x') })
   const l = M.look([full], facts()), one = M.look([{ ...full, team: full.team.slice(1) }], facts())
-  return l.move === undefined && l.asks[0]?.kind === 'hands' && /take somebody out first/.test(l.asks[0].say) && one.move?.act.kind === 'hire' || [l, one]
+  // Somebody free in another room has no seat to come to, and one you took back is not a reason to bring in another.
+  const idle = newRoom('q', { team: seats('t:idle'), plan: [] }), there = facts({ roster: () => [HAND('idle')] }), lent = M.look([full, idle], there), room = M.look([{ ...full, team: full.team.slice(1) }, idle], there)
+  const joined = does([{ ...full, team: [] }], M.look([{ ...full, team: [] }], facts())).value[0], back = M.look([{ ...joined, team: full.team }], facts())
+  const says = (x) => x.move === undefined && x.asks[0]?.kind === 'hands' && /take somebody out first/.test(x.asks[0].say)
+  return says(l) && says(lent) && says(back) && room.move?.act.kind === 'lend' && one.move?.act.kind === 'hire' || [l, lent, back, room, one]
 })
 check('lead.look.16 a room you stopped is left alone: nobody is hired for it, lent to it or out of it, or sent home', () => {
   const r = after(newRoom('r', { team: seats('t:a', 't:b'), plan: work('x') }), 'x', STUCK), idle = newRoom('q', { team: seats('t:c'), plan: [] })

@@ -31,7 +31,7 @@ const second = M.waitsNow(facts([room([])], [...asks, { id: 'q2', agentId: 't:a'
 const heard = new Set(second[0].keys)
 ok('news.12 a second question of the same agent is news while the first still waits, and what is left of the two is not', M.newsFor(second, new Set(q[0].keys), away).news !== undefined && M.newsFor(second, heard, away).news === undefined && M.newsFor(after, heard, away).news === undefined, say(second))
 const bare = [{ ...q[0], keys: ['asks/t:a/'] }], once = M.newsFor(q, new Set(bare[0].keys), away)
-ok('news.14 an agent put away before its request had a name is not told of again when it has one', M.newsFor(bare, new Set(), away).news !== undefined && once.news === undefined && once.seen.join() === q[0].keys.join() && M.newsFor(second, new Set(once.seen), away).news !== undefined, say(once))
+ok('news.14 an agent put away before its request had a name is not told of again when it has one', M.newsFor(bare, new Set(), away).news !== undefined && once.news === undefined && once.seen.join() === q[0].keys.join() && M.newsFor(second, new Set(once.seen), away).news !== undefined && M.newsFor(second, new Set(bare[0].keys), away).news !== undefined, say(once))
 const halted = M.waitsNow(facts([room([events('cart', [stoppedAt(50)[0], { kind: 'blocked', at: 50, why: 'The merge clashed. Try again' }])], { stopped: 70 })]))
 ok('news.13 in a stopped room nothing says to try again', halted.length === 1 && /Press Go on before you try again/.test(halted[0].text), say(halted))
 

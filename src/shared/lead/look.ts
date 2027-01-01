@@ -134,7 +134,9 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
       yield { move: { id: nth(moves, idOf('return', out.agentId, p.room.id, '')), why: `${because}, so ${facts.nameOf(out.agentId)} comes back`, act: { kind: 'return', roomId: p.room.id, agentId: out.agentId } } }
       continue
     }
-    const lender = lenders(rooms, wanting, p, facts, may).find((l) => canLend(moves, undid, l, p))
+    // No seat for a loan either: the rooms would refuse it, and nobody would hear of that.
+    const full = p.room.team.length >= ROOM_TEAM_MAX
+    const lender = full ? undefined : lenders(rooms, wanting, p, facts, may).find((l) => canLend(moves, undid, l, p))
     if (lender !== undefined) {
       yield { move: lend(lender, p, `${because}, and ${facts.nameOf(lender.agent)} has nothing to do in ${clip(lender.from.name, 40)}`) }
       continue
@@ -144,9 +146,9 @@ function* think(rooms: readonly Room[], facts: LeadFacts): Generator<Thought> {
     const roster = facts.roster(p.room)
     const known = freeHands(rooms, roster).find((h) => may(`t:${h.teammateId}`))
     const folder = facts.folder(p.room)
-    const cannot = tookBackHire(p.room) || undidLike(idOf('hire', p.work.itemId, step, '')) || undidLend(undid, p) ? 'You took back the last one I brought in, so bring in whoever you like'
+    const cannot = full ? `The room holds ${ROOM_TEAM_MAX} agents, the most it can, so take somebody out first`
+      : tookBackHire(p.room) || undidLike(idOf('hire', p.work.itemId, step, '')) || undidLend(undid, p) ? 'You took back the last one I brought in, so bring in whoever you like'
       : made(id) ? 'The one I brought in is not here any more, so bring in whoever you like'
-        : p.room.team.length >= ROOM_TEAM_MAX ? `The room holds ${ROOM_TEAM_MAX} agents, the most it can, so take somebody out first`
         : here.length >= growCap(facts.limit) ? `The room already has ${here.length} agents, which is the most it may have`
           : known !== undefined ? null
             : folder === undefined ? 'I do not know which folder this room works in'
