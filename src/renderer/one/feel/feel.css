@@ -1,0 +1,28 @@
+/* M1281. The layer the moments are drawn on. Every movement is a transform or an opacity (stage.ts): nothing here is drawn twice. */
+[data-eight] .one-feel { position: absolute; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; contain: strict; }
+/* Over a proof, and under a modal. The light along the edge lies behind the bars. */
+[data-eight] .one-feel--under { z-index: 19; }
+[data-eight] .one-feel__here { inset: 0; }
+[data-eight] :is(.one-feel, .one-feel__here) > * { position: absolute; }
+[data-eight] .one-feel [data-mark="build"] { --z-feel: var(--z-build); }
+[data-eight] .one-feel [data-mark="check"] { --z-feel: var(--z-check); }
+[data-eight] .one-feel [data-mark="need"] { --z-feel: var(--z-need); }
+[data-eight] .one-feel [data-mark="done"] { --z-feel: var(--z-done); }
+[data-eight] .one-feel [data-mark="fail"] { --z-feel: var(--z-fail); }
+
+[data-eight] .one-feel__ring { box-sizing: border-box; border: 3px solid var(--z-feel); border-radius: var(--z-r-xl); box-shadow: 0 0 26px 2px color-mix(in srgb, var(--z-feel) 45%, transparent), inset 0 0 22px color-mix(in srgb, var(--z-feel) 22%, transparent); will-change: transform, opacity; }
+[data-eight] .one-feel__ring[data-round="true"] { border-radius: var(--z-r-full); }
+[data-eight] .one-feel__piece { position: absolute; inset: 0; will-change: transform, opacity; }
+/* A fifth of the ring, less the gap: a cone cut out of a full circle. */
+[data-eight] .one-feel__piece::before { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 4px solid var(--z-feel); border-radius: var(--z-r-full); mask: conic-gradient(from var(--z-turn), #000 58deg, transparent 0); }
+[data-eight] .one-feel__round { box-sizing: border-box; border: 4px solid var(--z-feel); border-radius: var(--z-r-full); mask: conic-gradient(transparent 80deg, #000 350deg, transparent 0); will-change: transform, opacity; }
+[data-eight] .one-feel__edge { inset: 0 0 auto; height: 132px; background: radial-gradient(62% 100% at 50% 0, color-mix(in srgb, var(--z-feel) 46%, transparent), transparent); will-change: opacity; }
+
+[data-eight] .one-feel__said { display: flex; align-items: center; gap: var(--z-2); max-width: min(420px, calc(100% - 24px)); box-sizing: border-box; min-height: 34px; padding: 7px 14px 7px 12px; border-radius: 17px; background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); color: var(--z-ink); font: 500 var(--z-fs-small)/20px var(--z-ui); font-variation-settings: var(--z-round); will-change: transform, opacity; }
+[data-eight] .one-feel__said > i { flex: none; width: 10px; height: 10px; border-radius: var(--z-r-full); background: var(--z-feel); }
+[data-eight] .one-feel__said > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+[data-eight] :is(.one-feel__parcel, .one-feel__spark) { left: 0; top: 0; will-change: transform, opacity; }
+[data-eight] .one-feel__spark { width: 14px; height: 14px; border-radius: var(--z-r-full); background: var(--z-feel); box-shadow: 0 0 0 5px color-mix(in srgb, var(--z-feel) 25%, transparent); }
+[data-eight] .one-feel__parcel { max-width: 250px; box-sizing: border-box; padding: 10px 17px; border-radius: var(--z-r-full); background: var(--z-solid); box-shadow: 0 0 0 2px var(--z-feel), 0 14px 34px -8px color-mix(in srgb, var(--z-feel) 60%, transparent); color: var(--z-ink); font: 600 var(--z-fs-ui)/20px var(--z-ui); font-variation-settings: var(--z-round); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (forced-colors: active) { [data-eight] .one-feel__said { border: 1px solid; } }

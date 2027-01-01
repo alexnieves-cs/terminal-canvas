@@ -135,6 +135,15 @@ app.whenReady().then(async () => {
   const after = await words()
   ok('one.settings.6 it says when a choice was not kept or the settings could not be read, in the reason’s own words, and reads again when it is opened again', older.line === null && failed.line === 'That was not saved: the disk is full' && /could not be read/.test(unread.top) && unread.top.includes('(locked)') && after.top === null && at.seen === '1', say({ older, failed, unread, after, seen: at.seen }))
   await key('Escape')
+  // M1281. Sound is off until it is asked for, and asking plays one so that you know what you chose.
+  await js(`window.played = 0; const Real = window.AudioContext; window.AudioContext = class extends Real { constructor() { super(); window.played += 1 } }`)
+  await key(',', META)
+  const quiet = await js(`return { on: document.querySelector('.one-set [data-choice="off"]')?.getAttribute('aria-checked'), played }`)
+  await js(`document.querySelector('.one-set [data-choice="behind"]').click()`)
+  await sleep(200)
+  const loud = await js(`return { kept: (await window.canvas.settings.list()).find((r) => r.id === 'one.sound').value, played }`)
+  ok('one.settings.9 sound is off until it is turned on, and turning it on lets you hear one', quiet.on === 'true' && quiet.played === 0 && loud.kept === 'behind' && loud.played === 1, say({ quiet, loud }))
+  await key('Escape')
   const box = await js(`const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }; return { gear: b('.one-set__open'), leave: b('.one__leave'), path: b('.one-bar__path') }`)
   ok('one.settings.4 its button stands clear of the way back and of the level bar', box.gear.r <= box.leave.l + 1 && box.gear.l > box.path.r && box.gear.t >= 0, say(box))
   // A long name, and a narrow window: the button, the way back and the levels each keep their own place.

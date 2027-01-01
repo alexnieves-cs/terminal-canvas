@@ -1,4 +1,4 @@
-import { agentIdOf, answerRequest, busyWith, handoverBegun, handoverCheckOf, handoverOpen, handoverState, NO_CHANGE, recordHandover, seatPanel, standingEvents, waitingFor, whoCouldTake, workingHere, type AgentId, type HandoverCheck, type HandoverEvent, type HandoverState, type Room, type RoomFacts, type RoomHandover } from '@shared/rooms'
+import { agentIdOf, brokenRule, cameUpBefore, codeIn, noteTold, rulesFor, rulesSaid, answerRequest, busyWith, handoverBegun, handoverCheckOf, handoverOpen, handoverState, NO_CHANGE, recordHandover, seatPanel, standingEvents, waitingFor, whoCouldTake, workingHere, type AgentId, type HandoverCheck, type HandoverEvent, type HandoverState, type Room, type RoomFacts, type RoomHandover, type RuleInForce, type RuleSaid } from '@shared/rooms'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
 import { sameReviewIdentity, type ReviewIdentity } from '@shared/review-identity'
 import type { CheckRecord } from '@shared/check-evidence'
@@ -7,7 +7,7 @@ import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { couldHaveWritten, goingOf, inside, refusals, type Going } from './talk'
-import { askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, verdictIn, type Task } from './words'
+import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theRules, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -40,6 +40,12 @@ export type Got = { ok: true; panelId: string } | { ok: false; reason: string }
 export interface Loose { path: string; isNew: boolean }
 export interface CheckRun extends CheckRecord { /** The end of what it printed. */ tail?: string }
 
+/**
+ * M1241. Whether an agent can take this now. `rank`: whom to prefer, lower first. `wait`: it can later, so another
+ * who is free is asked first. `no`: not this, whatever happens; the sentence is said when nobody is left.
+ */
+export type Ready = { kind: 'now'; rank?: number } | { kind: 'wait'; until: number; why: string } | { kind: 'no'; why: string }
+
 export interface Hands {
   now(): number
   rooms: Pick<RoomsClient, 'get' | 'change'>
@@ -55,8 +61,10 @@ export interface Hands {
   chat(panelId: string): ChatState
   /** A person has taken this agent over: a turn that ends now is not the agent's answer. */
   held(panelId: string): boolean
-  /** The first agent on it: makes the folder and the conversation, and sends the task. */
-  start(itemId: string, teammateId: string): Promise<Got>
+  /** The first agent on it: makes the folder and the conversation, and sends the task, with `note` after it. */
+  start(itemId: string, teammateId: string, note: string): Promise<Got>
+  /** Absent: everybody is, always. */
+  ready?(teammateId: string, item: RunnerItem, s: HandoverState): Ready
   /** A new conversation in a folder that exists. */
   join(lane: Lane, teammateId: string, item: RunnerItem): Promise<Got>
   /** Null when it went, or the sentence that says why not. */
@@ -165,15 +173,22 @@ export function createRunner(hands: Hands): Runner {
    * Whoever already took this side has it again, so a room of three can go
    * round as often as it needs to: a second breaker would leave nobody to read.
    */
-  function pick(room: Room, s: HandoverState): AgentId | 'wait' | 'nobody' {
+  function pick(room: Room, item: RunnerItem, s: HandoverState): AgentId | 'wait' | 'nobody' | { no: string } {
     const team = workingHere(room).filter((a) => a.startsWith('t:') && hands.mate(a.slice(2)) !== undefined)
     const side = (s.stage === 'fixing' ? (s.builder === undefined ? s.builders : [s.builder]) : s.stage === 'breaking' ? s.breakers : s.stage === 'reading' ? s.readers : []).filter((a) => team.includes(a))
-    const pool = side.length > 0 ? whoCouldTake(s, side) : whoCouldTake(s, team)
-    if (pool.length === 0) return 'nobody'
+    const could = side.length > 0 ? whoCouldTake(s, side) : whoCouldTake(s, team)
+    if (could.length === 0) return 'nobody'
+    const ready = new Map<AgentId, Ready>()
+    const at = (a: AgentId): Ready => { const r = ready.get(a) ?? hands.ready?.(a.slice(2), item, s) ?? { kind: 'now' }; ready.set(a, r); return r }
+    // Whoever has to wait on a side is waited for: another one in its place is one fewer who has not seen the work.
+    // One that may not take it at all leaves it to anybody else who may.
+    const pool = [could, whoCouldTake(s, team)].find((p) => p.some((a) => at(a).kind !== 'no'))
+    if (pool === undefined) { const no = at(could[0] as AgentId); return no.kind === 'no' ? { no: no.why } : 'wait' }
     const all = hands.rooms.get() ?? []
     const load = (a: AgentId): number => room.handovers.filter((h) => { const x = handoverState(h); return x.builders.includes(a) || x.breakers.includes(a) || x.readers.includes(a) }).length
-    const free = pool.filter((a) => all.every((r) => busyWith(r, a) === undefined))
-    return [...free].sort((a, b) => load(a) - load(b))[0] ?? 'wait'
+    const rank = (a: AgentId): number => { const r = at(a); return r.kind === 'now' ? r.rank ?? 0 : 0 }
+    const free = pool.filter((a) => at(a).kind === 'now' && all.every((r) => busyWith(r, a) === undefined))
+    return [...free].sort((a, b) => rank(a) - rank(b) || load(a) - load(b))[0] ?? 'wait'
   }
 
   async function give(room: Room, item: RunnerItem, s: HandoverState): Promise<void> {
@@ -181,8 +196,9 @@ export function createRunner(hands: Hands): Runner {
     // The room will not start it, and rightly: what it builds on is not coming. Nobody would ever hear that.
     const gone = s.stage !== 'building' || handoverBegun(handoverOf(room, item.id)) ? undefined : room.plan.find((w) => w.itemId === item.id)?.after?.find((x) => room.plan.some((w) => w.itemId === x) && handoverState(handoverOf(room, x)).stage === 'dropped')
     if (gone !== undefined) { await block(room.id, item.id, `This comes after “${hands.item(gone)?.title ?? 'another task'}”, which was dropped. Start it anyway, or take one of them out of the plan`); return }
-    const who = pick(room, s)
+    const who = pick(room, item, s)
     if (who === 'wait') return
+    if (typeof who === 'object') { await block(room.id, item.id, `Nobody here can take this: ${who.no.replace(/[.\s]+$/, '')}. Then try again`); return }
     if (who === 'nobody') {
       const since = alone.get(item.id) ?? hands.now()
       alone.set(item.id, since)
@@ -292,9 +308,11 @@ export function createRunner(hands: Hands): Runner {
       if (mate === undefined) { await stop('That conversation works in a folder of its own, so it cannot start this. Give this to a hired agent'); return }
       if (stopped) return
       sent.set(ref, hands.now())
-      const r = await hands.start(item.id, mate).catch((e: unknown) => { sent.delete(ref); throw e })
+      const rules = inForce(room)
+      const r = await hands.start(item.id, mate, theRules(rules).trim()).catch((e: unknown) => { sent.delete(ref); throw e })
       if (!r.ok) { sent.delete(ref); await stop(`${name} could not start: ${r.reason}`); return }
       await seat(agent, r.panelId)
+      await toldOf(room, item, agent, rules)
       if (!wanted()) await end(r.panelId)
       return
     }
@@ -319,12 +337,15 @@ export function createRunner(hands: Hands): Runner {
     // The one message without a reference is the one `start` sends, which opens the conversation. Older than this go, it was about another.
     const first = s.stage === 'building' && panelId === item.panelId && (chat.turns.find((t) => t.role === 'user')?.at ?? 0) >= (events[at]?.at ?? 0)
     const going = goingOf(chat, ref, first, sent.get(ref))
-    const say = async (text: string): Promise<void> => {
+    const say = async (text: string, rules: readonly RuleInForce[] = []): Promise<void> => {
       if (stopped || !wanted()) return
       sent.set(ref, hands.now())
       const no = await hands.send(panelId, text)
       if (no !== null) { sent.delete(ref); await stop(`${name} could not be told what to do: ${no}`) }
-      else if (!wanted()) await end(panelId)
+      else {
+        await toldOf(room, item, agent, rules)
+        if (!wanted()) await end(panelId)
+      }
     }
     switch (going.kind) {
       case 'untold':
@@ -335,14 +356,14 @@ export function createRunner(hands: Hands): Runner {
           clean.delete(ref)
         }
         if (!await handedOn(item, lane, stop)) return
-        await say(orderFor(item, s, events, lane, await hands.head(lane), ref, room.memory))
+        { const rules = inForce(room); await say(orderFor(room, item, s, events, lane, await hands.head(lane), ref, rules), rules) }
         return
       case 'at-it':
         // Answered after an hour, it has had no time yet to write anything.
         if (going.waits) heard.set(ref, hands.now())
         else if (hands.now() - Math.max(going.quietSince, heard.get(ref) ?? 0) >= QUIET_MS) await stop(`${name} has written nothing for half an hour. Look at the screen. ${again}`)
         return
-      case 'cut-off': await say(goOn(ref)); return
+      case 'cut-off': { const rules = inForce(room); await say(goOn(ref, rules, s.stage === 'breaking' || s.stage === 'reading'), rules); return }
       case 'stopped': await stop(`${name} was stopped before the work was done. ${again}`); return
       case 'failed': await stop(`${name} stopped with an error${going.why === '' ? '' : `: ${going.why.replace(/[.\s]+$/, '')}`}. ${again}`); return
       case 'ended': await ended({ room, item, s, agent, name, panelId, lane, ref, going, say, stop })
@@ -366,14 +387,25 @@ export function createRunner(hands: Hands): Runner {
     return refusals(hands.chats().filter((c) => inside(lane.path, c.cwd)).flatMap((c) => hands.chat(c.panelId).turns.map((t) => ({ ...t, blocks: t.blocks.map((b) => (b.type === 'tool_use' ? { ...b, id: `${c.panelId}/${b.id}` } : b.type === 'tool_result' ? { ...b, toolUseId: `${c.panelId}/${b.toolUseId}` } : b)) }))).sort((a, b) => a.at - b.at))
   }
 
-  function orderFor(item: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, memory: Room['memory']): string {
-    const base = s.change?.base ?? lane.base, refused = refusedIn(lane)
-    if (s.stage === 'building') return buildOrder(item, ref, memory, refused)
-    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory, refused)
-    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory)
+  /** Its own rules and those other rooms lend to all, as they stand now and not when this look began. */
+  const inForce = (room: Room): RuleInForce[] => rulesFor(hands.rooms.get() ?? [room], room.id)
+
+  /** So a rule can say whom it was given to. Nothing waits for it, and the work goes on if it cannot be kept. */
+  async function toldOf(room: Room, item: RunnerItem, agent: AgentId, rules: readonly RuleInForce[]): Promise<void> {
+    if (stopped || rules.length === 0) return
+    await hands.rooms.change((rooms) => ({ ok: true, value: rooms.map((x) => (x.id === room.id ? noteTold(x, { agent, itemId: item.id, at: hands.now(), rules }) : x)) }))
+  }
+
+  function orderFor(room: Room, work: RunnerItem, s: HandoverState, events: readonly HandoverEvent[], lane: Lane, head: string | null, ref: string, rules: readonly RuleInForce[]): string {
+    const base = s.change?.base ?? lane.base, refused = refusedIn(lane), { memory } = room
+    // What the person said when they sent it back is part of what was asked, or whoever reads it cold sends it back again for having it.
+    const asked = standingEvents(room.handovers.find((h) => h.itemId === work.id)?.events ?? []).flatMap((e) => (e.kind === 'sent-back' ? [e.words] : [])), item = asked.length === 0 ? work : { ...work, asked }
+    if (s.stage === 'building') return buildOrder(item, ref, memory, refused, rules)
+    if (s.stage === 'breaking') return breakOrder(item, base, head, ref, memory, refused, rules)
+    if (s.stage === 'reading') return readOrder(item, base, head, ref, memory, rules)
     const sentBy = standingEvents(events).filter((e) => e.kind === 'found' || e.kind === 'read' || e.kind === 'sent-back' || e.kind === 'updated').pop()
-    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory, refused)
-    return fixOrder(item, s, sentBy?.kind === 'sent-back', ref, memory, refused)
+    if (sentBy?.kind === 'updated') return settleOrder(item, sentBy.from, sentBy.conflicts, ref, memory, refused, rules)
+    return fixOrder(sentBy?.kind === 'sent-back' ? { ...work, asked: asked.slice(0, -1) } : item, s, sentBy?.kind === 'sent-back', ref, memory, refused, rules, sentBy?.kind === 'sent-back' || cameUpBefore(room, item.id, s.findings))
   }
 
   async function seat(agent: AgentId, panelId: string): Promise<string | null> {
@@ -384,7 +416,22 @@ export function createRunner(hands: Hands): Runner {
 
   /* ── What it did, by the evidence ──────────────────────────────────────── */
 
-  interface Go { room: Room; item: RunnerItem; s: HandoverState; agent: AgentId; name: string; panelId: string; lane: Lane; ref: string; going: Extract<Going, { kind: 'ended' }>; say: (text: string) => Promise<void>; stop: (words: string) => Promise<string | null> }
+  const judged = (rules: RuleSaid[]): { rules?: RuleSaid[] } => (rules.length === 0 ? {} : { rules })
+
+  /**
+   * A broken rule is a finding, in the rule's own words, whatever else the verdict was. What cannot be read for certain
+   * is null, and asked again: a broken rule is never let by because it was named wrongly, and a bad verdict is never
+   * made a good one. Only a rule you have removed since it was given to this agent counts for nothing.
+   */
+  function byTheRules(v: Verdict, room: Room, itemId: string, agent: AgentId): { good: boolean; findings: string[]; said: RuleSaid[] } | null {
+    const rules = inForce(room), { said, unknown } = rulesSaid(rules, v.rules), broken = said.filter((r) => !r.kept).map(brokenRule)
+    if (broken.length > 0) return { good: false, findings: v.good ? broken : [...broken, ...v.findings], said }
+    if (!v.good && v.findings.length > 0) return { good: false, findings: v.findings, said }
+    const removed = (code: string): boolean => (room.told ?? []).some((t) => t.agent === agent && t.itemId === itemId && t.code === codeIn(code) && !rules.some((r) => r.note.id === t.noteId))
+    return v.unsure || unknown.some((x) => !x.kept && !removed(x.rule)) ? null : { good: true, findings: v.good ? v.findings : [], said }
+  }
+
+  interface Go { room: Room; item: RunnerItem; s: HandoverState; agent: AgentId; name: string; panelId: string; lane: Lane; ref: string; going: Extract<Going, { kind: 'ended' }>; say: (text: string, rules?: readonly RuleInForce[]) => Promise<void>; stop: (words: string) => Promise<string | null> }
 
   async function ended(g: Go): Promise<void> {
     const { room, item, s, agent, name, lane, going, stop } = g
@@ -402,17 +449,25 @@ export function createRunner(hands: Hands): Runner {
       const change = await hands.identity(lane.path, (s.stage === 'fixing' ? (await hands.lane(item.id, true))?.base : undefined) ?? s.change?.base ?? lane.base)
       if (change === null) { await stop(NO_GIT); return }
       if (change.content === NO_CHANGE) { await stop(idle); return }
-      await report(room.id, item.id, { kind: s.stage === 'building' ? 'built' : 'fixed', ...from, at: hands.now(), change, ...(going.text === '' ? {} : { said: going.text }) })
+      const { text, rule } = suggestedIn(going.text), said = text === '' ? {} : { said: text }
+      await report(room.id, item.id, s.stage === 'building' ? { kind: 'built', ...from, at: hands.now(), change, ...said } : { kind: 'fixed', ...from, at: hands.now(), change, ...said, ...(rule === undefined ? {} : { rule }) })
       return
     }
     if (s.stage !== 'breaking' && s.stage !== 'reading') return
     const stage = s.stage, was = s.change as ReviewIdentity
     // The work moved after it answered, so that answer was about something else.
-    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane); await g.say(orderFor(item, s, [], lane, head, g.ref, room.memory)); return }
-    const verdict = verdictIn(going.text, stage)
+    if (going.at < s.since) { if (!await handedOn(item, lane, stop)) return; const head = await hands.head(lane), rules = inForce(room); await g.say(orderFor(room, item, s, [], lane, head, g.ref, rules), rules); return }
+    const said = verdictIn(going.text, stage), held = inForce(room)
+    const verdict = said === null ? null : byTheRules(said, room, item.id, agent)
+    if (said !== null && verdict === null) {
+      // Asked once about the rules as they are now. One that was reworded since has not been asked about.
+      if (going.told.some((t) => t.startsWith(NO_RULES) && held.every((r) => t.includes(r.code)))) await stop(`${name} gave a verdict, but what it said about the rules of this room could not be read. ${saying(going.text)}. ${again}`)
+      else await g.say(askRules(stage, g.ref, held), held)
+      return
+    }
     if (verdict === null) {
       if (going.told.some((t) => t.startsWith(NO_VERDICT))) await stop(`${name} did not say whether the work ${stage === 'breaking' ? 'holds' : 'is right'}. ${saying(going.text)}. ${again}`)
-      else await g.say(askVerdict(stage, g.ref))
+      else await g.say(askVerdict(stage, g.ref, held), held)
       return
     }
     const now = await hands.identity(lane.path, was.base)
@@ -425,7 +480,7 @@ export function createRunner(hands: Hands): Runner {
       if (!couldHaveWritten(hands.chat(g.panelId).turns, seenAt(standingEvents(handoverOf(room, item.id)?.events ?? []), s)) && await moved(room, item, s)) return
       const left = await leftBehind(g)
       if (!(stage === 'breaking' && !verdict.good && left.test)) {
-        if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref)); return }
+        if (!going.told.some((t) => t.startsWith(NOT_TIDY))) { await g.say(askTidy(stage, g.ref, held), held); return }
         // It has edited the work, so from here on it is one of its builders.
         const done = await commit(lane, item.title)
         if (done !== null) { await stop(`What ${name} left in the folder could not be committed: ${done}`); return }
@@ -438,16 +493,16 @@ export function createRunner(hands: Hands): Runner {
       if (done !== null) { await stop(`${name}'s failing test could not be committed: ${done}`); return }
       const on = await hands.identity(lane.path, was.base)
       if (on === null) { await stop(NO_GIT); return }
-      await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20), on })
+      await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20), on, ...judged(verdict.said) })
       return
     }
     clean.add(g.ref)
     if (stage === 'reading') {
-      await report(room.id, item.id, { kind: 'read', ...from, at: hands.now(), change: was, clean: verdict.good, said: verdict.findings.join('\n') || 'It read the change and found nothing wrong' })
+      await report(room.id, item.id, { kind: 'read', ...from, at: hands.now(), change: was, clean: verdict.good, said: verdict.findings.join('\n') || 'It read the change and found nothing wrong', ...judged(verdict.said) })
       return
     }
-    if (!verdict.good) { await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20) }); return }
-    await prove(g, was)
+    if (!verdict.good) { await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20), ...judged(verdict.said) }); return }
+    await prove(g, was, verdict.said)
   }
 
   /** Whether all a breaker left is a new test of its own. Not one that was there: emptied, it would pass for ever. */
@@ -463,7 +518,7 @@ export function createRunner(hands: Hands): Runner {
    * It says it could not break it. That is not proof: the checks are, each run
    * by the app, on its own, after the breaker had it, on exactly this change.
    */
-  async function prove(g: Go, was: ReviewIdentity): Promise<void> {
+  async function prove(g: Go, was: ReviewIdentity, said: RuleSaid[]): Promise<void> {
     const { room, item, s, agent, lane, stop } = g
     const required = item.checks ?? []
     if (required.length === 0) { await stop('The task names no check, so nothing can show that it holds. Add one to the task, then try again'); return }
@@ -494,12 +549,12 @@ export function createRunner(hands: Hands): Runner {
       if (c === null) { await stop(`${command} did not leave a result that counts. ${r.exitCode === null || r.exitCode === undefined ? 'It was stopped' : 'The folder changed while it ran'}. Try again`); return }
       if (c.exitCode !== 0) {
         const printed = endOf(r.tail ?? '', TAIL_MAX)
-        await report(room.id, item.id, { kind: 'found', at: hands.now(), agent, change: was, check: c, findings: [`\`${command}\` fails, with code ${c.exitCode}.${printed === '' ? '' : ` It ends with:\n${printed}`}`] })
+        await report(room.id, item.id, { kind: 'found', at: hands.now(), agent, change: was, check: c, findings: [`\`${command}\` fails, with code ${c.exitCode}.${printed === '' ? '' : ` It ends with:\n${printed}`}`], ...judged(said) })
         return
       }
       checks.push(c)
     }
-    await report(room.id, item.id, { kind: 'held', at: hands.now(), agent, change: was, checks, required, ...(g.going.text === '' ? {} : { said: g.going.text }) })
+    await report(room.id, item.id, { kind: 'held', at: hands.now(), agent, change: was, checks, required, ...judged(said), ...(g.going.text === '' ? {} : { said: g.going.text }) })
   }
 
   /* ── What the room's rule answers ──────────────────────────────────────── */

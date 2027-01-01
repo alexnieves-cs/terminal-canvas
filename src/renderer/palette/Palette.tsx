@@ -55,6 +55,7 @@ import { needsYouCount } from '@shared/attention-words'
 import { useTeamAsks } from '@renderer/shell/useTeamAsks'
 import { useTeamFlow } from '@renderer/team-flow/useTeamFlow'
 import { withoutHiddenLabs } from '@shared/labs'
+import { ONE_ZOOM_CATEGORY } from '@shared/settings-schema'
 import { useLabsOff } from '@renderer/labs/useLabs'
 import { useModalFocus } from '@renderer/primitives'
 
@@ -293,7 +294,8 @@ export function Palette(props: PaletteProps): JSX.Element {
         presets: props.presets,
         prompts: props.prompts,
         panels: props.panels,
-        settings: props.settings,
+        // What only the new design obeys would be a row here that changes nothing.
+        settings: props.settings.filter((s) => s.category !== ONE_ZOOM_CATEGORY),
         workspaces: props.workspaces,
         credentials: props.credentials,
         worktrees: props.worktrees,

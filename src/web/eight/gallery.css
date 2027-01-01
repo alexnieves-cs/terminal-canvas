@@ -13,7 +13,7 @@ html:has(.g-root) #root { height: auto; min-height: 100vh; }
 .g-floor .z8-card { min-height: 0; padding: 24px; display: flex; flex-direction: column; }
 .g-floor .z8-card p { font-size: 14px; letter-spacing: -0.01em; }
 .g-team { display: flex; gap: 13px; margin: auto 0; }
-.g-floor .g-said { margin: 0 0 16px; }
+.g-floor .g-said { margin: 0 0 16px; min-height: 2.84em; }
 .g-said b { font-weight: 600; color: var(--z-ink); }
 .g-floor .g-said[data-need="true"], .g-floor .g-said[data-need="true"] b { color: var(--z-need-ink); }
 .g-floor > footer { left: 0; right: 0; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
