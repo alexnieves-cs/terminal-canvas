@@ -141,25 +141,49 @@ function jwts(text) {
   return cuts;
 }
 var HEADS = /authorization\W{0,12}(?:value\W{0,6}|b["'])?$/i;
+var LEADS = /(basic|auth)(?:[\s"'`:=+\\]|%20){1,20}/gi;
+var LETTERS = String.raw`(?:[A-Za-z0-9+/_-]|\\/)`;
+var TOKEN = `${LETTERS}{4,65536}={0,2}`;
+var ON = String.raw`(?:\r?\n|(?:\\r)?\\n)[ \t]{0,20}(${LETTERS}{2,65536}={0,2})(?![\w/+=-])`;
+var MIXED = /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}/;
 function signIn(token, half) {
-  const letters = token.replace(/[\\=]/g, "").replace(/-/g, "+").replace(/_/g, "/");
-  let plain2;
+  const letters = token.replace(/\\[rn]|[\\=\s]/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  if (letters.length < (half ? 6 : 8) && !token.endsWith("=") || !MIXED.test(token)) return false;
   try {
-    plain2 = atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0)));
+    const bytes = Uint8Array.from(atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0))), (c) => c.charCodeAt(0));
+    const plain2 = new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+    return /^[^\x00-\x1f\x7f-\x9f]+$/.test(plain2) && (half || plain2.includes(":"));
   } catch {
     return false;
   }
-  return letters.length >= 8 && /^[\x20-\x7e]+$/.test(plain2) && (half || plain2.includes(":"));
 }
-var MIXED = /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}/;
 function basics(text) {
-  const cuts = [];
-  for (const m of text.matchAll(/(basic|auth)(?:[\s"'`:=+\\]|%20){1,20}((?:[A-Za-z0-9+/_-]|\\\/){4,65536}={0,2})(\r?\n[ \t]{0,20}((?:[A-Za-z0-9+/_-]|\\\/){2,65536}={0,2})(?![\w/+]))?/gi)) {
-    const token = m[2], next = m[3] ?? "";
-    const on = next !== "" && !token.endsWith("=") && signIn(token + m[4], false);
-    if (!on && !signIn(token, false) && !(m[1].length === 5 && MIXED.test(token) && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index)))) continue;
-    const to = m.index + m[0].length - (on ? 0 : next.length);
-    cuts.push({ from: to - token.length - (on ? next.length : 0), to, put: "[redacted password]" });
+  const cuts = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, "y"), on = new RegExp(ON, "y");
+  for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
+    const from = token.lastIndex = leads.lastIndex, first = token.exec(text)?.[0];
+    if (first === void 0) {
+      leads.lastIndex = m.index + m[1].length;
+      continue;
+    }
+    const headed = m[1].length === 5 && MIXED.test(first) && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index));
+    let all = first, to = from + first.length, last = first;
+    while (!last.endsWith("=") && all.length < 8e3) {
+      on.lastIndex = to;
+      const next = on.exec(text);
+      if (next === null || !(signIn(all + next[1], true) || headed && last.length >= 40 && MIXED.test(next[1]))) break;
+      last = next[1];
+      all += last;
+      to += next[0].length;
+    }
+    if (!headed && !signIn(all, false)) {
+      if (!signIn(first, false)) {
+        leads.lastIndex = m.index + m[1].length;
+        continue;
+      }
+      to = from + first.length;
+    }
+    cuts.push({ from, to, put: "[redacted password]" });
+    leads.lastIndex = to;
   }
   return cuts;
 }
@@ -230,14 +254,19 @@ function withoutHalfAtEnd(out) {
   if (key !== null) return out.slice(0, key.index);
   const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/);
   if (before < token && out.slice(0, before).endsWith("Bearer")) return out.slice(0, token);
-  const basic = /basic$/i.exec(out.slice(Math.max(0, before - 5), before));
-  if (before < token && basic !== null && (HEADS.test(out.slice(Math.max(0, before - 45), before - 5)) || out.length - token >= 8 && signIn(out.slice(token), true))) return out.slice(0, token);
+  const tail = out.slice(-8e3), lead = [...tail.matchAll(LEADS)].at(-1);
+  if (lead !== void 0) {
+    const from = lead.index + lead[0].length, half = tail.slice(from);
+    if (/^[\w+/=\\\s-]+$/.test(half) && (lead[1].length === 5 && !/\s/.test(half) && HEADS.test(tail.slice(Math.max(0, lead.index - 40), lead.index)) || signIn(half, true))) return out.slice(0, out.length - half.length);
+  }
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(":", user);
   if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== "://") return out;
   return /^(?:localhost|[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}):\d{1,5}$/.test(out.slice(user, user + 400)) ? out : out.slice(0, colon);
 }
 function withoutHalfAtStart(text) {
-  const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, "");
+  let out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, "");
+  const login = new RegExp(`^\\w{0,5}[\\s"'\`:=+\\\\]{1,20}(${TOKEN})`).exec(out);
+  if (login !== null && signIn(login[1], false)) out = out.slice(login[0].length);
   return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^(?:a?s?ic|c)\s+(?=[\w+/-]{0,200}(?:[0-9=]|[a-z][A-Z]))[\w+/=-]{8,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, "");
 }
 var WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/;

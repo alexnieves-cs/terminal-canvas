@@ -22,7 +22,7 @@ const KEYS = {
   slack: [`xo${'xb-'}${S.slack}`, S.slack], google: [`AI${'za'}${S.google}`, S.google], password: [`postgres://amy:${S.pass}@db.example.com/x`, S.pass]
 }
 const LOGIN = Buffer.from('amy:correct-horse-battery-9-staple').toString('base64')
-KEYS.basic = [`Authorization: Basic ${LOGIN}`, LOGIN]
+KEYS.basic = [`Authorization: Basic ${LOGIN}`, LOGIN]; KEYS.docker = [`"auth": "${LOGIN}`, LOGIN]
 /** Is any six characters in a row of the secret in the text? */
 const shows = (text, secret) => { for (let i = 0; i + 6 <= secret.length; i++) if (text.includes(secret.slice(i, i + 6))) return true; return false }
 
