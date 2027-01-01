@@ -976,6 +976,15 @@ export const SETTINGS: readonly SettingDef[] = [
     category: LABS_CATEGORY
   },
   {
+    id: 'voice.aloud',
+    label: 'Read the lead’s answers aloud',
+    description: 'in the new design, when you ask something in the menu bar panel the answer is also spoken, by a voice of this Mac',
+    keywords: ['voice', 'speak', 'aloud', 'sound', 'menu bar', 'lead', 'new design'],
+    type: 'boolean',
+    default: false,
+    category: ONE_ZOOM_CATEGORY
+  },
+  {
     id: 'one.light',
     label: 'Light when something happens',
     description: 'in the new design, show handed-over work travelling, a break, a fix and an accepted change with light where it happened',

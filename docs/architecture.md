@@ -88,6 +88,7 @@ renderer  --invoke-->  pty:create / pty:write / pty:resize / pty:kill / pty:list
                        moving:look / moving:make / moving:undo
                        lead:plan
                        quick:view (M1260: what the menu bar panel may show, told only while it is open)
+                       voice:model (M1262: the speech model on this Mac, for the settings)
                        lead:answer
                        routine:list / routine:save / routine:delete / routine:run
                        browser:read
@@ -160,7 +161,7 @@ and deliberately not part of the declared contract below.
 
 **The menu bar panel is a second window with a bridge of its own** (M1260, `labs.oneZoom` only).
 Its preload is `src/quick/preload.ts` and its page `src/renderer/one/voice/panel/`. It exposes
-`window.quick`: six calls, on the `panel:*` channels in `src/shared/voice-channels.ts`, and none of
+`window.quick`: a dozen calls, on the `panel:*` channels in `src/shared/voice-channels.ts`, and none of
 `window.canvas`. It holds no rooms. Main checks what it asks for (`parseQuickAsk`) and hands it to the
 app's own window over `quick:ask`, where the lead and the rooms are, so that window is opened without
 being shown when there is none. Main answers `panel:*` only for that page and `quick:view` only for

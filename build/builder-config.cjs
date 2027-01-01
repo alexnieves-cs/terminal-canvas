@@ -102,7 +102,9 @@ function buildConfig(opts) {
     // the texts go in beside the asar, where a person can open them.
     extraResources: [
       { from: 'src/renderer/fonts', to: 'licenses/fonts', filter: ['OFL-*.txt'] },
-      { from: 'src/renderer/eight/fonts', to: 'licenses/fonts', filter: ['OFL-*.txt'] }
+      { from: 'src/renderer/eight/fonts', to: 'licenses/fonts', filter: ['OFL-*.txt'] },
+      // M1262. The speech engine (Apache-2.0) is in the app; the model (MIT) is fetched by it.
+      { from: 'build/licenses/speech', to: 'licenses/speech' }
     ],
 
     // M54. The URL scheme, declared into Info.plist. Without this the
@@ -154,6 +156,7 @@ function buildConfig(opts) {
       // CSC_LINK, which electron-builder imports into a throwaway keychain of
       // its own, so the signed build is hermetic too: it can only ever sign
       // with the one certificate the release job hands it.
+      extendInfo: usageStrings(sign),
       ...(sign ? signedMac() : { identity: null })
     }
   }
@@ -175,15 +178,21 @@ function signedMac() {
     gatekeeperAssess: false,
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
-    notarize: true,
-    // The usage strings macOS shows when a command run inside a pane asks for
-    // one of these (see the entitlements file): without them the prompt names
-    // no reason, and Apple Events are refused outright.
-    extendInfo: {
+    notarize: true
+  }
+}
+
+// The usage strings macOS shows when it asks. M1262: the microphone is the app's
+// own now (hold to talk), so every build says why, signed or not; Electron's own
+// string names no reason. The other two are only for a command run inside a pane
+// (see the entitlements file), and Apple Events are refused outright without one.
+function usageStrings(sign) {
+  return {
+    NSMicrophoneUsageDescription: 'To hold to talk in the menu bar panel. Your speech is turned into text on this Mac. A command running in a terminal pane can ask for it too.',
+    ...(sign ? {
       NSAppleEventsUsageDescription: 'A command running in a Terminal Canvas pane wants to control another app.',
-      NSMicrophoneUsageDescription: 'A command running in a Terminal Canvas pane wants to use the microphone.',
       NSCameraUsageDescription: 'A command running in a Terminal Canvas pane wants to use the camera.'
-    }
+    } : {})
   }
 }
 

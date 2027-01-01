@@ -33,7 +33,8 @@ async function main() {
   const ipcRenderer = { invoke: (c) => { sent.push(c) }, send: (c) => { sent.push(c) }, on: (c) => { sent.push(c) }, removeListener: () => {} }
   new Function('require', 'module', 'exports', quick.text)((n) => { if (n !== 'electron') throw new Error(`requires ${n}`); return { ipcRenderer, contextBridge: { exposeInMainWorld: (k, v) => { exposed[k] = v } } } }, { exports: {} }, {})
   for (const fn of Object.values(exposed.quick ?? {})) fn(() => {})
-  ok('one-voice.bridge.1 the panel can do six things, each on a channel of its own, and nothing else', say(Object.keys(exposed)) === '["quick"]' && say(Object.keys(exposed.quick).sort()) === say(['ask', 'close', 'hello', 'onShown', 'onState', 'size']) && sent.length === 6 && sent.every((c) => c.startsWith('panel:')), say({ sent }))
+  const can = ['ask', 'close', 'done', 'drop', 'hello', 'listen', 'onGone', 'onHeard', 'onShown', 'onState', 'size', 'sound', 'voice']
+  ok('one-voice.bridge.1 the panel can do these things, each on a channel of its own, and nothing else', say(Object.keys(exposed)) === '["quick"]' && say(Object.keys(exposed.quick).sort()) === say(can) && new Set(sent).size === can.length && sent.every((c) => c.startsWith('panel:')), say({ sent }))
   const both = quick.from.filter((f) => whole.from.includes(f))
   ok('one-voice.bridge.2 the two preloads share no file: what both used would be built into a third one, which a sandboxed preload cannot load', quick.from.includes('src/shared/voice-channels.ts') && whole.from.includes('src/shared/ipc-contract.ts') && both.length === 0, say({ quick: quick.from, whole: whole.from.length, both }))
   const main = readFileSync(join(ROOT, 'src/main/voice-panel.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')

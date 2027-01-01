@@ -127,7 +127,7 @@ async function byItself() {
   const preload = join(ROOT, 'out/verify/voice-page-preload.cjs')
   mkdirSync(join(ROOT, 'out/verify'), { recursive: true })
   writeFileSync(preload, `const t = window.t = { asks: [], on: {}, closed: 0, answers: {}, held: [] }
-    window.quick = { hello: () => new Promise(() => {}), close: () => { t.closed += 1 }, size: () => {}, onState: (f) => { t.on.state = f; return () => {} }, onShown: (f) => { t.on.shown = f; return () => {} },
+    window.quick = { hello: () => new Promise(() => {}), close: () => { t.closed += 1 }, size: () => {}, onState: (f) => { t.on.state = f; return () => {} }, onShown: (f) => { t.on.shown = f; return () => {} }, onGone: () => () => {}, onHeard: () => () => {}, voice: () => {}, drop: () => {},
       ask: (a) => { t.asks.push(a); return new Promise((r) => { const go = (x) => r(structuredClone(x)); if (t.hold) t.held.push(go); else go(t.answers[a.kind] ?? { ok: true, said: '' }) }) } }`)
   const w = new BrowserWindow({ show: false, width: 560, height: 680, webPreferences: { preload, contextIsolation: false, sandbox: false, offscreen: true } })
   await w.loadFile(join(ROOT, 'out/renderer/one/voice/panel/panel.html'))
@@ -136,7 +136,7 @@ async function byItself() {
   const key = async (k) => { w.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await sleep(120) }
   const shot = async (name) => { if (SHOTS) { await sleep(400); keep(name, (await w.webContents.capturePage()).toPNG()) } }
   const wait = (o) => ({ id: 'a', room: 'Exports', line: 'Ann asks for permission', place: { level: 'room', roomId: 'r' }, decide: 'ask/p/1', ...o })
-  const state = (o = {}) => ({ app: 'here', stayed: false, view: { theme: 'light', contrast: false, folder: { path: '/w/recipes', name: 'recipes' }, rooms: [{ id: 'r', name: 'Exports', line: 'Ann built it', working: true, waits: true }], waits: [wait(), wait({ id: 'b', line: 'Bo asks for permission', decide: 'ask/q/1' })], ...o } })
+  const state = (o = {}) => ({ app: 'here', stayed: false, voice: { model: { state: 'none' }, aloud: false }, view: { theme: 'light', contrast: false, folder: { path: '/w/recipes', name: 'recipes' }, rooms: [{ id: 'r', name: 'Exports', line: 'Ann built it', working: true, waits: true }], waits: [wait(), wait({ id: 'b', line: 'Bo asks for permission', decide: 'ask/q/1' })], ...o } })
   const tell = async (s) => { await js(`t.on.state(${say(s)})`); await sleep(120) }
   const item = { id: 'ask/p/1', kind: 'request', title: 'Ann asks to use Bash', why: 'git push' }
   const request = { short: { item, story: [], checks: [], open: [], request: { tool: 'Bash', action: 'git push --force origin main', rest: '{\n  "timeout": 5\n}', risk: 'high' }, can: ['allow', 'deny'] }, key: 'k1' }
@@ -197,7 +197,8 @@ async function byItself() {
   await push('Send back'); await sleep(150); await w.webContents.insertText('Delete the old'); await sleep(100)
   await settle(0, { ok: true, said: 'Merged.' }); await sleep(150); await w.webContents.insertText(' one too'); await sleep(100)
   ok('one-voice.two.1 an answer that arrives leaves the next one open, and the keyboard in its sentence', say(await field()) === say(['quick-back', 'Delete the old one too']) && await js(`document.querySelector('.quick textarea').value === ''`) && (await words()).includes('Merged.'), say([await field(), await words()]))
-  await push('Not now'); await sleep(100); await push('Send back'); await sleep(150)
+  await push('Not now'); await sleep(100); const on = await js(`document.activeElement.className`); await push('Send back'); await sleep(150)
+  ok('one-voice.keys.2 out of the sentence the keyboard is on what is read, so the next key is heard', on === 'quick__proof', say(on))
   ok('one-voice.back.3 Not now puts the sentence away and keeps it', say(await field()) === say(['quick-back', 'Delete the old one too']), say(await field()))
   await js('t.hold = true'); await push('Send it back'); await sleep(80); await js(`document.querySelector('#quick-back').focus()`); await key('Escape'); await push('Not now'); await sleep(80)
   ok('one-voice.back.4 while it is being sent neither Escape nor Not now takes it away', (await at()).includes('Sending it back') && await js(`document.querySelector('#quick-back').value`) === 'Delete the old one too', say(await at()))
@@ -236,6 +237,10 @@ async function byItself() {
   // Short enough for its box, with the box pushed under the edge of the window.
   await answers({ look: lookOf(request, 'ks') }); await js(`document.querySelector('.quick__where').style.marginBottom = '640px'`)
   await open(1); await until(async () => (await at()).includes('Allow once')); await sleep(200); const under = await allow()
+  // The end of it under the row of answers, which stays at the bottom of a low window.
+  const edge = async (gap) => { await js(`(() => { const e = document.querySelector('.quick__where'), q = document.querySelector('.quick'); e.style.marginBottom = '0px'; q.scrollTop = 0; const at = document.querySelector('.quick__end').getBoundingClientRect().bottom; e.style.marginBottom = (innerHeight - at - ${gap}) + 'px' })()`); await sleep(200) }
+  await edge(30); const covered = await allow()
+  ok('one-voice.request.9 nor with its end under the row of answers', covered === true, say(covered))
   await js(`document.querySelector('.quick__where').style.marginBottom = ''`)
   ok('one-voice.request.8 and so is a short one that is below the edge of the window', under === true && await until(async () => await allow() === false), say(under))
   await push('Close'); await sleep(100)
@@ -265,7 +270,9 @@ async function byItself() {
   await open(1); await until(async () => (await at()).includes('Send back')); await push('Send back'); await sleep(150); await w.webContents.insertText('Put the date '); await sleep(80)
   await settle(0, { ok: true, said: '', told: { asked: 'Is Ann stuck?', said: 'No.', cards: [] } }); await sleep(150); await w.webContents.insertText('first'); await sleep(100)
   ok('one-voice.two.2 an answer that took its time does not close the sentence you began meanwhile', say(await field()) === say(['quick-back', 'Put the date first']) && await js(`document.querySelector('.quick textarea').value === ''`), say([await field(), await words()]))
-  await push('Close'); await js('t.hold = true'); await open(1); await js(`document.querySelector('.quick textarea').focus()`); await js('t.hold = false'); await settle(0, lookOf(work, 'kx')); await until(async () => (await at()).includes('Send it back')); await sleep(100)
+  await js('t.on.shown()'); await sleep(100); await push('Close'); await sleep(150)
+  ok('one-voice.told.13 an answer that waited under a sentence is still there after the panel was away', (await words()).includes('Is Ann stuck?'), await words())
+  await js('t.hold = true'); await open(1); await js(`document.querySelector('.quick textarea').focus()`); await js('t.hold = false'); await settle(0, lookOf(work, 'kx')); await until(async () => (await at()).includes('Send it back')); await sleep(100)
   ok('one-voice.two.3 a look with words you left in it does not take the keyboard from the top field', (await field())[0] === 'TEXTAREA', say(await field()))
   await push('Not now'); await push('Close'); await answers({ say: { ok: true, said: '', told: { asked: 'What failed today?', said: 'npm test failed twice on “Write it”.', cards: [{ id: 'c', title: 'Write it', line: 'x', mark: 'fail', place: { level: 'proof', roomId: 'r', itemId: 't' } }] } } })
   await js(typed('What failed today?')); await sleep(100); await push('Ask'); await until(async () => (await words()).includes('failed twice'))
