@@ -1,7 +1,9 @@
 import { useEffect, useState, type JSX } from 'react'
 import type { ImageResult } from '@shared/starter'
 import { quoted } from './Story'
-import { outputOf, type Step } from './steps'
+import { safe, type Step } from './steps'
+
+const TEXT_MAX = 6000
 
 type Browse = Extract<Step, { kind: 'browse' }>
 
@@ -22,7 +24,7 @@ function read(path: string): Promise<Seen> {
  * address it was at, and what the page said back to it. The picture is the app's
  * own, so it shows whatever the page showed: a scrubber reads text and not pixels.
  */
-export function Page({ step, ahead }: { step: Browse; ahead: Step | undefined }): JSX.Element {
+export function Page({ step, ahead, pause }: { step: Browse; ahead: Step | undefined; /** Somebody is looking: it must not play on. */ pause: () => void }): JSX.Element {
   const { did, said } = step
   const [image, setImage] = useState<Seen | null>(null), [big, setBig] = useState(false)
   const next = ahead?.kind === 'browse' ? ahead.did.picture : undefined
@@ -32,13 +34,14 @@ export function Page({ step, ahead }: { step: Browse; ahead: Step | undefined })
     if (next !== undefined) void read(next)
     return () => { live = false }
   }, [did.picture, next])
-  // A refusal is what it was told.
-  const text = said === undefined || did.refused !== undefined ? '' : outputOf(said).trim()
+  // A page is read from its top. What a refusal says twice is said once.
+  const whole = said === undefined ? '' : safe(said).trim(), all = did.refused !== undefined && whole === quoted(did.refused).trim() ? '' : whole
+  const text = all.length > TEXT_MAX ? `${all.slice(0, TEXT_MAX)}\n… and ${(all.length - TEXT_MAX).toLocaleString('en-US')} more letters` : all
   return (
     <div className="proof-walk__event proof-page" tabIndex={0} data-picture={image?.kind === 'data'} data-big={big}>
-      {did.url !== undefined && <p className="proof-page__at" title={quoted(did.url)}>{quoted(did.url)}</p>}
+      {did.url !== undefined && <p className="proof-page__at" title={quoted(did.url)}>{did.refused === undefined ? '' : 'It was on '}{quoted(did.url)}</p>}
       {did.refused !== undefined && <p className="proof-page__no">{quoted(did.refused)}</p>}
-      {image?.kind === 'data' && <button type="button" aria-label={big ? 'Show the whole picture' : 'Show the picture larger'} onClick={() => setBig(!big)}><img src={image.dataUrl} alt="The page right after this step" /></button>}
+      {image?.kind === 'data' && <button type="button" aria-label={big ? 'Show the whole picture' : 'Show the picture larger'} onClick={() => { pause(); setBig(!big) }}><img src={image.dataUrl} alt="The page right after this step" /></button>}
       {did.picture !== undefined && image !== null && image.kind !== 'data' && <p>{image.kind === 'missing' ? 'The picture of this step is no longer there.' : 'The picture of this step could not be read.'}</p>}
       {text !== '' && (image?.kind === 'data' ? <details><summary>What the agent was told</summary><pre>{text}</pre></details> : <pre>{text}</pre>)}
     </div>

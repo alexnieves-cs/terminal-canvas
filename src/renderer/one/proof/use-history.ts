@@ -77,8 +77,10 @@ export function useHistory({ itemId, events, root, base, merged }: Work): Made |
     const steps = walkOf(events, turnsOf, now, (id) => pages.by.get(id) ?? []), gos = goes(events, now)
     // The record is cut for everybody at once. Somebody who never used a browser has nothing missing.
     const browsed = steps.some((s) => s.kind === 'browse') || [...turns.values()].some((t) => t !== 'unread' && browses(t))
-    return { steps, unbrowsed: pages.missing === 'cut' && !browsed ? null : pages.missing, typed: typedOf(steps).typed, gos, writing: writingNow(gos, now, turnsOf) }
-  }, [events, turns, pages])
+    // With a conversation gone too, nobody can tell.
+    const unsure = pages.missing === 'unread' && panels.some((p) => { const t = turns.get(p); return t === undefined || t === 'unread' || t.length === 0 })
+    return { steps, unbrowsed: browsed || unsure ? pages.missing : null, typed: typedOf(steps).typed, gos, writing: writingNow(gos, now, turnsOf) }
+  }, [events, turns, pages, panels])
 
   const [git, setGit] = useState<{ of: unknown; is: ReplayGitResult } | null>(null)
   useEffect(() => {

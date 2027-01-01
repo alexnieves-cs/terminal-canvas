@@ -2,7 +2,7 @@ import type { AgentId, HandoverEvent, Room } from '@shared/rooms'
 import { outward } from '@shared/outward'
 import type { TranscriptTurn } from '@shared/transcript'
 import type { Mark } from '@renderer/eight'
-import { askedOf, verbOf, type Browsed } from './browse'
+import { answers, askedOf, toldOf, type Browsed } from './browse'
 import { typedBy, type Hole, type Typed } from './history'
 
 /**
@@ -193,9 +193,13 @@ function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Brow
       const command = RUNS.has(use.name.toLowerCase()) ? commandOf(use.input) : null, asked = askedOf(use.name, use.input, command)
       if (asked !== null) {
         // The same thing twice: the app saw it happen, and the conversation has what the agent got back. It is one step.
-        const page = pages.find((p) => !told.has(p) && p.at >= use.at && p.at <= turn.at && (verbOf(p.did.what) ?? asked) === asked)
-        if (page !== undefined) { page.said = b.content; told.add(page); continue }
-        if (asked === 'read' && !b.isError) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said: b.content }); continue }
+        const said = toldOf(b.content)
+        if (asked === 'read') { if (!b.isError && use.input.run_in_background !== true) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said }); continue } }
+        else {
+          // Some conversations write the asking down only with its answer, so after the row. Then it is the last one that fits.
+          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, said)), page = fit.find((p) => p.at >= use.at) ?? fit.at(-1)
+          if (page !== undefined) { page.said = said; told.add(page); continue }
+        }
       }
       if (command !== null) {
         if (command !== '') out.push({ kind: 'run', ...base, command, output: b.content, failed: b.isError })

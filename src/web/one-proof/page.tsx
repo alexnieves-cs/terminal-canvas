@@ -132,7 +132,7 @@ if (scene === 'browser') {
   browse(1, 'read', '', 'Recipes\n[e1 button] Export\n[e2 link] Leek and potato soup\n[e3 link] Lemon cake\n[e4 link] Green curry\n[e5 link] Plum tart')
   browse(1, 'click e1', 'Clicked "Export"', 'Clicked "Export"\nIt saved recipes.csv.', 'Saved recipes.csv')
   browse(1, 'click e1', 'Clicked "Export"', 'Clicked "Export"\nIt saved recipes (1).csv.', 'Saved recipes (1).csv')
-  browse(1, 'open https://example.com', 'Tried to open', 'tc: no', undefined, 'example.com is not on this room\'s list, and the person said no')
+  browse(1, 'open https://example.com', 'Tried to open', 'tc: example.com is not on this room\'s list, and the person said no\n1 picture was not loaded.', undefined, 'example.com is not on this room\'s list, and the person said no')
   browse(1, 'click e2', 'Clicked "Leek and potato soup"', 'Clicked "Leek and potato soup"', 'gone')
 }
 did(1, 'Bash', { command: 'node scripts/click-twice.mjs' }, 'two files were saved: recipes.csv, recipes (1).csv')

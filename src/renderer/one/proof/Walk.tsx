@@ -41,10 +41,18 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
   const go = (n: number, by: 'drag' | 'play' | 'press'): void => { setDragged(by === 'drag'); setPicked(n >= last ? 'end' : Math.max(0, n)) }
   const next = pace.find((p) => p.at > at)?.at ?? last
 
+  // Going somewhere else takes away what was pressed to get there. The keyboard goes to the slider and stays in the walk.
+  const keep = (): void => { requestAnimationFrame(() => { const el = box.current, has = document.activeElement; if (el !== null && (has === null || has === document.body)) el.querySelector<HTMLElement>('input[type="range"]')?.focus({ preventScroll: true }) }) }
+
   useEffect(() => {
     if (!playing) return undefined
     if (at >= last || still) { setPlaying(false); return undefined }
-    const timer = setTimeout(() => go(next, 'play'), pace.find((p) => p.at >= at)?.ms ?? 700)
+    const timer = setTimeout(() => {
+      // Playing on takes away a picture or a button the keyboard may be on.
+      const inside = box.current?.contains(document.activeElement) === true
+      go(next, 'play')
+      if (inside) keep()
+    }, pace.find((p) => p.at >= at)?.ms ?? 700)
     return () => clearTimeout(timer)
   }, [playing, at, last, next, still]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -52,9 +60,6 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
   if (made === null) return <section className="proof-walk" aria-label="How it was made" aria-busy="true"><p className="proof-walk__wait">Reading how it was made…</p></section>
   const step = steps[at]
   if (step === undefined) return null
-  // Going somewhere else takes away what was pressed to get there. The keyboard goes to the slider and stays in the walk.
-  const keep = (): void => { requestAnimationFrame(() => { const el = box.current, has = document.activeElement; if (el !== null && (has === null || has === document.body)) el.querySelector<HTMLElement>('input[type="range"]')?.focus({ preventScroll: true }) }) }
-
   const play = (): void => {
     if (playing) { setPlaying(false); return }
     const over = picked === null || at >= last
@@ -85,7 +90,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
         <p className="proof-walk__said" data-proof-step={at}><b>{said}</b></p>
         <span>{when}</span>
       </div>
-      <Stop key={made.history === null ? at : undefined} made={made} at={at} nameOf={nameOf} pinned={pinned} setPinned={pin} calm={dragged || still} go={pressTo} breaks={breaks} />
+      <Stop key={made.history === null ? at : undefined} made={made} at={at} nameOf={nameOf} pinned={pinned} setPinned={pin} calm={dragged || still} go={pressTo} breaks={breaks} pause={() => setPlaying(false)} />
       {at === last && <More n={made.more} />}
       {at === last && made.unbrowsed !== null && <p className="proof-walk__why">{made.unbrowsed === 'unread' ? 'What was done in a browser could not be read just now, so it is not shown.' : 'Only the newest steps in a browser are kept here. There may have been more before them.'}</p>}
       <div className="proof-walk__foot">
@@ -133,7 +138,7 @@ function holeWords(hole: Extract<Step, { kind: 'hole' }>, made: Made, nameOf: Na
 const SEEN = { new: 'new', edited: '', gone: 'gone', lost: 'not known here' } as const
 
 /** What is in front of you at one step: the files of the change down the side, and one of them, or what happened. */
-function Stop({ made, at, nameOf, pinned, setPinned, calm, go, breaks }: { made: Made; at: number; nameOf: NameOf; pinned: string | null; setPinned: (p: string | null) => void; calm: boolean; go: (at: number) => void; breaks: ReturnType<typeof breaksOf> }): JSX.Element {
+function Stop({ made, at, nameOf, pinned, setPinned, calm, go, breaks, pause }: { pause: () => void; made: Made; at: number; nameOf: NameOf; pinned: string | null; setPinned: (p: string | null) => void; calm: boolean; go: (at: number) => void; breaks: ReturnType<typeof breaksOf> }): JSX.Element {
   const { steps, orders, history, relative } = made, step = steps[at] as Step
   const order = orders[at] as number, back = comparedWith(steps, at), before = back < 0 ? -1 : orders[back] as number
   const here = filesAt(steps, at, relative)
@@ -145,7 +150,7 @@ function Stop({ made, at, nameOf, pinned, setPinned, calm, go, breaks }: { made:
     if (ul == null || li == null || li.parentElement !== ul) return
     if (li.offsetTop < ul.scrollTop || li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = li.offsetTop - ul.clientHeight / 2
   }, [open])
-  const told = <Told made={made} at={at} nameOf={nameOf} go={go} breaks={breaks} files={here} open={setPinned} />
+  const told = <Told made={made} at={at} nameOf={nameOf} go={go} breaks={breaks} files={here} open={setPinned} pause={pause} />
   if (history === null) return <><div className="proof-walk__body proof-walk__body--alone"><div className="proof-walk__pane">{told}</div></div><p className="proof-walk__why">The files as they stood cannot be shown. {quoted(made.why ?? '')}</p></>
   const event = back < 0 ? undefined : steps[back]
   const since = back === at - 1 ? 'in this step' : event?.kind === 'event' && event.event.kind === 'assigned' ? 'since the work began' : 'since the last hand-over'
@@ -174,13 +179,13 @@ function Stop({ made, at, nameOf, pinned, setPinned, calm, go, breaks }: { made:
 }
 
 /** What happened at a step, in the words it was recorded in. */
-function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: number; nameOf: NameOf; go: (at: number) => void; breaks: ReturnType<typeof breaksOf>; files: readonly string[]; open: (path: string) => void }): JSX.Element {
+function Told({ made, at, nameOf, go, breaks, files, open, pause }: { pause: () => void; made: Made; at: number; nameOf: NameOf; go: (at: number) => void; breaks: ReturnType<typeof breaksOf>; files: readonly string[]; open: (path: string) => void }): JSX.Element {
   const step = made.steps[at] as Step
   const box = useRef<HTMLPreElement>(null)
   // A command's end is where it says how it went.
   useEffect(() => { const el = box.current; if (el !== null && step.kind === 'run') el.scrollTop = el.scrollHeight }, [step])
   if (step.kind === 'run') return <pre className="proof-walk__log" ref={box} tabIndex={0} aria-label="What it ran"><b>$ {safe(step.command)}</b>{'\n'}{outputOf(step.output)}</pre>
-  if (step.kind === 'browse') return <Page key={at} step={step} ahead={made.steps.slice(at + 1, at + 12).find((s) => s.kind === 'browse' && s.did.picture !== undefined)} />
+  if (step.kind === 'browse') return <Page key={`${step.at} ${step.did.picture ?? ''}`} step={step} pause={pause} ahead={made.steps.slice(at + 1, at + 12).find((s) => s.kind === 'browse' && s.did.picture !== undefined)} />
   if (step.kind === 'edit') {
     if (step.lines.length === 0) return <div className="proof-walk__event" tabIndex={0}><p>The record has the name of the file and not what was typed in it.</p></div>
     return (

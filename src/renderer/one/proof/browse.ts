@@ -52,9 +52,21 @@ function one(row: EventRow): Browsed {
   return { at: row.at, what: row.title, ...(url === '' || NO_PAGE.test(url) ? {} : { url }), ...(refused === undefined ? {} : { refused }), ...(picture === undefined ? {} : { picture }) }
 }
 
-const DID: Readonly<Record<string, string>> = { opened: 'open', clicked: 'click', typed: 'type', pressed: 'press', went: 'back', gave: 'upload' }
-/** Which ask a row answers, or null when its words are not known here. */
-export const verbOf = (what: string): string | null => TRIED_TO.exec(what)?.[1] ?? DID[/^\w+/.exec(what)?.[0].toLowerCase() ?? ''] ?? null
+/** What came back to the agent, without what `tc` or the MCP server wraps it in. */
+export function toldOf(content: string): string {
+  if (content.trimStart().startsWith('{')) {
+    try {
+      const reply = JSON.parse(content) as { text?: unknown; error?: unknown } | null, is = reply?.text ?? reply?.error
+      if (typeof is === 'string') return is
+    } catch { /* It is no reply of ours, so it is told as it stands. */ }
+  }
+  return content.replace(/^(?:Exit code \d+\n)?tc: /, '')
+}
+/** Whether an answer is the one to this row. Main answers an ask with the words it writes down, so the words say it and no guess from the order does. */
+export function answers(row: Pick<Browsed, 'what' | 'refused'>, told: string): boolean {
+  const words = (row.refused ?? row.what).split('\n')[0]?.trim()
+  return words !== undefined && words !== '' && told.split('\n').some((l) => l.trim() === words)
+}
 
 /** One line that asks the browser and does nothing else: bare words, and quoted ones that a shell leaves as they are. */
 const SHELLED = /^\s*(?:\S*\/)?tc[ \t]+browser[ \t]+([a-z]+)(?:[ \t]+(?:'[^']*'|"(?:[^"$`\\]|\\["\\$`])*"|\\[^\n]|[^\s"'`$;&|<>()\\])+)*(?:[ \t]+2>&1)?\s*$/
@@ -73,5 +85,6 @@ const TRIED: Readonly<Record<string, string>> = { open: 'open a page', back: 'go
 export function browsedWords(b: Pick<Browsed, 'what' | 'refused'>): string {
   const verb = b.refused === undefined ? undefined : TRIED_TO.exec(b.what)?.[1]
   if (verb === undefined) return `${b.what.slice(0, 1).toLowerCase()}${b.what.slice(1)}`
-  return verb === 'wait' ? 'waited, and what it waited for did not come' : `tried to ${TRIED[verb] ?? verb}, and was refused or stopped`
+  // It may have run out of time, been stopped, or been refused after the wait was over: the reason is shown with it.
+  return verb === 'wait' ? 'waited on the page, and that did not end as it asked' : `tried to ${TRIED[verb] ?? verb}, and was refused or stopped`
 }
