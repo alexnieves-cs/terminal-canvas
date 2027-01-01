@@ -181,7 +181,7 @@
 .job-recovery__note { color: var(--fg-3); }
 
 /* Startup splash. The top screen-space layer, a sibling of .world, alive for
-   under three seconds. pointer-events is set INLINE per mode: Field Lines
+   under three seconds. pointer-events is set INLINE per mode, and to none once the One zoom floor is there: Field Lines
    covers the canvas (a click there is a skip, never a blind click on the
    Launcher it hides); the ghost is pointer-events:none, so a click during it
    lands on the panel it is tracing. */

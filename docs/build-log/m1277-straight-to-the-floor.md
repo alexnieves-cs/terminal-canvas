@@ -5,7 +5,11 @@ covered everything. Now the page is told before the first render that it will be
 nobody will see is never drawn, and the window's code is on its way while the saved canvas is being read. The four things the
 page asks of main before it starts are asked together.
 
-With the switch off nothing changes but that last part.
+The startup splash lay over all of it for 2.8 s, two of them over a floor that was ready. It leaves when the floor is
+drawn (or when there are words in its place), in its usual quarter of a second, and what is pressed meanwhile reaches the
+floor. If the floor never comes the splash ends by itself, as it always did.
+
+With the switch off nothing changes but that the four things are asked together.
 
 **What can go wrong.**
 
@@ -18,4 +22,5 @@ With the switch off nothing changes but that last part.
   terminal is opened in a box without a size, the app is put back, laid out and left out again in one task (`layOut`,
   `terminal/create-terminal.ts`). Writing the style rule another way also made it right, by luck, until the rule changed.
 
-`verify-one-speed-open.cjs` opens the app again over running terminals and reads their size, and lets the window fail.
+`verify-one-speed-open.cjs` opens the app again over running terminals and reads their size, and lets the window fail, and
+reads when the splash gave way.

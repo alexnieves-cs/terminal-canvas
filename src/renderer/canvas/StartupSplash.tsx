@@ -11,6 +11,7 @@ import {
   ghostLayout, restoreLines, splashShouldLeave, RESTORE_SKIP_HINT, RESTORE_TAGLINE,
   type GhostRect, type RestoreFacts
 } from './splash'
+import { whenFloorStands } from './one-first'
 import { Onboarding, type OnboardingProps } from '../onboarding/Onboarding'
 import { BlankCanvas } from '../shell/EmptyState'
 
@@ -21,7 +22,8 @@ import { BlankCanvas } from '../shell/EmptyState'
    a workspace switch) can cost a frame of motion and never a process.
 
    Input is watched in CAPTURE. A pointer or wheel skip passes through, but a
-   plain key is CONSUMED for as long as the splash is up (the fade included):
+   plain key is CONSUMED for as long as the splash is up (the fade included,
+   except over the One zoom floor, M1277):
    the first keystroke is almost always "get me past this", and forwarding it
    typed a stray character into the first-run launcher's field underneath.
    A chord (Cmd/Ctrl/Alt) still passes, so Cmd+Q or the palette never go dead. */
@@ -59,6 +61,7 @@ export function StartupSplash({ mode, rects, viewport, onDone }: {
     let w = 0, h = 0, raf = 0, frame = 0, skipAt: number | null = null, done = false
     let col = readColors(cv)
     const t0 = performance.now()
+    performance.mark('splash:start')
     const resize = (): void => {
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1)
       const pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr)
@@ -75,9 +78,12 @@ export function StartupSplash({ mode, rects, viewport, onDone }: {
     const ro = new ResizeObserver(resize)
     ro.observe(cv)
     const skip = (): void => { if (skipAt === null) skipAt = performance.now() }
+    // M1277. Over the One zoom window it leaves when the floor stands, and from then on takes nothing meant for the floor.
+    let given = false
+    const forget = whenFloorStands(() => { given = true; performance.mark('splash:given'); cv.style.pointerEvents = 'none'; skip() })
     const skipKey = (e: KeyboardEvent): void => {
       skip()
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (given || e.metaKey || e.ctrlKey || e.altKey) return
       e.preventDefault()
       e.stopImmediatePropagation()
     }
@@ -100,13 +106,14 @@ export function StartupSplash({ mode, rects, viewport, onDone }: {
       else drawGhost(ctx, t, w, h, col, fade, start.current.rects, start.current.viewport)
       // The inline ground covered the frames before this one; the scene paints its own from here.
       if (frame === 3) cv.style.background = 'transparent'
-      if (fade <= 0 || now - t0 >= dur) { done = true; start.current.onDone(); return }
+      if (fade <= 0 || now - t0 >= dur) { done = true; performance.mark('splash:gone'); start.current.onDone(); return }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => {
       done = true
       cancelAnimationFrame(raf)
+      forget()
       ro.disconnect()
       window.removeEventListener('keydown', skipKey, keyOpts)
       window.removeEventListener('pointerdown', skip, opts)

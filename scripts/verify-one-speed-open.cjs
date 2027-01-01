@@ -1,6 +1,6 @@
 /* M1277. Opening the app straight to its floor, in the built app: what the canvas is not laid out for must not reach
    the agents. Terminals that ran on through a crash are taken up again at the size they had; they came back two
-   columns wide, with no error anywhere. And a window that fails as it opens leaves its words where they can be read.
+   columns wide, with no error anywhere. And a window that fails as it opens leaves its words where they can be read. The startup splash gives way to the floor.
    Run with: npm run build && xvfb-run -a node scripts/verify-one-speed-open.cjs */
 // suite: electron
 'use strict'
@@ -17,6 +17,14 @@ async function sizes() {
   const machine = W.cleanMachine('one-speed-open'), { userData, repo } = machine, socket = `tc-open-${process.pid}`
   const launch = () => R.launchApp({ userData, socket, env: W.walkEnv(machine, { TC_FULL: '1', SHELL: '/bin/bash', LANG: 'C.UTF-8' }) })
   const read = () => execFileSync('tmux', ['-L', socket, 'list-panes', '-a', '-F', '#{session_name} #{pane_width}x#{pane_height}'], { encoding: 'utf8' }).trim().split('\n').sort().join(', ')
+  // A launch over again in the page that is open, with motion on whatever the machine says. The page writes down what its splash did.
+  const splash = async (one) => {
+    await app.js(`(async () => { await window.canvas.settings.set('labs.oneZoom', ${one}); localStorage.setItem('tc.reducedMotionOverride', 'false'); sessionStorage.removeItem('tc.splash.played'); window.__old = true })().then(() => true)`)
+    await app.page.send('Page.reload')
+    const read = () => app.js(`(() => { const at = (n) => performance.getEntriesByName(n)[0]?.startTime; return window.__old ? null : { start: at('splash:start'), given: at('splash:given'), gone: at('splash:gone'), floor: at('one:floor') } })()`).catch(() => null)
+    await R.waitUntil(async () => (await read())?.gone !== undefined, 15000, 100).catch(() => false)
+    return read()
+  }
   let app = launch()
   try {
     await app.ready()
@@ -34,6 +42,8 @@ async function sizes() {
     await R.sleep(1500)
     const after = read()
     ok('one-speed.open.1 terminals that ran on are taken up again at the size they had, under a floor nobody has left', open === true && again === true && before.split(', ').length === 2 && !/ [0-9]x/.test(before) && after === before, say({ before, after, again }))
+    const now = await splash(true), old = await splash(false)
+    ok('one-speed.open.3 the startup splash gives way as soon as there is a floor, and without the new window it plays to its end', now?.given >= now?.floor && now.given - now.floor < 100 && now.gone > now.given && now.gone - now.given < 1000 && old?.gone - old?.start >= 2800 && old.given === undefined && old.floor === undefined, say({ now, old }))
   } finally { await app.kill().catch(() => {}); R.killTmux?.(socket); R.cleanup(userData, socket) }
 }
 
