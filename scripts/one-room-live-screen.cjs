@@ -1,7 +1,8 @@
 /* M1245 in the running app, with REAL agents, and everything a person does here done on the screen: go into the room, send
    the work back in a sentence, make it a rule in the sheet, accept, and watch the next task. The app is opened once.
    Run with: npm run build && xvfb-run -a node scripts/one-room-live-screen.cjs
-   An agent's question is answered with "Allow once", as long as what it wants stays on this machine.
+   An agent's question is answered with "Allow once", unless its command
+   holds a known way out of the folder or the machine. Run it only where nothing else would be missed.
    TC_LIVE_SHOTS is a folder for a picture at each step. Not a verify: suite, for the reasons in one-room-live.cjs. */
 'use strict'
 const { mkdirSync, writeFileSync, readFileSync, existsSync } = require('node:fs')
@@ -44,7 +45,8 @@ async function press(sel, words = null, minutes = 0.5) {
 /** What the agents ask now, whole, a line each. */
 const wanted = async () => (await app.js(`(async () => { const out = []; for (const s of await window.canvas.agentSession.list()) for (const p of (s.pending ?? [])) out.push(p.toolName + ' ' + JSON.stringify(p.input)); return out })()`).catch(() => [])).join('\n')
 /** A command with none of the known ways out of this folder or this machine. Not proof that it is harmless: these are two small tasks in a repository made for the run. */
-const harmless = (ask) => ask.startsWith('Bash ') && !/\b(?:sudo|curl|wget|ssh|scp|nc|gh|npx|fetch|WebSocket|chmod|eval \$|publish|install)\b|\bgit\b[^;&|]*\b(?:push|remote|clone|config)\b|https?:|node:(?:https?|net|tls|dgram|child_process)|require\(\W*(?:https?|net|tls|dgram|child_process)\b|\brm\b[^;&|]*(?:[~$]|\s\W*\/(?!tmp\/))/.test(ask)
+const harmless = (ask) => ask.startsWith('Bash ') && !LEAVES.test(JSON.parse(ask.slice(5)).command)
+const LEAVES = /\b(?:sudo|curl|wget|ssh|scp|nc|gh|npx|fetch|WebSocket|chmod|eval \$|publish|install)\b|\bgit\b[^;&|]*\b(?:push|remote|clone|config)\b|https?:|node:(?:https?|net|tls|dgram|child_process)|require\(\W*(?:https?|net|tls|dgram|child_process)\b|\brm\b[^;&|]*(?:[~$]|\s\W*\/(?!tmp\/))|>\s*\W?(?:~|\$HOME)|\bnpm (?:i|ci)\b|-delete\b|urllib/
 let seen = 0, asked = ''
 /** Looks until `look` answers, telling what the room records on the way. */
 async function until(look, what, minutes = MINUTES) {
