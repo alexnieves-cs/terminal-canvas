@@ -8,6 +8,7 @@ import PhonePart from './phone'
 import AgentsPart from './agents'
 import BrowserPart from './browser'
 import SettingsPart from './settings'
+import DepthPart from './depth'
 
 /**
  * M1007. One part for each wave 2 lane that has something at every level, so that lanes do not
@@ -25,6 +26,7 @@ export function Extras(props: PartProps): JSX.Element {
       <AgentsPart {...props} />
       <BrowserPart {...props} />
       <SettingsPart {...props} />
+      <DepthPart {...props} />
     </>
   )
 }

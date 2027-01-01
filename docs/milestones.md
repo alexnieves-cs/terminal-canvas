@@ -668,6 +668,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1252 | Every agent has a profile, opened from its shape anywhere, where you choose what it runs on. [Log](build-log/m1252-agent-profile.md). | ✅ done |
 | M1253 | Near the end of a plan a room slows down, changes model where it may, or waits and goes on by itself. [Log](build-log/m1253-near-a-limit.md). | ✅ done |
 | M1254 | The sheet that starts a task shows the program its agent really runs on. [Log](build-log/m1254-start-sheet-engine.md). | ✅ done |
+| M1260 | The lead opens under the menu bar, and a closed window goes on working. [Log](build-log/m1260-menu-bar-panel.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
@@ -678,6 +679,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1292 | With no agent installed, one press opens a practice room with scripted agents. [Log](build-log/m1292-a-practice-room-in-the-app.md). | ✅ done |
 | M1293 | The first room says one line at each new thing, and draws your name with the change you accepted. [Log](build-log/m1293-one-line-at-each-first-meeting.md). | ✅ done |
 | M1294 | The first change, timed with a real agent: under three minutes in the middle of five runs. [Log](build-log/m1294-the-first-change-timed.md). | ✅ done |
+| M1295 | In the practice room, a question for the lead gets an honest answer. [Log](build-log/m1295-the-practice-lead-says-it-cannot-think.md). | ✅ done |
+| M1296 | The first card fits a wide, low window. [Log](build-log/m1296-the-first-card-fits-a-low-wide-window.md). | ✅ done |
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
 | M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1302 | Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. [Log](build-log/m1302-bringing-your-work-along.md). | ✅ done |
@@ -686,6 +689,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
 | M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
 | M1401 | The places that shorten a text take the keys out of it first. [Log](build-log/m1401-scrub-first.md). | ✅ done |
+| M1402 | One control sets how much you see of what an agent did, and its room remembers it. [Log](build-log/m1402-depth-everywhere.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

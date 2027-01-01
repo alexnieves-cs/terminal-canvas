@@ -145,6 +145,18 @@ app.whenReady().then(async () => {
   const mid1 = await js(`const c = card('0:plan'); c.querySelector('[data-mark="full"]').click(); await wait(60); const moving = c.hasAttribute('data-moving'); [...document.querySelectorAll('.zd-all button, .zd-all [role="radio"]')].find((b) => b.textContent === 'One line').click(); await wait(500); const all = document.querySelector('.zd-all [aria-checked="true"], .zd-all [aria-pressed="true"]')?.textContent ?? null; const p = mid(card('0:change').querySelector('.zd__line')); await push(p.x, p.y, -6, 4); await settled(); return { moving, now: at('0:plan'), all, after: document.querySelector('.zd-all [aria-checked="true"], .zd-all [aria-pressed="true"]')?.textContent ?? null }`)
   ok('depth.all.2 it holds for one that was on its way somewhere else, and a nudge that springs back does not undo it', mid1.moving && mid1.now === 'line' && mid1.all === 'One line' && mid1.after === 'One line', say(mid1))
 
+  // The room is still there behind a screen of it, and what is in it must not count.
+  const behind = await js(`const there = () => document.querySelector('.zd-all') !== null; const room = there(); page.go({ level: 'screen', roomId: 'web', panelId: 'terminal' }); await wait(1500); const terminal = there(); page.go({ level: 'room', roomId: 'web' }); await wait(1500); page.go({ level: 'screen', roomId: 'web', panelId: 'x' }); await wait(1500); const chat = there(); page.go({ level: 'room', roomId: 'web' }); await wait(1500); return { room, terminal, chat, back: there() }`)
+  ok('depth.all.4 it is not there on a screen with nothing to set, though the room behind it has some', behind.room && !behind.terminal && behind.chat && behind.back, say(behind))
+
+  // It can go while the keyboard is in it, and a key is heard only inside the window's own part.
+  const inIt = `document.querySelector('.zd-all [role="radio"], .zd-all button').focus(); const was = document.activeElement.closest('.zd-all') !== null;`, where = `{ was, gone: document.querySelector('.zd-all') === null, on: document.activeElement.className }`
+  const held = [await js(`${inIt} page.go({ level: 'floor' }); await wait(1500); return ${where}`)]
+  await open()
+  await js(inIt); win.setContentSize(1000, 900)
+  held.push(await js(`const was = true; await wait(400); return ${where}`)); win.setContentSize(1440, 900)
+  ok('depth.all.3 when it goes, on the way out or in a narrow window, the keyboard goes back to the window and is not lost', held.every((h) => h.was && h.gone && h.on === 'one'), say(held))
+
   // ── Reduce Motion ──
   await open()
   await media('reduce')
