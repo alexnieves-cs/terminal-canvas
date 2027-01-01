@@ -2,6 +2,7 @@ import type { EnvReport, SignInEvidence } from './env-report'
 import type { AgentBackend } from './agent-session'
 import type { RepoStatus } from './review'
 import { shortPath } from './display-path'
+import { outwardClip } from './outward'
 import { installCommandsFor, signInCommandsFor } from './agent-support'
 
 /**
@@ -204,7 +205,7 @@ export function firstWorkPlan(req: FirstWorkRequest, ctx: FirstWorkContext): Fir
   const [first = '', ...more] = sentence.split('\n')
   const line = first.trim()
   const cut = line.length > FIRST_WORK_TITLE_MAX
-  const title = cut ? `${line.slice(0, FIRST_WORK_TITLE_MAX - 1).trimEnd()}…` : line
+  const title = cut ? outwardClip(line, FIRST_WORK_TITLE_MAX) : line
   // The dispatch's first message already carries the title in its header, so
   // the description is what the title does NOT say: the rest of the lines —
   // or the whole line when the title had to cut it. The first cut repeated

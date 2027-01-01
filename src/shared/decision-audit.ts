@@ -39,17 +39,15 @@ export interface DecisionRow {
   scrubbed?: number
 }
 
-const clip = (s: string): string => (s.length > DECISION_TEXT_MAX ? `${s.slice(0, DECISION_TEXT_MAX - 1)}…` : s)
-
 /**
  * A ledger row as a decision, or null for anything a person did not decide.
- * The words are clipped here and scrubbed by the store, which owns the count.
+ * The words are scrubbed by the store, which owns the count, and clipped after that (M1401).
  */
 export function decisionOf(row: EventRow): Omit<DecisionRow, 'scrubbed'> | null {
   if (row.source !== 'person') return null
   return {
-    at: row.at, event: row.event, title: clip(row.title),
-    ...(row.detail === undefined || row.detail === '' ? {} : { detail: clip(row.detail) }),
+    at: row.at, event: row.event, title: row.title,
+    ...(row.detail === undefined || row.detail === '' ? {} : { detail: row.detail }),
     ...(row.itemId === undefined ? {} : { itemId: row.itemId }),
     ...(row.panelId === undefined ? {} : { panelId: row.panelId })
   }

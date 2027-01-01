@@ -63,6 +63,8 @@ export interface DeskDoors {
   here: () => boolean | Promise<boolean>
   plan: (req: LeadPlanRequest) => Promise<LeadPlanResult>
   teammates: { list(): Promise<PersistedTeammate[]>; save(t: PersistedTeammate): Promise<unknown> }
+  /** The repository a folder is an agent's copy of, or the folder itself. */
+  repositoryOf: (folder: string) => Promise<string>
   /** What the agent programs here say about themselves. Asked for when a plan is, so that it is known by Start. */
   engines: () => Promise<Engines>
   /** Somebody was hired, so whoever holds the profiles reads them again. */
@@ -368,6 +370,10 @@ export function createDesk(doors: DeskDoors): Desk {
       const goal = asked.goal.trim()
       if (goal === '') return no('Say what you want done first. A sentence is enough')
       if (goal.length > LEAD_GOAL_MAX) return no(`Say it in under ${LEAD_GOAL_MAX} characters`)
+      // Here, because every way to ask comes through here, and the folder kept from last time may be a copy from before this was so.
+      const own = await doors.repositoryOf(asked.folder).catch(() => asked.folder)
+      // A room that was opened in a copy has its agents there: it goes on where it is.
+      const folder = asked.roomId === undefined ? own : asked.folder
       const at = doors.now(), draftId = doors.newId()
       let roomId = asked.roomId
       if (roomId === undefined) {
@@ -381,7 +387,7 @@ export function createDesk(doors: DeskDoors): Desk {
         if (!made.ok) return made
         roomId = id
       } else if (roomOf(roomId) === undefined) return no('That room is not here')
-      set({ drafts: [...state.drafts, { id: draftId, roomId, goal, folder: asked.folder, files: [...(asked.files ?? [])], state: 'thinking', wait: true, at }], folder: asked.folder, folders: { ...state.folders, [roomId]: asked.folder }, problem: undefined })
+      set({ drafts: [...state.drafts, { id: draftId, roomId, goal, folder, files: [...(asked.files ?? [])], state: 'thinking', wait: true, at }], folder: own, folders: { ...state.folders, [roomId]: folder }, problem: undefined })
       void engines()
       void think(draftId)
       return { ok: true, value: { roomId, draftId } }

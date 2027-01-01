@@ -4,7 +4,7 @@ import { isYours, keyOf, YOURS, roomsProblem, waitsForItself } from './moves'
 import { TOLD_MAX, ruleText } from './learned'
 import { roomLine, roomText } from './text'
 import {
-  ROOMS_MAX, ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, isAgentId, isRoomId, isTime,
+  ROOMS_MAX, ROOM_GOAL_MAX, ROOM_LINE_MAX, ROOM_MEMORY_MAX, ROOM_MOVES_MAX, ROOM_NAME_MAX, ROOM_PASSED_MAX, ROOM_PLAN_MAX, ROOM_RULES, ROOM_TEAM_MAX, ROOM_TEXT_MAX, ROOM_YOURS_MAX, isAgentId, isRoomId, isTime,
   type AgentId, type HandoverEvent, type MoveKind, type Placed, type Room, type RoomChange, type RoomHandover, type RoomMove, type RoomNote, type RoomPassed, type RoomRule, type RoomSeat, type RoomTold, type RoomWork
 } from './types'
 
@@ -64,18 +64,19 @@ function passed(raw: unknown): RoomPassed | null {
 const told = (raw: unknown): RoomTold | null =>
   isRecord(raw) && isRoomId(raw.noteId) && isRoomId(raw.code) && isAgentId(raw.agent) && isRoomId(raw.itemId) && isTime(raw.at) ? { noteId: raw.noteId, code: raw.code, agent: raw.agent, itemId: raw.itemId, at: raw.at } : null
 
-const KINDS: readonly MoveKind[] = ['plan', 'unplan', 'reorder', 'hire', 'release', 'lend', 'return', 'remember', 'forget', 'learn', 'share', 'keep', 'pass', 'goal', 'rename', 'rule']
+const KINDS: readonly MoveKind[] = ['plan', 'unplan', 'reorder', 'hire', 'release', 'lend', 'return', 'remember', 'forget', 'learn', 'share', 'keep', 'pass', 'bring', 'take-out', 'goal', 'rename', 'rule']
 /** What each kind of move may change. A stored move that changes anything else is not one this app made, and its undo could be used to change it. */
 const REACH: Record<MoveKind, RoomChange['part'][]> = {
-  plan: ['plan'], unplan: ['plan'], reorder: ['order'], hire: ['team'], release: ['team'], lend: ['team'], return: ['team'],
-  remember: ['memory'], forget: ['memory', 'passed'], learn: ['memory'], share: ['memory'], keep: ['memory'], pass: ['passed'], goal: ['goal'], rename: ['name'], rule: ['rule']
+  plan: ['plan'], unplan: ['plan'], reorder: ['order'], hire: ['team', 'yours'], release: ['team'], lend: ['team'], return: ['team'],
+  remember: ['memory'], forget: ['memory', 'passed'], learn: ['memory'], share: ['memory'], keep: ['memory'], pass: ['passed'], bring: ['yours'], 'take-out': ['yours'], goal: ['goal'], rename: ['name'], rule: ['rule']
 }
-const PARTS = { team: seat, plan: work, memory: note, passed } as const
+const panel = (raw: unknown): string | null => (isRoomId(raw) ? raw : null)
+const PARTS = { team: seat, plan: work, memory: note, passed, yours: panel } as const
 
 function roomChange(raw: unknown): RoomChange | null {
   if (!isRecord(raw) || !isRoomId(raw.roomId)) return null
-  if (raw.part === 'team' || raw.part === 'plan' || raw.part === 'memory' || raw.part === 'passed') {
-    const read = PARTS[raw.part] as (v: unknown) => RoomSeat | RoomWork | RoomNote | RoomPassed | null
+  if (raw.part === 'team' || raw.part === 'plan' || raw.part === 'memory' || raw.part === 'passed' || raw.part === 'yours') {
+    const read = PARTS[raw.part] as (v: unknown) => RoomSeat | RoomWork | RoomNote | RoomPassed | string | null
     const placed = (v: unknown): Placed<unknown> | null | undefined => {
       if (v === undefined) return undefined
       const value = isRecord(v) && Number.isInteger(v.at) && (v.at as number) >= 0 ? read(v.value) : null
@@ -130,6 +131,12 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
     return out
   }
   const some = <K extends string, T>(key: K, xs: T[]): { [P in K]?: T[] } => (xs.length === 0 ? {} : { [key]: xs } as { [P in K]?: T[] })
+  // Absent is none. Anything else that is not a list is lost, and says so.
+  const many = (key: 'passed' | 'told' | 'yours'): unknown[] => {
+    if (raw[key] === undefined || Array.isArray(raw[key])) return (raw[key] ?? []) as unknown[]
+    warnings.push(`${where}: its ${key} is not a list`)
+    return []
+  }
   const handover = (v: unknown): RoomHandover | null => {
     if (!isRecord(v) || !isRoomId(v.itemId) || !Array.isArray(v.events)) return null
     const r = replay(v.itemId, v.events as HandoverEvent[])
@@ -145,8 +152,9 @@ function parseOne(raw: unknown, warnings: string[]): { room: Room } | { reason: 
       handovers: list('handover', raw.handovers, handover, (h) => h.itemId, Number.POSITIVE_INFINITY),
       memory: list('memory', raw.memory, note, (n) => n.id, ROOM_MEMORY_MAX),
       rule: known ? (raw.rule as RoomRule) : 'ask',
-      ...some('passed', list('suggestion you did not want', Array.isArray(raw.passed) ? raw.passed : [], passed, (p) => p.id, ROOM_PASSED_MAX)),
-      ...some('told', list('rule given', Array.isArray(raw.told) ? raw.told : [], told, (t) => `${t.code}\n${t.agent}\n${t.itemId}`, TOLD_MAX)),
+      ...some('passed', list('suggestion you did not want', many('passed'), passed, (p) => p.id, ROOM_PASSED_MAX)),
+      ...some('yours', list('thing of yours', many('yours'), panel, (id) => id, ROOM_YOURS_MAX)),
+      ...some('told', list('rule given', many('told'), told, (t) => `${t.code}\n${t.agent}\n${t.itemId}`, TOLD_MAX)),
       moves: list('move', raw.moves, move, (m) => m.id, ROOM_MOVES_MAX),
       createdAt: raw.createdAt,
       rev: Number.isInteger(raw.rev) && (raw.rev as number) >= 0 ? (raw.rev as number) : 0,
@@ -193,6 +201,15 @@ function settle(rooms: Room[], warnings: string[]): Room[] {
       if (s.from === undefined) homes.add(s.agentId)
       return true
     })
+  }
+  const kept = new Set<string>()
+  for (const r of rooms) if (r.yours !== undefined) {
+    r.yours = r.yours.filter((id) => {
+      if (panels.has(id) || kept.has(id)) { warnings.push(`room ${r.id}: dropped panel ${id} from what is yours, because it is ${panels.has(id) ? 'where an agent works' : 'in another room'}`); return false }
+      kept.add(id)
+      return true
+    })
+    if (r.yours.length === 0) delete r.yours
   }
   const at = (id: string | undefined, agentId: AgentId): RoomSeat | undefined => rooms.find((r) => r.id === id)?.team.find((s) => s.agentId === agentId)
   for (let before = -1; before !== warnings.length;) {
@@ -245,9 +262,11 @@ export function renamePanels(rooms: readonly Room[], rename: (panelId: string) =
     return key === 'panelId' ? rename(v) : key === 'agentId' || key === 'agent' || key === 'by' ? agent(v) : v
   }
   const change = (c: RoomChange): RoomChange => {
-    if (c.part !== 'team') return c
-    const placed = (p: Placed<RoomSeat>): Placed<RoomSeat> => ({ ...p, ...(p.prev === undefined ? {} : { prev: agent(p.prev) }), ...(p.next === undefined ? {} : { next: agent(p.next) }) })
-    return { ...c, key: agent(c.key), ...(c.before === undefined ? {} : { before: placed(c.before) }), ...(c.after === undefined ? {} : { after: placed(c.after) }) }
+    if (c.part !== 'team' && c.part !== 'yours') return c
+    const to = c.part === 'team' ? agent : rename
+    // The name of a panel of yours is the whole value; an agent's seat was renamed inside.
+    const placed = <T>(p: Placed<T>): Placed<T> => ({ ...p, ...(p.prev === undefined ? {} : { prev: to(p.prev) }), ...(p.next === undefined ? {} : { next: to(p.next) }), ...(c.part === 'yours' ? { value: rename(p.value as string) as T } : {}) })
+    return { ...c, key: to(c.key), ...(c.before === undefined ? {} : { before: placed<unknown>(c.before) }), ...(c.after === undefined ? {} : { after: placed<unknown>(c.after) }) } as RoomChange
   }
-  return (walk(rooms) as Room[]).map((r) => ({ ...r, moves: r.moves.map((m) => ({ ...m, changes: m.changes.map(change) })) }))
+  return (walk(rooms) as Room[]).map((r) => ({ ...r, ...(r.yours === undefined ? {} : { yours: r.yours.map(rename) }), moves: r.moves.map((m) => ({ ...m, changes: m.changes.map(change) })) }))
 }

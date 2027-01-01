@@ -1558,7 +1558,8 @@ app.whenReady().then(async () => {
     // M100/M101. The roster and routines over the harness's own store; the
     // folder dialog and the runner are main's and stay out of a harness.
     listTeammates: () => layoutStore.teammates(),
-    saveTeammate: (t) => { layoutStore.saveTeammate(t); return t },
+    // The shape main answers with (`palette-handlers.ts`): the launcher reads `.teammate` off it.
+    saveTeammate: (t) => { layoutStore.saveTeammate(t); return { teammate: t } },
     removeTeammate: (id) => layoutStore.deleteTeammate(id),
     choosePlace: async () => null,
     listRoutines: () => layoutStore.routines(),

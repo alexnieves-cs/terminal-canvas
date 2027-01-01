@@ -20,8 +20,8 @@ which ends were cut.
 What goes at a cut has no placeholder, except a private key, because nobody can say what it was.
 
 What it still gets wrong. Shown: half rows of a private key with no header, footer or full row beside them; half a key
-glued to a word (`saidsk-`); the second half of a password that has a raw `@` in it. Lost, and called a private key: an
-`ssh-ed25519` public key, the hash in a `sha512-` line, any other run of 40 letters or more in mixed case with a digit
+glued to a word (`saidsk-`); the second half of a password that has a raw `@` in it. Lost, and called a private key (not a
+public key or a `sha512-` hash since M1401): any run of 40 letters or more in mixed case with a digit
 (a code name, an id in an address, a path of mostly odd names such as `/var/folders/7X/zz9pQ2hdKx0Tn3`, a row of a picture written as text), and one short word with a digit or a capital in
 it between a header or footer and the cut.
 

@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { AgentShape, Button, type Mark } from '@renderer/eight'
 import { getChat } from '@renderer/chat/chat-store'
 import { AgentScreen } from '../screen'
+import { YoursTiles } from '../yours'
 import type { InRoom } from './shared'
 import { doingOf, type SeatView } from './view'
 
@@ -18,7 +19,7 @@ export function Team({ engine, room, name, title, busy, go, seats, shown, onHand
   return (
     <section className="room__team" aria-label="The agents">
       {on.length > 0 && (
-        <ul className="room__screens" data-many={on.length > 4 || undefined} style={{ '--z-room-cols': columns(on.length), '--z-room-rows': Math.ceil(on.length / columns(on.length)) } as React.CSSProperties}>
+        <ul className="room__screens" data-many={on.length > 4 || undefined} style={{ '--z-room-cols': columns(on.length), '--z-room-rows': Math.ceil(on.length / columns(on.length)), '--z-room-row': Math.min(on.length, 4) } as React.CSSProperties}>
           {on.map((s) => {
             const panelId = s.panelId as string, see = (): void => go({ level: 'screen', roomId: room.id, panelId })
             return (
@@ -49,6 +50,7 @@ export function Team({ engine, room, name, title, busy, go, seats, shown, onHand
         </ul>
       )}
       {seats.length === 0 && <p className="room__nobody">Nobody works here yet. The lead hires a team when the plan starts.</p>}
+      <YoursTiles engine={engine} room={room} go={go} shown={shown} />
     </section>
   )
 }

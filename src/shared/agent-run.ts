@@ -1,3 +1,4 @@
+import { outwardClip } from './outward'
 import type { TranscriptTurn } from './transcript'
 import type { PendingPermission } from './agent-session'
 import { approvalRisk, type ApprovalRisk } from './approval-risk'
@@ -166,7 +167,7 @@ export function reduceRun(state: RunState, event: RunEvent): RunState {
 export function stepTitle(text: string): string {
   const line = text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? ''
   if (line === '') return 'A message with no text'
-  return line.length > 80 ? `${line.slice(0, 79)}…` : line
+  return outwardClip(line, 80)
 }
 
 /** How the conversation's last turn ended, as the chat store records it. Absent while a turn runs or before any. */

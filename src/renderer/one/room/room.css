@@ -14,12 +14,9 @@
 [data-eight] .room__side > .room__plan { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 [data-eight] .room__side .z8-choice { display: flex; }
 [data-eight] .room__side .z8-choice > button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
-[data-eight] .room__memory h2 { font-size: var(--z-fs-small); font-weight: 500; color: var(--z-ink-3); }
-[data-eight] .room__memory ul { display: grid; gap: 6px; margin-top: 6px; }
-[data-eight] .room__memory li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--z-ink-2); font-size: var(--z-fs-ui); overflow-wrap: anywhere; }
-@media (max-height: 760px) { [data-eight] .room__memory { display: none; } }
-[data-eight] .room__stop { align-self: flex-start; }
-[data-eight] .room__halt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--z-2); padding: var(--z-3); border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-need-ink); }
+[data-eight] .room__halting { display: contents; }
+[data-eight] .room__stop { flex: none; align-self: flex-start; }
+[data-eight] .room__halt { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--z-2); padding: var(--z-3); border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-need-ink); }
 
 /* The screens. Every one keeps the shape of a screen, and they are as large as the space lets them be. */
 [data-eight] .room__team { grid-area: team; container: team / size; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--z-5); min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--z-1); }
@@ -69,6 +66,7 @@
 [data-eight] .room__feed ol { display: grid; gap: var(--z-4); margin-top: auto; padding-top: 44px; }
 [data-eight] .room__feed li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; animation: room-in var(--z-t-3) var(--z-ease); }
 [data-eight] .room__feed p { color: var(--z-ink-2); line-height: 1.42; overflow-wrap: anywhere; }
+[data-eight] .room__feed small { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: var(--z-r-s); background: var(--z-fail-bg); color: var(--z-fail-ink); font-size: var(--z-fs-small); font-weight: 500; }
 [data-eight] .room__feed b { font-weight: 600; color: var(--z-ink); }
 /* Here they say something they did, so nobody is faded for having nothing to do now. */
 [data-eight] .room__feed .z8-agent[data-mark] :is(.z8-agent__body, .z8-agent__face) { opacity: 1; }
@@ -93,14 +91,20 @@
   [data-eight] :is(.room__side, .room__talk) { padding: var(--z-4); overflow-y: auto; }
   /* Stop stands beside the name, so it is never under the fold. */
   [data-eight] .room__side { flex-flow: row wrap; align-content: flex-start; align-items: center; gap: var(--z-3); }
-  [data-eight] .room__side > * { order: 2; width: 100%; }
+  [data-eight] .room__side > * { order: 3; width: 100%; }
   [data-eight] .room__side > header { order: 0; flex: 1 1 0; }
-  [data-eight] .room__side > .room__stop { order: 1; width: auto; align-self: center; }
-  [data-eight] .room__side > .room__halt { order: 1; box-sizing: border-box; }
+  [data-eight] .room__side .room__stop { order: 1; width: auto; align-self: center; }
+  [data-eight] .room__side .room__halt { order: 1; box-sizing: border-box; width: 100%; }
   [data-eight] .room__side > .room__plan { flex: none; overflow: visible; }
-  [data-eight] .room__side :is(header p, .room__memory) { display: none; }
+  /* Something that waits for a yes is not left under the whole plan. */
+  [data-eight] .room__side > .memory[data-offers] { order: 2; }
+  [data-eight] .room__side header p { display: none; }
   [data-eight] .room__brought { flex: none; max-height: none; }
   [data-eight] .room__feed { flex: 1 0 120px; }
+}
+/* Two rows of screens do not fit over the plan here, so they stand in one, as far as four go. */
+@media (min-width: 700px) and (max-width: 900px) {
+  [data-eight] .room__screens { --z-room-cols: var(--z-room-row) !important; --z-room-rows: 1 !important; grid-template-columns: repeat(var(--z-room-cols), min((100cqw - (var(--z-room-cols) - 1) * var(--z-room-gap)) / var(--z-room-cols), max(160px, (100cqh - 90px - var(--z-room-cap) - var(--z-room-gap)) * 1.6))); }
 }
 @media (max-width: 560px) {
   [data-eight] .room { grid-template: "side" auto "team" auto "talk" auto / minmax(0, 1fr); overflow-y: auto; }

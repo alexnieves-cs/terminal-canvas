@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useMemo, useState, type JSX } from 'react'
 import { outward } from '@shared/outward'
 import type { PaletteTheme } from '@shared/state-palette'
 import { emptyState } from '@shared/empty-states'
@@ -7,10 +7,6 @@ import { appendTail, formatRun, formatTokens, formatUsd, replyBox, startedFact, 
 import { Sparkline } from './Sparkline'
 
 const TAIL_CAP = 80
-
-function scrub(text: string, id: string): string {
-  return outward(text, `panel ${id}`).text
-}
 
 /**
  * M445. The live tail is the scrollback plus the pty subscription. Send is a
@@ -31,20 +27,20 @@ export function SessionDetail({ fact, theme, samples, onPause, onDetach, onEnd, 
   const box = replyBox(fact.shell, fact.canPaste)
   const [text, setText] = useState('')
   const [lines, setLines] = useState<string[]>([])
+  // The tail is leaving the terminal for this page, so it is scrubbed (verify:verbs gate.2); the terminal itself still
+  // shows the bytes. M1401: all of it as one text, where it is drawn. Chunks end anywhere, and a private key is many lines.
+  const shown = useMemo(() => outward(lines.join('\n'), `panel ${fact.id}`, { start: 'line', end: true }).text, [lines, fact.id])
   useEffect(() => { setText('') }, [fact.id])
   useEffect(() => {
     let live = true
     setLines([])
     void window.canvas.scrollback.tail({ panelId: fact.id, lines: TAIL_CAP }).then(
-      (got) => { if (live) setLines(got.slice(-TAIL_CAP).map((line) => scrub(line, fact.id))) },
+      (got) => { if (live) setLines(got.slice(-TAIL_CAP)) },
       () => { if (live) setLines([]) }
     )
     const off = window.canvas.pty.onData((chunk) => {
       if (chunk.panelId !== fact.id) return
-      // The tail is leaving the terminal for this page. Scrub it at the
-      // read, the same way a line handed to another surface is scrubbed
-      // (verify:verbs gate.2). The terminal itself still shows the bytes.
-      setLines((prev) => appendTail(prev, scrub(stripAnsi(chunk.data), fact.id), TAIL_CAP))
+      setLines((prev) => appendTail(prev, stripAnsi(chunk.data), TAIL_CAP))
     })
     return () => { live = false; off() }
   }, [fact.id])
@@ -67,7 +63,7 @@ export function SessionDetail({ fact, theme, samples, onPause, onDetach, onEnd, 
         <Sparkline samples={samples} tone={fact.tone} theme={theme} />
       </header>
       {lines.length === 0 && <p className="sessions-tail-empty" data-empty-state="session-tail">{emptyState('session-tail').sentence}</p>}
-      <pre className="sessions-tail" data-session-tail data-empty={lines.length === 0 ? '' : undefined}>{lines.join('\n')}</pre>
+      <pre className="sessions-tail" data-session-tail data-empty={lines.length === 0 ? '' : undefined}>{shown}</pre>
       <form className="sessions-reply" data-session-reply onSubmit={(event) => event.preventDefault()}>
         <label className="sessions-reply__label" htmlFor="sessions-reply-text">Send to this session…</label>
         <input

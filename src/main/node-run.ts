@@ -64,6 +64,6 @@ export async function runHttpNode(node: { url: string; method?: string }, deps: 
   const body = truncated ? raw.subarray(0, NODE_FETCH_MAX_BYTES).toString('utf8') : answer.body
   let host = 'a remote server'
   try { host = new URL(node.url.trim()).host } catch { /* the refusal above already parsed it */ }
-  const gated = outward(body, `a remote server at ${host}`)
+  const gated = outward(body, `a remote server at ${host}`, truncated ? { end: true } : undefined)
   return { kind: 'ok', status: answer.status, text: gated.text, note: gated.note, truncated, ms: deps.now() - started }
 }

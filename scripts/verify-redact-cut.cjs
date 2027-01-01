@@ -74,6 +74,7 @@ const json = JSON.stringify({ a: 1, key: pem, b: 'after' })
 for (let n = 40; n < json.length - 20; n += 7) if (shows(redactCut(json.slice(0, n), { end: true }).text, inside) || shows(redactCut(json.slice(n), { start: 'word' }).text, inside)) wrong.push(`json ${n}`)
 const LINE = { returns: `before\r${pem.replace(/\n/g, '\r')}\rafter`,  spaces: `export KEY="${pem.replace(/\n/g, ' ')}"`, unbroken: `KEY=${pem.replace(/Proc.*|DEK.*/g, '').replace(/\n/g, '')}` }
 for (const [name, text] of Object.entries(LINE)) for (let n = 160; n < text.length - 100; n += 7) if (shows(redactCut(text.slice(0, n), { end: true }).text, inside) || shows(redactCut(text.slice(n), { start: 'word' }).text, inside)) wrong.push(`${name} ${n}`)
+if (/\/a\+/.test(redactCut('x\nq0QWyx7Kd9/a+\n=ikJ/\n-----END PGP PRIVATE KEY BLOCK-----', { start: 'line' }).text)) wrong.push('the last row over a checksum')
 for (const c of [{ start: 'word' }, { start: 'line' }, { end: true }]) if (shows(redactCut(inside.split('\n').slice(1).map((l) => `"${l}" +`).join('\n'), c).text, inside)) wrong.push(`joined, from a row ${say(c)}`)
 // One fixed key cannot see a mistake that one key in fifty has.
 for (let n = 0; n < 1500; n++) {
@@ -96,6 +97,7 @@ const kept = ['Results\nSummary\n---', 'src\ndocs\nREADME\n--', 'cd\n/Users/Amy/
   `one\n${'='.repeat(70)}\nFAILED test_a.py`, `a\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}  file\nb`, `x\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}\ny`]
 for (const t of kept) for (const c of [{ start: 'line' }, { end: true }, { start: 'line', end: true }]) if (redactCut(t, c).text !== t) lost.push(`${say(c)} ${redactCut(t, c).text.slice(0, 60)}`)
 for (const t of ['open the task-list', 'docs/ask-the-team.md', 'the risk-free disk-usage', 'set npm_config_registry', 'npm run task-runner']) if (redactCut(t, { end: true }).text !== t && !t.includes('npm_')) lost.push(t)
+for (const t of ['  Local: http://localhost:5173', 'at http://127.0.0.1:80', 'https://db.example.com:5432']) if (redactCut(t, { end: true }).text !== t) lost.push(t)
 if (redactCut(' src/renderer/one/OneZoom.tsx changed', { start: 'word' }).text !== ' src/renderer/one/OneZoom.tsx changed') lost.push('a path after a space')
 const long = `ok ${'測'.repeat(3000)}`, flat = `{"list":[${'"some words",'.repeat(400)}`
 ok('redact-cut.words.1 ordinary text at a cut stays: words, paths, hashes, an address, JSON, a rule of ====, a sentence or 300 lines beside the header of a key, and a long line with no spaces', lost.length === 0 && redactCut(long, { end: true }).text === long && redactCut(flat, { end: true }).text === flat, say(lost))

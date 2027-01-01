@@ -62,18 +62,24 @@ const HOLD_MAX = VALUE_LIMITS.text * 2
  */
 export class LineGate {
   private partial = ''
+  private clipped = false
   private lines: string[] = []
   private held = 0
   private last = 0
   constructor(private readonly source: string, private readonly everyMs = LINES_EVERY_MS) {}
 
   push(chunk: string): void {
-    const parts = (this.partial + chunk).split('\n')
+    const parts = (this.partial + chunk).split('\n'), wasClipped = this.clipped
     this.partial = parts.pop() ?? ''
+    if (parts.length > 0) this.clipped = false
     // A line that never ends (a progress bar's carriage returns) still cannot grow without bound.
-    if (this.partial.length > VALUE_LIMITS.text) this.partial = this.partial.slice(this.partial.length - VALUE_LIMITS.text)
-    for (const raw of parts) {
-      const line = cleanLine(raw)
+    if (this.partial.length > VALUE_LIMITS.text) {
+      this.partial = this.partial.slice(this.partial.length - VALUE_LIMITS.text)
+      this.clipped = true
+    }
+    for (const [i, raw] of parts.entries()) {
+      // M1401. A line that lost its start may start inside a key.
+      const line = i === 0 && wasClipped ? outward(cleanLine(raw), this.source, { start: 'word' }).text : cleanLine(raw)
       this.lines.push(line)
       this.held += line.length + 1
     }
@@ -87,12 +93,13 @@ export class LineGate {
     let text = this.lines.join('\n')
     this.lines = []
     this.held = 0
-    if (text.length > VALUE_LIMITS.text) text = text.slice(text.length - VALUE_LIMITS.text)
-    return outward(text, this.source).text.slice(-VALUE_LIMITS.text)
+    const long = text.length > VALUE_LIMITS.text
+    if (long) text = text.slice(text.length - VALUE_LIMITS.text)
+    return outward(text, this.source, { start: long ? 'word' : 'line' }).text.slice(-VALUE_LIMITS.text)
   }
 
   /** Drop what is held (the wire went, or the panel paused): stale lines are not sent later. */
-  clear(): void { this.partial = ''; this.lines = []; this.held = 0 }
+  clear(): void { this.partial = ''; this.clipped = false; this.lines = []; this.held = 0 }
 }
 
 // ── The agents table ───────────────────────────────────────────────────────

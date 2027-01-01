@@ -31,7 +31,7 @@ app.whenReady().then(async () => {
 
   await open('scene=empty')
   const quiet = await js(`await until(() => $('.z8-prompt')); return { ...words(), where: $('.lead__where') !== null }`)
-  const wrote = await js(`await write('Members can take their recipes with them'); return $('.lead__where').textContent`)
+  const wrote = await js(`await write('Members can take their recipes with them'); /* The list of agents' copies is read first. */ await until(() => /In/.test($('.lead__where').textContent)); return $('.lead__where').textContent`)
   ok('lead.bar.1 on the floor the bar offers to start something, and says where and when it asks once you write', quiet.ask === 'Say what you want done' && quiet.send === 'Start' && !quiet.where && /In\s*recipes/.test(wrote) && /Ask me/.test(wrote), say({ quiet, wrote }))
   const started = await js(`await press('Start'); await until(() => all('.lead-plan__tasks li').length === 3)
     return { ...words(), text: $('.z8-prompt textarea').value, tasks: all('.lead-plan__tasks li').length, steps: all('.lead-plan__steps li').length, start: button('Start with 3 agents') !== undefined, plans: leadLog.plans }`)

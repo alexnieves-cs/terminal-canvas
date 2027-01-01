@@ -9,6 +9,7 @@ import { getChat } from '@renderer/chat/chat-store'
 import type { OneEngine } from '../contract'
 import { giveTo, unblock } from '../room/acts'
 import { roomFacts } from '../room/facts'
+import { repositoryOf } from './folder'
 import { createDesk, folderOf, handOf, type Desk, type DeskState } from './desk'
 
 /**
@@ -53,6 +54,7 @@ export function deskFor(engine: OneEngine): Desk {
     here: async () => (await window.canvas.workspace.list()).find((w) => w.active)?.id === engine.workspaceId && open === engine.workspaceId,
     plan: (req) => window.canvas.lead.plan(req),
     teammates: window.canvas.teammate,
+    repositoryOf: async (folder) => repositoryOf(folder, await window.canvas.worktree.list()),
     engines: async () => ({ facts: await window.canvas.env.engines(), optIn }),
     rosterChanged: () => ref.current.reloadTeammates(),
     addTask: (t) => { ref.current.paletteActions.addWorkItem({ ...t, state: WORK_ITEM_STATES[0] as PersistedWorkItem['state'] }) },
