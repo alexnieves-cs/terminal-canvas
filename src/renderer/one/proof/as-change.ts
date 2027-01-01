@@ -21,10 +21,11 @@ export function asChange(file: ReviewFile, diff: ReviewDiff): ChangeFile[] | nul
     return ''
   })
   const raw = diff.lines.map((l, i) => l.text.slice((signs[i] ?? '').length)), shown = outwardLines(raw)
-  // One key in place of another reads the same here, and the same line twice would be told as no change.
+  // One key in place of another reads the same here, and the same line twice would be told as no change, or as one of its spaces.
+  const even = (t: string | undefined): string => (t ?? '').replace(/\s+/g, ' ').trim()
   const gone = new Map<string, Set<string>>()
-  signs.forEach((s, i) => { if (s === '-' && shown[i] !== raw[i]) gone.set(shown[i] ?? '', (gone.get(shown[i] ?? '') ?? new Set()).add(raw[i] ?? '')) })
-  const text = (i: number): string => { const t = shown[i] ?? '', was = signs[i] === '+' && t !== raw[i] ? gone.get(t) : undefined; return was === undefined || was.has(raw[i] ?? '') ? t : `${t} (another one, hidden here)` }
+  signs.forEach((s, i) => { if (s === '-' && shown[i] !== raw[i]) gone.set(even(shown[i]), (gone.get(even(shown[i])) ?? new Set()).add(even(raw[i]))) })
+  const text = (i: number): string => { const t = shown[i] ?? '', was = signs[i] === '+' && t !== raw[i] ? gone.get(even(t)) : undefined; return was === undefined || was.has(even(raw[i])) ? t : `${t} (another one, hidden here)` }
   const path = outward(file.path, 'a file name').text
   const read = readPatch(signs.map((s, i) => s + text(i)).join('\n'), path)
   const one = read[0]

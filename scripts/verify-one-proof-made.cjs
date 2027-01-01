@@ -34,6 +34,8 @@ const key = read('old.pem'), swap = read('swap.ts'), line = T.changeForms(swap, 
 ok('one-proof.made.5 a key that was taken out is gone with every line git counts', say(count(key)) === say([1, 'old.pem', 'deleted', 0, KEY.length]) && !say(key).includes('MIIEow'), say(count(key)))
 ok('one-proof.made.6 one key in place of another is told as a change, and not as a line ending', /another one, hidden here/.test(line) && !say(swap).includes('ghp_'), line)
 ok('one-proof.made.7 a renamed file is not told as a new one, and neither is a count that is not what git counted', read('renamed.ts', false, 'ren.ts') === null && T.asChange({ path: 'a.ts', added: 9, removed: 2, untracked: false }, { kind: 'diff', ...T.parseDiffLines(g('diff', 'HEAD', '--', 'a.ts')) }) === null, '')
+put('swap.ts', `  t = ${TOKEN.replace('a1B2', 'Z9y8')}\n`); const inward = read('swap.ts'); put('swap.ts', `  t = ${TOKEN}\n`); const spaces = read('swap.ts')
+ok('one-proof.made.8 another key with other spaces before it is still another key, and the same key with other spaces is not', /hidden here/.test(say(inward)) && !/hidden here/.test(say(spaces)), say([inward, spaces]))
 fs.rmSync(dir, { recursive: true, force: true })
 const bad = results.filter((r) => !r.pass)
 console.log(`${results.length - bad.length}/${results.length} checks passed`)
