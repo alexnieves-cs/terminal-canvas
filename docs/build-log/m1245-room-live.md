@@ -15,7 +15,7 @@ small repository, on 2027-01-01. `scripts/one-room-live-screen.cjs` is the run.
 It passed after 22 minutes, 19 of them waiting for a person. The agents themselves needed about three. Three things needed somebody outside the script: agents'
 questions, which it did not answer yet; its second press on Accept, which came sooner than the proof takes one; and a
 question behind the open proof. The script does all three since, and ends the run when an agent asks for something it knows
-to leave the folder or the machine.
+to leave the folder or the machine. Run again by itself the same day, with nobody touching it, it passed in 195 seconds.
 
 ## What it showed
 
