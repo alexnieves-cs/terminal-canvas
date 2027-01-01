@@ -1,4 +1,4 @@
-import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, takesWork, whoGoesOn } from '@shared/lead'
+import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, staffed, tasksOf, withTypedCheck, type Engines, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, takesWork, whoGoesOn } from '@shared/lead'
 import { type AgentId, handoverState, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
@@ -63,6 +63,8 @@ export interface DeskDoors {
   here: () => boolean | Promise<boolean>
   plan: (req: LeadPlanRequest) => Promise<LeadPlanResult>
   teammates: { list(): Promise<PersistedTeammate[]>; save(t: PersistedTeammate): Promise<unknown> }
+  /** What the agent programs here say about themselves. Asked for when a plan is, so that it is known by Start. */
+  engines: () => Promise<Engines>
   /** Somebody was hired, so whoever holds the profiles reads them again. */
   rosterChanged?: () => unknown
   addTask: (task: NewTask) => void
@@ -87,6 +89,10 @@ export interface Asked { goal: string; folder: string; /** Absent: a new room. *
 export type Said<T = undefined> = { ok: true; value: T } | { ok: false; reason: string }
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
 const done: Said = { ok: true, value: undefined }
+
+const NOTHING_KNOWN: Engines = { facts: [], optIn: false }
+/** The programs answer in under a second when they answer. */
+const ENGINES_MS = 5_000
 
 /** One look makes one move. This many in a row and something is going round. */
 const LOOKS_MAX = 24
@@ -245,6 +251,13 @@ export function createDesk(doors: DeskDoors): Desk {
     ;(timer as { unref?: () => void }).unref?.()
   }
 
+  /** What is not known in time is not waited for: the agents run on what they would have. */
+  const engines = (): Promise<Engines> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<Engines>((r) => { timer = setTimeout(() => r(NOTHING_KNOWN), doors.patience ?? ENGINES_MS) })
+    return Promise.race([doors.engines().catch(() => NOTHING_KNOWN), late]).finally(() => clearTimeout(timer))
+  }
+
   async function think(draftId: string): Promise<void> {
     const d = draftOf(draftId)
     if (d === undefined) return
@@ -288,19 +301,21 @@ export function createDesk(doors: DeskDoors): Desk {
     const plan = d.plan
     const stop = (reason: string): Said => { patch(draftId, { problem: reason, held: undefined }); return no(reason) }
     if (started(draftId)) { putBack(d); return finish(d) }
+    const on = await engines()
     let teammates: PersistedTeammate[]
     try { teammates = await doors.teammates.list() } catch (e) { return stop(`The agent profiles could not be read: ${e instanceof Error ? e.message : String(e)}`) }
     const opening = openRoom(doors.rooms.get() ?? [], plan, {
       roomId: d.roomId, words: d.goal, draftId, folder: d.folder, roster: teammates.map((t) => handOf(t, d.folder)), limit: doors.limit(), files: d.files, wait: d.wait
     })
     if (!opening.ok) return stop(opening.reason)
+    const join = staffed(doors.rooms.get() ?? [], teammates, opening.value, plan.tasks, on, doors.now())
     try {
-      for (const t of opening.value.teammates) await doors.teammates.save(t)
-      if (opening.value.teammates.length > 0) await doors.rosterChanged?.()
-    } catch (e) { return stop(`A new agent could not be saved: ${e instanceof Error ? e.message : String(e)}`) }
+      for (const t of join.teammates) await doors.teammates.save(t)
+      if (join.teammates.length > 0) await doors.rosterChanged?.()
+    } catch (e) { return stop(`An agent could not be saved: ${e instanceof Error ? e.message : String(e)}`) }
     if (!await doors.here()) return away()
     for (const t of opening.value.tasks) doors.addTask(t)
-    const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, opening.value.moves, doors.now()))
+    const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, join.moves, doors.now()))
     if (!changed.ok) {
       // It may have been kept and only the answer lost. Until that is known the tasks stay: starting again finishes them.
       try { await doors.rooms.load() } catch { patch(draftId, { added: [...new Set([...(d.added ?? []), ...opening.value.tasks.map((t) => t.id)])] }); return stop(changed.reason) }
@@ -337,6 +352,7 @@ export function createDesk(doors: DeskDoors): Desk {
         roomId = id
       } else if (roomOf(roomId) === undefined) return no('That room is not here')
       set({ drafts: [...state.drafts, { id: draftId, roomId, goal, folder: asked.folder, files: [...(asked.files ?? [])], state: 'thinking', wait: true, at }], folder: asked.folder, folders: { ...state.folders, [roomId]: asked.folder }, problem: undefined })
+      void engines()
       void think(draftId)
       return { ok: true, value: { roomId, draftId } }
     },
@@ -390,11 +406,19 @@ export function createDesk(doors: DeskDoors): Desk {
         if (state.problem?.startsWith(LOOK_FAILED)) set({ problem: undefined })
         const { move, teammate } = seen
         if (move === undefined) return
-        if (teammate !== undefined) {
-          await doors.teammates.save({ ...teammate, name: teammates.some((t) => t.name === teammate.name) ? freshName(teammates.map((t) => t.name)) : teammate.name })
-          await doors.rosterChanged?.()
+        let does = [move]
+        if (move.act.kind === 'hire') {
+          // Asked first, then read again: a profile somebody changed meanwhile is not put back.
+          const on = await engines(), roster = await doors.teammates.list(), { roomId } = move.act
+          if (!await doors.here()) return
+          const named = teammate === undefined ? [] : [{ ...teammate, name: roster.some((t) => t.name === teammate.name) ? freshName(roster.map((t) => t.name)) : teammate.name }]
+          const open = rooms.find((r) => r.id === roomId)?.plan.flatMap((w) => doors.titleOf(w.itemId) ?? []).map((title) => ({ title })) ?? []
+          const join = staffed(rooms, roster, { teammates: named, moves: [move] }, open, on, doors.now())
+          for (const t of join.teammates) await doors.teammates.save(t)
+          if (join.teammates.length > 0) await doors.rosterChanged?.()
+          does = join.moves
         }
-        const made = await doors.rooms.change((now) => makeLeadMoves(now, [move], doors.now()))
+        const made = await doors.rooms.change((now) => makeLeadMoves(now, does, doors.now()))
         // The rooms moved on under it. Whatever changed them brings the next look.
         if (!made.ok) return
       }

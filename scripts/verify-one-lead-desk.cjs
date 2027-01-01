@@ -41,6 +41,7 @@ function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
     w.desk = M.createDesk({
       rooms, keptMs: 15, patience: 150, here: () => w.open, plan: async (req) => { w.asked.push(req); const a = answers[Math.min(w.asked.length - 1, answers.length - 1)]; return typeof a === 'function' ? a() : structuredClone(a) },
       teammates: { list: () => w.list(), save: (t) => w.saveMate(t) },
+      engines: async () => { w.probed = (w.probed ?? 0) + 1; if (w.engines === undefined) throw new Error('no such door'); return { facts: typeof w.engines === 'function' ? await w.engines() : w.engines, optIn: false } },
       addTask: (t) => { w.items = M.upsertWorkItem(w.items, { ...t, state: 'todo' }, 1) },
       removeTask: (id) => { const r = M.removeWorkItem(w.items, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; w.items = r.items; return { kind: 'ran' } },
       titleOf: (id) => w.items.find((i) => i.id === id)?.title, limit: () => 0,
@@ -104,6 +105,43 @@ check('desk.more.1 a second sentence adds to the room: the planner is told what 
   const { value } = await w.desk.ask({ goal: 'And a sound', folder: '/repo', roomId }); await w.settle()
   w.desk.setWait(value.draftId, false); await w.desk.begin(value.draftId)
   return p.length === 3 && eq(p[1].after, [first]) && eq(p[2].after, [p[1].itemId]) && /Do a/.test(w.asked[1].about) && w.asked[0].about === undefined && w.room(roomId).goal.startsWith('Make it good') && w.room(roomId).plan[3].after === undefined && w.room(roomId).team.length === 3 || [p, w.asked]
+})
+/** A program as it says it is, signed in. */
+const E = (backend, more = {}) => ({ backend, installed: true, signedIn: true, models: { kind: 'none', why: 'x' }, plan: { kind: 'silent', why: 'x' }, ...more })
+const LIGHT = { models: { kind: 'list', at: 1, models: [{ value: 'std', name: 'Std', says: 'The usual', standard: true }, { value: 'lite', name: 'Lite', says: 'Best for simple tasks' }] } }
+const SMALL = (id) => ({ ...T(id), small: true })
+const madeBy = (w) => w.team.map((t) => t.engine?.backend ?? null)
+check('desk.staff.1 as a room opens the last of three runs on another maker, and the move and the agent both say why', async () => {
+  const w = world(); w.engines = [E('claude'), E('codex')]; await w.make()
+  const { roomId, draftId } = await ask(w), r = await w.desk.begin(draftId), hires = w.room(roomId).moves.filter((m) => m.kind === 'hire')
+  return r.ok && eq(madeBy(w), [null, null, 'codex']) && w.team[2].engine.by === 'lead' && hires.filter((m) => /another maker/.test(m.why)).length === 1 && hires.every((m) => m.why.length > 20 && !m.why.endsWith('…')) && /another maker/.test(w.team[2].engine.why) || [r, w.team, hires]
+})
+check('desk.staff.2 a room with only small work gives one the lighter model, and a plan of ordinary work gives nobody one', async () => {
+  const run = async (tasks) => { const w = world([planOf(tasks)]); w.engines = [E('claude', LIGHT)]; await w.make(); const { draftId } = await ask(w); await w.desk.begin(draftId); return w.team.map((t) => t.engine?.model ?? null) }
+  const got = [await run([SMALL('a')]), await run([T('a')])]
+  return eq(got, [['lite', null, null], [null, null, null]]) || got
+})
+check('desk.staff.3 whoever you chose for is left alone, and one you never chose for is saved with the rest of its profile as it was', async () => {
+  const w = world(); w.engines = [E('claude'), E('codex')]
+  const mate = (id, more) => ({ id, name: id, brief: `I am ${id}`, places: ['/repo'], services: ['gh'], memory: id, chats: ['c1'], messaging: false, scheduling: false, ...more })
+  const yours = { backend: 'claude', by: 'you', at: 1, fixed: true }
+  w.team = [mate('a'), mate('b'), mate('c', { engine: yours })]; await w.make()
+  const { draftId } = await ask(w), r = await w.desk.begin(draftId), of = (id) => w.team.find((t) => t.id === id), { engine, ...rest } = of('b')
+  return r.ok && w.team.length === 3 && eq(of('c').engine, yours) && engine?.backend === 'codex' && eq(rest, mate('b')) && of('a').engine === undefined || [r, w.team]
+})
+check('desk.staff.4 programs that fail, or never answer, hold nothing up: the room opens as it always did', async () => {
+  const w = await world().make(), a = await ask(w), r = await w.desk.begin(a.draftId)
+  const n = world(); n.engines = () => new Promise(() => undefined); await n.make(); const b = await ask(n), s = await n.desk.begin(b.draftId)
+  return r.ok && s.ok && w.probed >= 1 && eq(madeBy(w), [null, null, null]) && eq(madeBy(n), [null, null, null]) && n.room(b.roomId).team.length === 3 || [r, s]
+})
+check('desk.staff.5 somebody the lead brings in later gets the other maker, and a profile you changed while it asked keeps your change', async () => {
+  const w = await world([planOf([T('a')])]).make(), { roomId, draftId } = await ask(w); await w.desk.begin(draftId)
+  const out = w.team[2].id, first = w.team[0]
+  await w.rooms.change((rs) => R.makeMove(rs, { kind: 'release', roomId, agentId: `t:${out}` }, { id: 'out', at: 9, by: 'you' })); w.team = w.team.filter((t) => t.id !== out)
+  w.engines = async () => { w.team = w.team.map((t) => (t.id === first.id ? { ...t, brief: 'Mine' } : t)); return [E('claude'), E('codex')] }
+  await w.desk.look(facts(w, { takes: (a) => a !== `t:${w.team[0].id}` && a !== `t:${w.team[1].id}` }))
+  const now = w.team[2], move = w.room(roomId).moves.at(-1)
+  return w.team.length === 3 && w.team.find((t) => t.id === first.id).brief === 'Mine' && now.engine?.backend === 'codex' && move.kind === 'hire' && w.room(roomId).team.length === 3 || [w.team, w.room(roomId)]
 })
 check('desk.undo.1 taking back every move leaves the room as it was, and the board without its tasks', async () => {
   const w = await world().make(), { roomId, draftId } = await ask(w), was = bare(w.room(roomId))
