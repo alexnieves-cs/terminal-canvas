@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (x) => JSON.stringify(x)
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 360s'); app.exit(1) }, 360000)
+const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 420s'); app.exit(1) }, 420000)
 
 /** Hears sounds without a sound card, and writes down every element that is put on the layers. */
 const WATCH = `
@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
     await js(WATCH + Object.entries(set).map(([id, v]) => `await window.canvas.settings.set(${say(id)}, ${say(v)});`).join(''))
     return { js, until }
   }
-  const [a, still, dark, far] = await Promise.all([open('no-preference', { 'one.sound': 'on' }), open('reduce', {}), open('no-preference', { 'one.light': false, 'one.sound': 'behind' }), open('no-preference', {}, 700, 700)])
+  const [a, still, dark, far, solo] = await Promise.all([open('no-preference', { 'one.sound': 'on' }), open('reduce', {}), open('no-preference', { 'one.light': false, 'one.sound': 'behind' }), open('no-preference', {}, 700, 700), open('no-preference', {}, 1200, 780)])
   const waits = `seen.some((s) => /^Waiting for you/.test(s.words))`
   await Promise.all([a.until(waits, 'something that needs you'), still.until(waits, 'something that needs you, with Reduce Motion')])
   const seen = await a.js('return seen'), calm = await still.js('return seen')
@@ -77,7 +77,9 @@ app.whenReady().then(async () => {
   await click('Accept')
   await a.until(`document.querySelector('[data-proof-confirm]:not([aria-disabled="true"], :disabled)')`, 'the question before it merges', 100)
   await sleep(600)
-  await a.js(`document.querySelector('[data-proof-confirm]').click()`)
+  // Accepted, the proof goes out by itself in a moment, unless it is touched. Here it is held to be looked at.
+  const HOLD = `for (let i = 0; i < 30; i += 1) { document.querySelector('.proof.z8-sheet')?.dispatchEvent(new PointerEvent('pointerdown')); await new Promise((r) => setTimeout(r, 50)) }`
+  await a.js(`document.querySelector('[data-proof-confirm]').click(); (async () => { ${HOLD} })()`)
   await a.until(`seen.some((s) => s.what === 'ring' && s.mark === 'done')`, 'the light of accepting', 100).catch(async (e) => { throw new Error(`${e.message}: ${await a.js(`return document.querySelector('.one-layer[data-here]')?.innerText.slice(-300) + JSON.stringify(seen.map((s) => s.what + s.mark))`)}`) })
   const lit = await a.js(`const r = document.querySelector('.one-feel__ring'), s = document.querySelector('.proof.z8-sheet'), q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width] }; return r === null ? null : { ring: q(r), sheet: q(s) }`)
   ok('one.feel.page.4 accepting lights the proof itself', lit !== null && Math.abs(lit.ring[0] - lit.sheet[0]) < 3 && Math.abs(lit.ring[1] - lit.sheet[1]) < 3 && Math.abs(lit.ring[2] - lit.sheet[2]) < lit.sheet[2] * 0.06, say(lit))
@@ -94,7 +96,7 @@ app.whenReady().then(async () => {
   const count = await a.js(`return old.length`)
   ok('one.feel.page.7 nothing it drew stays on the page', count > 0 && after.length === 0, say({ count, after }))
   // M1283. Accepted work goes home: folded as the camera leaves, and down where the room says so.
-  const accept = async (w) => {
+  const accept = async (w, hold = HOLD) => {
     const press = (words) => w.js(`const b = [...document.querySelectorAll('.one-layer[data-here] button')].filter((x) => x.textContent.trim() === ${say(words)}).pop(); b.click()`)
     await w.until(`document.querySelector('.one-stage[data-moving]') === null`, 'a floor at rest')
     await w.js(`[...document.querySelectorAll('[data-room-card] button')].find((b) => /Faster photos/.test(b.closest('[data-room-card]').textContent)).click()`)
@@ -105,7 +107,8 @@ app.whenReady().then(async () => {
     await press('Accept')
     await w.until(`document.querySelector('[data-proof-confirm]:not([aria-disabled="true"], :disabled)')`, 'the question before it merges', 100)
     await sleep(700)
-    await w.js(`document.querySelector('[data-proof-confirm]').click()`)
+    await w.js(`seen.length = 0; document.querySelector('[data-proof-confirm]').click(); ${hold}`)
+    if (hold === '') return
     await w.until(CLOSE, 'the proof to say it is accepted', 200)
     await sleep(500)
   }
@@ -137,6 +140,11 @@ app.whenReady().then(async () => {
   await far.until(`document.querySelector('.one').dataset.level === 'floor' && [...document.querySelectorAll('.one-feel__said')].some((s) => /^You accepted/.test(s.textContent))`, 'the slip to land on the floor', 150)
   const down = await far.js(`const q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2].map(Math.round) }, card = [...document.querySelectorAll('[data-room-card]')].find((c) => /Faster photos/.test(c.textContent)); ours = [...document.querySelectorAll('.one-feel__said')].find((s) => /^You accepted/.test(s.textContent)).previousElementSibling; return { ring: ours?.matches('.one-feel__ring[data-mark="done"]') ? q(ours) : [-1, -1], card: q(card), scrolled: Math.round(document.querySelector('.one-layer[data-one-level="floor"]').getBoundingClientRect().top), drew: seen.map((s) => s.what + ' ' + s.words) }`)
   ok('one.feel.page.16 pinched out to a floor that has scrolled, no paper comes from nowhere, and the slip lands on the card and says so', down.scrolled < -10 && Math.abs(down.ring[0] - down.card[0]) < 4 && Math.abs(down.ring[1] - down.card[1]) < 4 && !down.drew.some((d) => d.startsWith('paper')) && down.drew.some((d) => d.startsWith('slip')) && down.drew.some((d) => /^said You accepted/.test(d)), say(down))
+  // Left alone, the proof goes out by itself, and that is a way home like any other.
+  await accept(solo, '')
+  await solo.until(`document.querySelector('.one').dataset.level === 'room' && seen.some((s) => s.what === 'slip') && document.querySelector('.one-feel__ring[data-mark="done"]') && ${papers} === 0`, 'the proof to go home by itself', 150)
+  const alone = await solo.js(`return seen.map((s) => s.what + ' ' + s.words)`)
+  ok('one.feel.page.18 a proof that leaves by itself goes home too', alone.filter((d) => d.startsWith('slip')).length === 1 && alone.some((d) => d.startsWith('paper')), say(alone))
   page.close()
 }).catch((e) => { ok(`one.feel threw: ${e.stack ?? e}`, false) }).finally(() => {
   clearTimeout(watchdog)
