@@ -190,8 +190,8 @@ export function orchLimits(input: OrchLimitsInput): OrchLimitRow[] {
       label: 'Concurrency',
       value: input.maxConcurrent > 0 ? `${input.inFlight} of ${input.maxConcurrent} turns in flight` : `${input.inFlight} in flight · no ceiling set`,
       coverage: input.maxConcurrent > 0
-        ? 'agent chat sessions on this canvas. Main queues a send past the ceiling (agents.maxConcurrent); terminals and watchers are not counted'
-        : 'nothing queues; set agents.maxConcurrent to make this enforced'
+        ? 'agent chat sessions on this canvas. Main queues a send past the ceiling (“Agents working at once” in Settings); terminals and watchers are not counted'
+        : 'nothing queues; set “Agents working at once” in Settings to make this enforced'
     },
     {
       id: 'spend',
@@ -200,7 +200,7 @@ export function orchLimits(input: OrchLimitsInput): OrchLimitRow[] {
       value: `${known.length > 0 ? `$${spent.toFixed(2)}` : 'Unknown'}${input.budgetUsd > 0 ? ` of $${input.budgetUsd.toFixed(2)}` : ''}${unknown > 0 ? ` · ${unknown} session${unknown === 1 ? '' : 's'} unknown` : ''}`,
       coverage: input.budgetUsd > 0
         ? `sessions whose CLI reports a dollar figure (${known.length} of ${input.sessions.length} here). Main refuses their next send past the budget; the ${unknown} unknown ${unknown === 1 ? 'is' : 'are'} not counted and not capped`
-        : `a sum over the ${known.length} session${known.length === 1 ? '' : 's'} that report cost; nothing refuses on it; set agents.budgetUsd to make this enforced`
+        : `a sum over the ${known.length} session${known.length === 1 ? '' : 's'} that report cost; nothing refuses on it; set “Budget for this canvas” in Settings to make this enforced`
     },
     {
       id: 'window',

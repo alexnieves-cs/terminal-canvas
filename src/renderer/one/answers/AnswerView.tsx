@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import type { Answer, Card, Claim, Source } from '@shared/answers'
-import { checkOutputDisplay } from '@shared/check-output'
-import { outward } from '@shared/outward'
+import { checkOutputShown } from '@shared/check-output'
 import { AgentShape, Button, IconButton, type Mark } from '@renderer/eight'
 import { endedWords, useCheckOutput } from '@renderer/checks/CheckRunOutput'
 import type { OneEngine, Place } from '../contract'
@@ -159,7 +158,7 @@ function Printed({ source, onClose }: { source: Output; onClose: () => void }): 
     const box = host.current?.closest<HTMLElement>('[data-answer-scroll]')
     if (box) box.scrollTop = box.scrollHeight
   }, [record])
-  const text = record === undefined ? '' : outward(checkOutputDisplay(record), `panel ${record.panelId}`).text
+  const text = record === undefined ? '' : checkOutputShown(record, `panel ${record.panelId}`)
   return (
     <section ref={host} tabIndex={-1} className="answer__out" aria-label="What the run printed" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
       <header><code>{source.command}</code>{record !== undefined && <small>{endedWords(record.exitCode, record.signal)}</small>}<IconButton label="Close what it printed" onClick={onClose}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></IconButton></header>

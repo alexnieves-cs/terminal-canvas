@@ -168,7 +168,7 @@ export type HandoverStage = 'building' | 'breaking' | 'fixing' | 'reading' | 'de
 
 export type MoveKind =
   | 'plan' | 'unplan' | 'reorder' | 'hire' | 'release' | 'lend' | 'return'
-  | 'remember' | 'forget' | 'learn' | 'share' | 'keep' | 'pass' | 'goal' | 'rename' | 'rule'
+  | 'remember' | 'forget' | 'learn' | 'share' | 'keep' | 'pass' | 'bring' | 'take-out' | 'goal' | 'rename' | 'rule'
 
 /** Where it was: its place, and what stood on either side. */
 export interface Placed<T> { at: number; prev?: string; next?: string; value: T }
@@ -179,6 +179,7 @@ export type RoomChange =
   | { roomId: string; part: 'plan'; key: string; before?: Placed<RoomWork>; after?: Placed<RoomWork> }
   | { roomId: string; part: 'memory'; key: string; before?: Placed<RoomNote>; after?: Placed<RoomNote> }
   | { roomId: string; part: 'passed'; key: string; before?: Placed<RoomPassed>; after?: Placed<RoomPassed> }
+  | { roomId: string; part: 'yours'; key: string; before?: Placed<string>; after?: Placed<string> }
   | { roomId: string; part: 'order'; before: string[]; after: string[] }
   | { roomId: string; part: 'goal' | 'name' | 'rule'; before: string; after: string }
 
@@ -205,6 +206,11 @@ export interface Room {
   memory: RoomNote[]
   /** Suggestions you did not want. Absent is none. */
   passed?: RoomPassed[]
+  /**
+   * M1243. Things you opened yourself and keep in this room, a plain terminal first: the ids of their panels. A panel is in
+   * one room, and never an agent's too. They have no part in the work, and no agent is told of them. Absent is none.
+   */
+  yours?: string[]
   /** Who was given which rule. A fact and not a move. Absent is nobody. */
   told?: RoomTold[]
   rule: RoomRule
@@ -226,6 +232,7 @@ export const ROOM_TEAM_MAX = 24
 export const ROOM_PLAN_MAX = 200
 export const ROOM_MEMORY_MAX = 100
 export const ROOM_PASSED_MAX = 200
+export const ROOM_YOURS_MAX = 24
 export const ROOM_MOVES_MAX = 200
 export const HANDOVER_EVENTS_MAX = 200
 export const FINDINGS_MAX = 20

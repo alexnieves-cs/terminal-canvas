@@ -1,5 +1,7 @@
 import { parseReviewIdentity, type ReviewIdentity } from './review-identity'
 import { stripAnsi } from './ansi'
+import { outward } from './outward'
+import type { CutEnds } from './redact'
 
 /**
  * M306. ONE CHECK RUN'S EXACT OUTPUT — the evidence behind a status.
@@ -141,6 +143,16 @@ export function checkOutputDisplay(r: Pick<CheckOutputRecord, 'head' | 'tail' | 
       return at === -1 ? t : t.slice(at + 1)
     })
     .join('\n')
+}
+
+/**
+ * M1401. What a reader shows, scrubbed. Nobody kept what stood at the seam, so each side is scrubbed as a text that
+ * was cut there: half a key on either side would show.
+ */
+export function checkOutputShown(r: Pick<CheckOutputRecord, 'head' | 'tail' | 'elided'>, source: string): string {
+  if (r.elided <= 0) return outward(checkOutputDisplay(r), source).text
+  const side = (part: string, cut: CutEnds): string => outward(checkOutputDisplay({ head: part, tail: '', elided: 0 }), source, cut).text
+  return checkOutputText({ head: side(r.head, { end: true }), tail: side(r.tail, { start: 'word' }), elided: r.elided })
 }
 
 /** A record read back from disk. Malformed required fields cost the record; a malformed `tested` costs the field. */

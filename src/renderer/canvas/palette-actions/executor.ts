@@ -241,7 +241,7 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
         const importGate = p && isFilePanel(p) ? importedNoteReason(p.source) : undefined
         if (importGate !== undefined) return { kind: 'refused', reason: `${a.panel}: ${importGate}` }
         const raw = p && isChatPanel(p) ? lastAssistantText(p.rect.id) : (await window.canvas.scrollback.tail({ panelId: a.panel!, lines: 40 })).join('\n')
-        const gate = outward(raw, `panel ${a.panel}`)
+        const gate = outward(raw, `panel ${a.panel}`, p && isChatPanel(p) ? undefined : { start: 'line' })
         return { kind: 'ran', note: `${gate.note}: ${gate.text.slice(-160).replace(/\s+/g, ' ')}` }
       }
       case 'set-setting': {

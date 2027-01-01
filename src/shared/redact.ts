@@ -75,6 +75,8 @@ const RULES: Array<{ pattern: RegExp; placeholder: string }> = [
 /** Put `put` where `from` to `to` was. */
 interface Cut { from: number; to: number; put: string }
 
+const PRIVATE = '[redacted private key]'
+
 /** PGP's says BLOCK after it. */
 const HEADER = /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/, FOOTER = /-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/
 
@@ -84,7 +86,7 @@ function envelopes(text: string): Cut[] {
   for (let b = begin.exec(text); b !== null; b = begin.exec(text)) {
     end.lastIndex = begin.lastIndex
     if (end.exec(text) === null) break
-    cuts.push({ from: b.index, to: end.lastIndex, put: '[redacted private key]' })
+    cuts.push({ from: b.index, to: end.lastIndex, put: PRIVATE })
     begin.lastIndex = end.lastIndex
   }
   return cuts
@@ -187,9 +189,10 @@ function withoutHalfAtEnd(out: string): string {
   if (key !== null) return out.slice(0, key.index)
   const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/)
   if (before < token && out.slice(0, before).endsWith('Bearer')) return out.slice(0, token)
-  // `://user:pass` with its `@` cut off. A port looks the same and goes too; the host stays.
+  // `://user:pass` with its `@` cut off. A port looks the same and stays when what is before it is a host's name.
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(':', user)
-  return colon !== -1 && out.slice(Math.max(0, user - 3), user) === '://' ? out.slice(0, colon) : out
+  if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== '://') return out
+  return /^(?:localhost|[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}):\d{1,5}$/.test(out.slice(user, user + 400)) ? out : out.slice(0, colon)
 }
 
 /** The same at the start, where nothing says what the end of a key is, so the whole word goes that the cut fell in. */
@@ -214,7 +217,8 @@ const isPart = (x: string): boolean => /^[A-Za-z0-9+/]{1,76}={0,2}$|^=[A-Za-z0-9
 /** From the first row in a line to the end of the last, with the short one behind it. A key can stand on one line with spaces in it. */
 function rowsIn(line: string): { from: number; to: number } | null {
   let from = -1, to = -1
-  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (isRow(m[0])) { if (from === -1) from = m.index; to = m.index + m[0].length }
+  // A lock file's hash and a public key are made of the same letters, and say what they are.
+  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (!/(?:\bsha(?:1|256|384|512)[-:]|\b(?:ssh|ecdsa|sk)-[\w@.-]{1,40} )$/i.test(line.slice(Math.max(0, m.index - 60), m.index)) && isRow(m[0])) { if (from === -1) from = m.index; to = m.index + m[0].length }
   if (from === -1) return null
   const short = /^\s+([A-Za-z0-9+/]{1,76}={0,2})(?![\w+/=])/.exec(line.slice(to, to + 100))
   if (short !== null && isPart(short[1] as string)) to += short[0].length
@@ -231,7 +235,24 @@ function withoutRows(text: string): string {
   // A key inside JSON or code has its line ends written out. The odd places are what stood between two lines.
   const parts = text.split(/(\r?\n|\r|(?:\\r)?\\n)/), lines: string[] = []
   for (let i = 0; i < parts.length; i += 2) lines.push(parts[i] as string)
-  const last = lines.length - 1, gone = new Map<number, { from: number; to: number }>()
+  const gone = rowsOf(lines)
+  if (gone.size === 0) return text
+  let out = ''
+  for (let i = 0; i < lines.length; i++) {
+    const between = i === 0 ? '' : (parts[i * 2 - 1] as string), g = gone.get(i), line = lines[i] as string
+    if (g === undefined) { out += between + line; continue }
+    if (!gone.has(i - 1)) out += `${between}${line.slice(0, g.from)}${PRIVATE}`
+    // What follows the key on its last line is not the key's.
+    if (!gone.has(i + 1)) out += line.slice(g.to)
+  }
+  return out
+}
+
+type Gone = Map<number, { from: number; to: number }>
+
+/** Which part of which lines is a private key's. */
+function rowsOf(lines: readonly string[]): Gone {
+  const last = lines.length - 1, gone: Gone = new Map()
   const at = (i: number): string => lines[i] ?? ''
   const all = (i: number, from = 0): void => { gone.set(i, { from, to: at(i).length }) }
   const headerIn = (i: number): number => at(i).search(/-----BEGIN [A-Z ]{0,40}PRIVATE KEY/)
@@ -302,24 +323,44 @@ function withoutRows(text: string): string {
       if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j)
       // Right over a footer a part that no word looks like is the last row, whatever stands above it.
       else if (isPart(over) && (over.endsWith('=') || (over.length >= 12 && isRow(over)))) all(i - 1)
+      // PGP's last row stands over a checksum.
+      else if (/^=[A-Za-z0-9+/]{4}$/.test(over) && /PGP/.test(at(i))) { all(i - 1); if (isPart(bare(i - 2, foot))) all(i - 2) }
     }
   }
-  if (gone.size === 0) return text
   // The footer of what is gone goes with it.
   for (let i = 1; i <= last; i++) if (gone.has(i - 1) && !gone.has(i) && isFooter(i)) {
     const m = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.exec(at(i)) as RegExpExecArray
     gone.set(i, { from: 0, to: m.index + m[0].length })
   }
-  let out = ''
-  for (let i = 0; i <= last; i++) {
-    const between = i === 0 ? '' : (parts[i * 2 - 1] as string), g = gone.get(i), line = at(i)
-    if (g === undefined) { out += between + line; continue }
-    if (!gone.has(i - 1)) out += `${between}${line.slice(0, g.from)}[redacted private key]`
-    // What follows the key on its last line is not the key's.
-    if (!gone.has(i + 1)) out += line.slice(g.to)
-  }
-  return out
+  return gone
 }
+
+/**
+ * M1401. Lines that are drawn one by one, such as a diff's. Each is scrubbed as it is, and only a private key is looked
+ * for across them, because no single line says it is one. Every line stays at its own place, and one that held a part of
+ * a key says so: a line of a diff must never go empty, or show another's words, with nobody told.
+ */
+export function redactLines(given: readonly string[]): string[] {
+  const lines = given.map((l) => redactSecrets(l.replace(CODE, '')).text), gone = rowsOf(lines)
+  // Header to footer, from the last header before it, and only with a row between: code that looks for keys has both in strings.
+  let begun = -1, row = false
+  for (const [i, line] of lines.entries()) {
+    const head = line.search(HEADER), foot = FOOTER.exec(line)
+    if (begun !== -1 && rowsIn(line) !== null) row = true
+    if (foot !== null && begun !== -1 && row && (head === -1 || head > foot.index)) {
+      for (let k = begun; k <= i; k++) gone.set(k, { from: k === begun ? lines[k]!.search(HEADER) : 0, to: k === i ? foot.index + foot[0].length : lines[k]!.length })
+    }
+    if (foot !== null) { begun = -1; row = false }
+    if (head !== -1 && (foot === null || head > foot.index)) { begun = i; row = false }
+  }
+  return lines.map((line, i) => {
+    const g = gone.get(i)
+    if (g !== undefined && !/^[\s+-]*$/.test(line)) return `${line.slice(0, g.from)}${PRIVATE}${line.slice(g.to)}`
+    return withoutRows(redactSecrets(given[i] as string).text)
+  })
+}
+
+export type CutEnds = { start?: 'word' | 'line' | false; end?: boolean }
 
 /**
  * M1400. `redactSecrets` for a text that is only a PART of what was there. A rule knows a key by its whole shape, so a
@@ -329,7 +370,7 @@ function withoutRows(text: string): string {
  * start an ordinary word goes too. Colours go as well, because one could stand in that half. Scrub BEFORE you put a
  * "…" at the cut: with it the text no longer ends in the half.
  */
-export function redactCut(text: string, cut: { start?: 'word' | 'line' | false; end?: boolean }): Redaction {
+export function redactCut(text: string, cut: CutEnds): Redaction {
   // A code can be what was cut in half, and then it is no code and hides the key beside it.
   let plain = text.replace(CODE, '')
   if (cut.end === true) plain = plain.replace(/(?:[\x1b\x9b][[()?0-9;:]{0,60}|\x1b\][^\x07\x1b]{0,400})$/, '')
@@ -347,5 +388,8 @@ const AHEAD = 4000
 /** Scrubbed first and clipped after, without reading all of a long text. Not for text a person is to act on: it says nothing of what it left out. */
 export function redactClip(raw: string, max: number): string {
   const seen = raw.slice(0, max + AHEAD)
-  return redactCut(seen, { end: seen.length < raw.length }).text.slice(0, max)
+  const all = redactCut(seen, { end: seen.length < raw.length }).text, out = all.slice(0, max)
+  // Not inside a placeholder: half of one says nothing.
+  const half = out.lastIndexOf('[')
+  return half !== -1 && all.startsWith('[redacted', half) && !out.includes(']', half) ? out.slice(0, half) : out
 }

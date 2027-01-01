@@ -36,7 +36,7 @@ rule and said what they had looked at.
   the first live run the reader sent the work back for having what you had asked for, because nobody had told it.
 - **The code belongs to the words.** Reword a rule while it is being checked, and nothing said of the old words is written down
   about the new ones. An answer that the old ones were broken is asked again.
-- **"Does not apply" is an answer.** Agents write it in many ways, and none of them stops the work. Only a doubt that a rule
+- **"Does not apply" is an answer.** Agents write it in many ways, and hardly any of them stops the work. Only a doubt that a rule
   may be broken is asked about, once, with what was wrong in the answer.
 - **A room nobody has looked over gives no orders**, so a conversation that was going when it was brought into one keeps its
   own tools (`roomPromptFor`).

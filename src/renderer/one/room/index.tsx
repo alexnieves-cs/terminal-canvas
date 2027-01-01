@@ -1,10 +1,11 @@
-import { useMemo, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { Button, Choice } from '@renderer/eight'
 import { useChatsVersion } from '@renderer/chat/chat-store'
 import { ROOM_RULES, ROOM_RULE_WORDS, waitingFor, type AgentId, type Room } from '@shared/rooms'
 import { useRoomWaitings } from '@renderer/rules/ask-room'
 import type { PartProps } from '../contract'
 import { LeadPlan } from '../lead/plan'
+import { RoomMemory } from '../memory'
 import { useRooms } from '../use-rooms'
 import { goOnRoom, setRule, stopRoom } from './acts'
 import { roomFacts } from './facts'
@@ -48,6 +49,12 @@ function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; r
   }
   const stopped = room.stopped !== undefined, on = stopped && seats.some((s) => s.panelId !== undefined && s.itemId !== undefined && going(s.panelId))
   const working = seats.some((s) => s.itemId !== undefined)
+  const halting = useRef<HTMLDivElement>(null), pressed = useRef(false)
+  useEffect(() => {
+    if (!pressed.current || busy) return
+    pressed.current = false
+    if (document.activeElement === null || document.activeElement === document.body) (halting.current?.querySelector<HTMLElement>('button[data-look="main"]') ?? halting.current?.querySelector('button'))?.focus()
+  }, [busy, stopped, on])
   const shared = { engine, room, name, title, act, busy, go }
   return (
     <div className="room" data-stopped={(stopped && !on) || undefined}>
@@ -58,14 +65,11 @@ function OneRoom({ engine, go, shown, room, rooms }: PartProps & { room: Room; r
         </header>
         <Choice label="When this room asks you" value={room.rule} options={ROOM_RULES.map((id) => ({ id, label: ROOM_RULE_WORDS[id] }))} onChange={(rule) => { void act(setRule(engine, room.id, rule)) }} />
         <div className="room__plan"><LeadPlan engine={engine} roomId={room.id} /></div>
-        {room.memory.length > 0 && (
-          <div className="room__memory">
-            <h2>What this room remembers</h2>
-            <ul>{room.memory.slice(-3).reverse().map((n) => <li key={n.id}>{n.text}</li>)}</ul>
-          </div>)}
-        {stopped
+        <RoomMemory engine={engine} room={room} rooms={rooms} name={name} title={title} />
+        {/* Each press takes its own button away, so what comes in its place gets the keyboard. */}
+        <div className="room__halting" ref={halting} onClick={(e) => { pressed.current = e.currentTarget.contains(document.activeElement) }}>{stopped
           ? <div className="room__halt"><p>{on ? busy ? 'Stopping everybody.' : 'Somebody has not stopped yet.' : 'You stopped everybody here.'}</p>{on && !busy && <Button onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop again</Button>}<Button look="main" disabled={busy} onClick={() => { void act(goOnRoom(engine, room.id)) }}>Go on</Button></div>
-          : working && <Button className="room__stop" onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop everybody</Button>}
+          : working && <Button className="room__stop" onClick={() => { void act(stopRoom(engine, room.id)) }}>Stop everybody</Button>}</div>
       </section>
       <Team {...shared} seats={seats} shown={shown} onHand={setHanding} />
       <Between {...shared} waiting={waiting} onHand={setHanding} problem={problem} />
