@@ -6,7 +6,9 @@
    Run with: npm run build, then this file under Electron. */
 let runPanelsSuite
 try { ({ runPanelsSuite } = require('./panels-harness.cjs')) } catch (error) { console.error('FAIL  harness failed to load:', error); process.exit(1) }
-const { ipcMain } = require('electron')
+const { app, ipcMain } = require('electron')
+// Linux smooths letters in colour, and only where nothing lies under them. The Mac does not (tokens.css asks for plain grey), and two pictures are compared here.
+app.commandLine.appendSwitch('disable-lcd-text')
 const { join } = require('node:path')
 const { mkdirSync, writeFileSync } = require('node:fs')
 const { buildSync } = require('esbuild')
@@ -70,7 +72,7 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   // In the page: what is at rest, a wheel as a hand sends it, and a watch on every painted frame.
   await js(`window.__one = {
     stage: () => document.querySelector('.one-stage'),
-    layers: () => [...document.querySelectorAll('.one-layer')].map((l) => { const r = l.getBoundingClientRect(); return { level: l.dataset.oneLevel, name: l.getAttribute('aria-label'), here: l.hasAttribute('data-here'), inert: l.inert, transform: l.style.transform, seen: getComputedStyle(l).visibility === 'visible' ? Number(getComputedStyle(l).opacity) : 0, x: r.x, y: r.y, w: r.width, h: r.height } }),
+    layers: () => [...document.querySelectorAll('.one-layer')].map((l) => { const r = l.getBoundingClientRect(); return { level: l.dataset.oneLevel, name: l.getAttribute('aria-label'), here: l.hasAttribute('data-here'), inert: l.inert, transform: l.style.transform, seen: ((o) => o <= 0.001 ? 0 : o)(Number(getComputedStyle(l).opacity)), x: r.x, y: r.y, w: r.width, h: r.height } }),
     at: () => { const h = window.__one.layers().find((l) => l.here); return { ...h, moving: window.__one.stage().hasAttribute('data-moving') } },
     wheel: (sel, deltaY, more = {}) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); el.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true, ...more })) },
     watch: () => { const seen = []; window.__one.born = null; const added = new MutationObserver(() => { const r = window.__one.layers().find((l) => l.level === 'room'); if (r !== undefined && window.__one.born === null) window.__one.born = { seen: r.seen, w: r.w } }); added.observe(document.querySelector('.one-stage'), { childList: true, subtree: true }); let on = true; const step = () => { if (!on) return; seen.push(window.__one.layers().map((l) => ({ level: l.level, seen: l.seen, w: l.w }))); requestAnimationFrame(step) }; step(); window.__one.stop = () => { on = false; added.disconnect(); return seen } }
@@ -287,8 +289,45 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   await waitUntil(() => js(`window.__fades.every((f) => f.ran !== null)`), 3000)
   const fade = await js(`(() => { window.__fadesOver(); const all = window.__fades, f = all[0]; delete window.__fades; delete window.__fadesOver; if (f === undefined) return { n: 0 }; const ran = f.ran, seen = [0, 0.5, 0.99].map((k) => { f.made.pause(); f.made.currentTime = f.made.effect.getTiming().duration * k; return Number(getComputedStyle(f.el).opacity) }); f.made.cancel(); return { n: all.length, level: f.el.dataset.oneLevel, ran, seen, after: Number(getComputedStyle(f.el).opacity) } })()`)
   ok('zoom.still.2 it fades in instead', fade.n === 1 && fade.level === 'room' && fade.ran > 100 && fade.seen[0] < 0.02 && fade.seen[1] > 0.1 && fade.seen[1] < 0.98 && fade.seen[2] > 0.95 && fade.after === 1, JSON.stringify(fade))
+  // Everything else holds still now, so two pictures can be compared, but for the rounding of colours (4 of 255 was the most): with the floor under the room, and with it taken out.
+  const pixels = async () => { await js(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0))))`); await sleep(250); return (await wc.capturePage()).toBitmap() }
+  const differ = (p, q) => { if (p.length !== q.length || p.length === 0) return -1; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])) > 8) n++; return n }
+  const under = (css) => js(`document.querySelector('.one-layer[data-one-level="floor"]').style.${css}; 0`)
+  // As the camera left it, before anything here is written on it.
+  const moves = await js(`(() => { const f = document.querySelector('.one-layer[data-one-level="floor"]'); return { unseen: f.hasAttribute('data-unseen'), inert: f.inert, drawn: getComputedStyle(f).visibility, opacity: getComputedStyle(f).opacity, running: f.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.playState === 'running').length } })()`)
+  const withIt = await pixels(), again = await pixels()
+  await under(`display = 'none'`)
+  const without = await pixels()
+  await under(`display = ''`)
+  await under(`opacity = '0.1'`)
+  const faint = await pixels()
+  await under(`opacity = '${moves.opacity}'`)
+  ok('zoom.unseen.1 the level you came from stays drawn for the way back, and is not to be seen in this one', moves.drawn === 'visible' && Number(moves.opacity) > 0 && Number(moves.opacity) < 0.002 && differ(withIt, again) === 0 && differ(withIt, without) === 0 && differ(withIt, faint) > 100, JSON.stringify({ ...moves, again: differ(withIt, again), without: differ(withIt, without), faint: differ(withIt, faint) }))
   await media('no-preference')
+  const paused = await js(`(() => { const f = document.querySelector('.one-layer[data-one-level="floor"]'), all = f.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation); return { all: all.length, running: all.filter((a) => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).length } })()`)
+  ok('zoom.unseen.2 nothing in it turns on, takes the keyboard or is read out', moves.unseen && moves.inert && paused.all > 0 && paused.running === 0, JSON.stringify(paused))
   await press('Escape'); await rest('floor')
+  const awake = await js(`(() => { const f = document.querySelector('.one-layer[data-one-level="floor"]'), all = f.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation); return { unseen: f.hasAttribute('data-unseen'), all: all.length, running: all.filter((a) => a.playState === 'running').length } })()`)
+  ok('zoom.unseen.3 back on the floor its agents move again', !awake.unseen && awake.all > 0 && awake.running === awake.all, JSON.stringify(awake))
+
+  // ── A room made ready ahead, and a list that still coasts ──
+  await js(`document.querySelector('[data-room-card="web"] .one-floor__card').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); 0`)
+  const ahead = await waitUntil(() => js(`(() => { const l = document.querySelector('.one-layer[data-one-level="room"]'); if (l === null) return null; const once = l.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.effect.getTiming().iterations !== Infinity && a.playState !== 'finished').length, tiles = [...l.querySelectorAll('.room__screens > li')].map((t) => Number(getComputedStyle(t).opacity)); return once === 0 && tiles.length > 0 ? { unseen: l.hasAttribute('data-unseen'), tiles } : null })()`), 3000)
+  ok('zoom.unseen.4 a room made ready for the pointer has all its screens whole before it is opened', ahead?.unseen === true && ahead.tiles.every((o) => o === 1), JSON.stringify(ahead))
+  await js(`document.querySelector('[data-room-card="web"] .one-floor__card').click(); 0`); await rest('room', 'Web app')
+  const coasts = await js(`(async () => {
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:300px;top:300px;width:200px;height:120px;overflow-y:auto'; box.innerHTML = '<p style="height:3000px">long</p>'
+    document.querySelector('.one-layer[data-here]').append(box); box.scrollTop = 2000
+    const flick = () => box.firstChild.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: 400, clientY: 350, bubbles: true, cancelable: true }))
+    const left = flick()
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    let under = 0
+    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 16)); if (window.__one.stage().hasAttribute('data-moving')) under++; flick() }
+    box.remove(); return { left, under }
+  })()`)
+  await sleep(600)
+  const home = await rest('floor')
+  ok('zoom.keys.coast Escape from a list that still coasts goes out to the floor and stays there', coasts.left === true && coasts.under > 0 && home.missed !== true, JSON.stringify({ coasts, home }))
 
   // ── Another window size ──
   win.setContentSize(1000, 700)

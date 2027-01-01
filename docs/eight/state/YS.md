@@ -9,9 +9,11 @@
 - M1275, M1277: a measure of opening the app to ten rooms, and the app opens straight to its floor: 1.85 s after the window on the Mac, now 0.91 s.
 - M1276: `verify:one-speed-cost` goes red when a part of the new window gets dearer, and names its lane.
 - M1278: the floor and the lead's line count one list of what waits for you.
+- M1279: the levels beside you stay drawn. On the Mac runner a pinch went from 100 to 43 ms for 95 of 100 frames, a flight from 83 to 50.
 
 **Next**
-- The slowest frames of a movement: the graphics process, and most of that is the blurred light inside the edges (YL has a gradient for it, m1285).
+- Movement still misses the goal (20 ms for 95 of 100, none over 50). What is left is a room's first render, and tiles the graphics process makes. At rest the floor and a terminal meet it on a quiet Mac, a screen in most runs, a full room not (33 ms, as an empty window there).
+- A flicked list that coasts on after a flight has landed still zooms. Plain wheel events could wait for a short gap after a landing.
 
 **Blocked**
 - Nothing.

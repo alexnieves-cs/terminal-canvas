@@ -67,6 +67,9 @@ const placeAt = (el: Element, roomId: string): Place => {
   return panelId !== null ? { level: 'screen', roomId, panelId } : { level: 'proof', roomId, itemId: el.getAttribute('data-proof-of') ?? '' }
 }
 
+/** Too little to be seen (the colours round it away), and not nothing: a layer at nothing is not drawn at all. */
+const UNSEEN = 0.001
+
 export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, nameOf, ref }: ZoomStageProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const ground = useRef<GroundHandle>(null)
@@ -159,11 +162,12 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const off = drawn !== null && (drawn.x > s.width || drawn.y > s.height || drawn.x + s.width * drawn.scale < 0 || drawn.y + s.height * drawn.scale < 0)
       const shown = off && p.level !== 'floor' ? 0 : shownAt(levelOf(p), depth)
       el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
-      el.style.opacity = shown > 0.995 ? '1' : String(shown)
-      // Kept in the page and out of the picture: it is drawn and measured before it is reached.
-      // The browser takes the keyboard from what is hidden and gives it to nobody: a key pressed now would be lost.
+      // Kept in the page and out of the picture: it is drawn and measured before it is reached. M1279. Drawn for good: what is
+      // hidden has no pixels, and the graphics card then made a window full of them in the middle of the movement that needed them.
+      el.style.opacity = shown > 0.995 ? '1' : String(shown < 0.01 ? UNSEEN : shown)
+      el.toggleAttribute('data-unseen', shown < 0.01)
+      // What is not to be seen must not keep the keyboard: a key pressed now would go to it.
       if (shown < 0.01 && el.contains(document.activeElement)) host.current?.focus({ preventScroll: true })
-      el.style.visibility = shown < 0.01 ? 'hidden' : 'visible'
       if (p.level === 'floor') return
       el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
       // Its corners are the corners of what it grows out of, not those shrunk with it.
@@ -402,14 +406,21 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   useEffect(() => {
     const el = host.current
     if (el === null) return undefined
-    const at = (e: MouseEvent): Point => { const b = el.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top } }
+    // M1279. Where the stage lies is not read again under way: a read makes the browser work out the frame that was just written, and then it does it again.
+    const underWay = (): boolean => hand.current !== null || flying.current !== null
+    let corner: Point | null = null
+    const at = (e: MouseEvent): Point => {
+      if (corner === null || !underWay()) { const b = el.getBoundingClientRect(); corner = { x: b.left, y: b.top } }
+      return { x: e.clientX - corner.x, y: e.clientY - corner.y }
+    }
     const layerNow = (): Element | null => layers.current.get(keyOf(now.current.place)) ?? null
     const onWheel = (e: WheelEvent): void => {
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
       const means = wheelMeans(e, {
-        // Not asked during a pinch: it reads styles, and that makes the browser work out the last frame twice.
-        scrolls: !e.ctrlKey && !e.metaKey && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        // What a push set out to do it goes on doing, whatever comes under the pointer. A flight is asked about: a list that was
+        // flicked before Escape still coasts, and as a zoom that turned the flight round, back into the room.
+        scrolls: !e.ctrlKey && !e.metaKey && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
         tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
       })
       if (means.do === 'leave') return
@@ -468,7 +479,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     }
   }, [camera, settle, slide, zoomBy])
 
-  // A room somebody points at or tabs to is drawn before they ask for it, and let go of if they do not: it is hidden,
+  // A room somebody points at or tabs to is drawn before they ask for it, and let go of if they do not: it is not to be seen,
   // and everybody in it is drawn again at every word they write. The keyboard is left on a card each time you step
   // back to the floor, so without an end that was every room you had been in last, for as long as you stayed here.
   const hinting = useRef<ReturnType<typeof setTimeout> | null>(null)

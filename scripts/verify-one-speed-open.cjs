@@ -21,7 +21,9 @@ async function sizes() {
   const splash = async (one) => {
     await app.js(`(async () => { await window.canvas.settings.set('labs.oneZoom', ${one}); localStorage.setItem('tc.reducedMotionOverride', 'false'); sessionStorage.removeItem('tc.splash.played'); window.__old = true })().then(() => true)`)
     await app.page.send('Page.reload')
-    const read = () => app.js(`(() => { const at = (n) => performance.getEntriesByName(n)[0]?.startTime; return window.__old ? null : { start: at('splash:start'), given: at('splash:given'), gone: at('splash:gone'), floor: at('one:floor') } })()`).catch(() => null)
+    // In the frame the splash gives way: what is under the pointer, and is a plain key left alone?
+    await R.waitUntil(() => app.js(`window.__old ? false : (performance.getEntriesByName('splash:start').length > 0 && (new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.name === 'splash:given')) setTimeout(() => { const s = document.querySelector('.startup-splash'); window.__pressed = s === null ? 'gone' : document.elementFromPoint(innerWidth / 2, innerHeight / 2) !== s; const k = new KeyboardEvent('keydown', { key: 'x', bubbles: true, cancelable: true }); document.body.dispatchEvent(k); window.__key = !k.defaultPrevented }, 30) }).observe({ type: 'mark', buffered: true }), true))`).catch(() => false), 15000, 10)
+    const read = () => app.js(`(() => { const at = (n) => performance.getEntriesByName(n)[0]?.startTime; return window.__old ? null : { start: at('splash:start'), given: at('splash:given'), pressed: window.__pressed, key: window.__key, gone: at('splash:gone'), floor: at('one:floor') } })()`).catch(() => null)
     await R.waitUntil(async () => (await read())?.gone !== undefined, 15000, 100).catch(() => false)
     return read()
   }
@@ -43,7 +45,7 @@ async function sizes() {
     const after = read()
     ok('one-speed.open.1 terminals that ran on are taken up again at the size they had, under a floor nobody has left', open === true && again === true && before.split(', ').length === 2 && !/ [0-9]x/.test(before) && after === before, say({ before, after, again }))
     const now = await splash(true), old = await splash(false)
-    ok('one-speed.open.3 the startup splash gives way as soon as there is a floor, and without the new window it plays to its end', now?.given >= now?.floor && now.given - now.floor < 100 && now.gone > now.given && now.gone - now.given < 1000 && old?.gone - old?.start >= 2800 && old.given === undefined && old.floor === undefined, say({ now, old }))
+    ok('one-speed.open.3 the startup splash gives way as soon as there is a floor, lets a press and a key through to it, and without the new window it plays to its end', now?.given >= now?.floor && now.given - now.floor < 100 && now.pressed === true && now.key === true && now.gone > now.given && now.gone - now.given < 1000 && old?.gone - old?.start >= 2800 && old.given === undefined && old.floor === undefined, say({ now, old }))
   } finally { await app.kill().catch(() => {}); R.killTmux?.(socket); R.cleanup(userData, socket) }
 }
 
@@ -55,17 +57,18 @@ async function fails() {
   const plant = { name: 'plant', setup: (b) => { b.onResolve({ filter: /one\/OneZoom$/ }, () => ({ path: 'planted', namespace: 'p' })); b.onLoad({ filter: /.*/, namespace: 'p' }, () => ({ contents: `export default () => { throw new Error('planted') }` })) } }
   await require('esbuild').build({
     stdin: { contents: `import { createRoot } from 'react-dom/client'; import { openToFloor } from '@renderer/canvas/one-first'; import { OneZoomHost } from '@renderer/canvas/OneZoomHost'
-      openToFloor(); createRoot(document.getElementById('root')).render(<div className="app"><OneZoomHost engine={{}} /></div>)`, resolveDir: R.ROOT, loader: 'tsx' },
+      openToFloor(); window.__root = createRoot(document.getElementById('root')); window.__root.render(<div className="app"><OneZoomHost engine={{}} /></div>)`, resolveDir: R.ROOT, loader: 'tsx' },
     outfile: join(dir, 'page.js'), bundle: true, format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, alias, plugins: [plant]
   })
   const rule = /body\[data-one-zoom\] :is\([^{]*\{[^}]*\}/.exec(require('node:fs').readFileSync(join(R.ROOT, 'src/renderer/styles/theme.css'), 'utf8'))[0]
   writeFileSync(join(dir, 'index.html'), `<!doctype html><meta charset="utf-8"><style>${rule}</style><div id="root"></div><script src="page.js"></script>`)
-  writeFileSync(join(dir, 'main.cjs'), `const { app, BrowserWindow } = require('electron'); app.whenReady().then(async () => { const w = new BrowserWindow({ show: false }); await w.loadFile(${say(join(dir, 'index.html'))}); await new Promise((r) => setTimeout(r, 800)); console.log('SEEN ' + JSON.stringify(await w.webContents.executeJavaScript("(() => { const a = document.querySelector('[role=alert]'); return { words: a?.textContent.slice(0, 32), seen: a?.checkVisibility() === true } })()"))); app.exit(0) })`)
+  writeFileSync(join(dir, 'main.cjs'), `const { app, BrowserWindow } = require('electron'); app.whenReady().then(async () => { const w = new BrowserWindow({ show: false }); await w.loadFile(${say(join(dir, 'index.html'))}); await new Promise((r) => setTimeout(r, 800)); console.log('SEEN ' + JSON.stringify(await w.webContents.executeJavaScript("(() => { const a = document.querySelector('[role=alert]'); return { words: a?.textContent.slice(0, 32), seen: a?.checkVisibility() === true } })()"))); console.log('LEFT ' + await w.webContents.executeJavaScript("(async () => { document.body.dataset.oneZoom = ''; window.__root.unmount(); await new Promise((r) => setTimeout(r, 100)); return 'oneZoom' in document.body.dataset })()")); app.exit(0) })`)
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const out = execFileSync(process.versions.electron === undefined ? require('electron') : process.execPath, [...(process.platform === 'linux' ? ['--no-sandbox'] : []), join(dir, 'main.cjs')], { encoding: 'utf8', env, timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] })
   const seen = JSON.parse(/SEEN (.*)/.exec(out)[1])
   ok('one-speed.open.2 a window that fails as the app opens says so where it can be read, at once', seen.seen && /stopped: planted/.test(seen.words), say(seen))
+  ok('one-speed.open.4 switched off before the new window was there, the app is not left out of the page', /LEFT false/.test(out), /LEFT.*/.exec(out)?.[0])
 }
 
 ;(async () => {

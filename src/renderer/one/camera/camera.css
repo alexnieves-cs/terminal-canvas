@@ -2,10 +2,9 @@
 @property --z-one-paper { syntax: '*'; inherits: false; }
 @property --z-one-shrunk { syntax: '*'; inherits: false; }
 @property --z-one-open { syntax: '*'; inherits: false; }
-/* M1102. The stage and its layers. The camera writes transform, opacity and visibility on each layer itself. */
+/* M1102. The stage and its layers. The camera writes transform and opacity on each layer itself. */
 [data-eight] .one-stage { position: absolute; inset: 0; overflow: clip; outline: none; touch-action: none; } /* clip, not hidden: a hidden box is still scrolled by the browser when focus lands outside it */
-[data-eight] .one-layer { position: absolute; inset: 0; transform-origin: 0 0; outline: none; visibility: hidden; }
-[data-eight] .one-layer[data-one-level="floor"] { visibility: visible; }
+[data-eight] .one-layer { position: absolute; inset: 0; transform-origin: 0 0; outline: none; }
 /* The levels and the prompt bar are drawn over every level. A screen fills its box to the edges, and its own buttons were under them. */
 [data-eight] .one-layer[data-one-level="screen"] { box-sizing: border-box; padding: 58px var(--z-5) 128px; }
 /* The prompt bar grows upwards as it is written in. A screen's buttons go up with it, over the picture: to shrink the terminal would signal its program at every line. */
@@ -14,6 +13,10 @@
 [data-eight] .one-layer[data-one-level="screen"] .zv-term { isolation: isolate; }
 /* Only on the way: at rest a layer has no transform and its text is drawn at its true size. */
 [data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
+/* M1279. Drawn and not to be seen: ready for the next movement at the size it will have then. */
+[data-eight] .one-layer[data-unseen] { will-change: transform, opacity; pointer-events: none; }
+/* What turns for ever waits. What comes in once does not: held at its first moment it would be drawn as nothing, and come in during the movement. */
+[data-eight] .one-layer[data-unseen] :is(.z8-agent__body, .z8-agent__self, .z8-agent__ring, .z8-agent__helpers, .answer__thinking i) { animation-play-state: paused !important; }
 [data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }
 /* A room grows out of its card on the same paper, which thins to the bare ground by the time it fills the window. */
 [data-eight] .one-layer:not([data-one-level="floor"])::before { --z-one-paper: inherit; --z-one-shrunk: inherit; content: ''; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--z-r-xl) / var(--z-one-shrunk, 1)); background: var(--z-ground); opacity: var(--z-one-paper, 0); }
