@@ -7,6 +7,7 @@
 - M1233: the lead speaks first, one line and once (`src/shared/answers/news.ts`), and M1136's two left-overs.
 - M1234: a room with no seat left says so, and the small things the reviews of #336 found.
 - M1235: the lead chooses what each agent runs on as it joins (`src/shared/lead/staffed.ts`).
+- M1237: a goal never starts in an agent's own copy of the repository (`src/renderer/one/lead/folder.ts`).
 
 **Next**
 - YD's `<Depth>` (#343) on the answer cards, once it is on `dev`.

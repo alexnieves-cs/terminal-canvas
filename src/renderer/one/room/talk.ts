@@ -19,8 +19,14 @@ const LOOKS = new Set(['Read', 'NotebookRead', 'Glob', 'Grep', 'LS', 'WebSearch'
 /** Whether an agent used anything since then that could have changed a file. What the reader of its record did not know may have been. */
 export const couldHaveWritten = (turns: readonly TranscriptTurn[], since: number): boolean => turns.some((t) => t.role === 'assistant' && t.at >= since && t.blocks.some((b) => b.type === 'unknown' || (b.type === 'tool_use' && !LOOKS.has(b.name))))
 
+/** Whether it was told something in this go that opens with these words. */
+export const toldSo = (turns: readonly TranscriptTurn[], ref: string, opens: string): boolean => turns.some((t) => t.role === 'user' && endsOn(t, ref) && textOf(t).startsWith(opens))
+
+/** What Claude Code names as the model when it speaks itself, to say that a limit was met or the service failed. Nobody finished anything. */
+const BY_THE_PROGRAM = '<synthetic>'
+
 /** An agent that has finished ends on words. A turn that asks for a tool is waiting for its answer. */
-const isLast = (t: TranscriptTurn): boolean => t.role === 'assistant' && textOf(t) !== '' && !t.blocks.some((b) => b.type === 'tool_use')
+const isLast = (t: TranscriptTurn): boolean => t.role === 'assistant' && t.model !== BY_THE_PROGRAM && textOf(t) !== '' && !t.blocks.some((b) => b.type === 'tool_use')
 
 export type Going =
   /** It was never told, or the message did not reach it. */

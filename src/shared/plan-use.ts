@@ -151,7 +151,7 @@ export function codexPlan(raw: unknown, at: number): PlanUse {
   const windows = buckets.flatMap((b) => [b.primary, b.secondary].flatMap((w): PlanWindow[] => {
     if (!isRecord(w)) return []
     const used = share(w.usedPercent), mins = num(w.windowDurationMins), at = num(w.resetsAt), only = b.limitId === 'codex' || by.length < 2 ? undefined : str(b.limitName) ?? str(b.limitId)
-    return used === undefined ? [] : [{ name: mins === undefined ? 'this window' : spanWords(mins), used, ...(at === undefined ? {} : { resetsAt: at * 1000 }), ...(only === undefined ? {} : { only }) }]
+    return used === undefined ? [] : [{ name: mins === undefined ? 'plan' : spanWords(mins), used, ...(at === undefined ? {} : { resetsAt: at * 1000 }), ...(only === undefined ? {} : { only }) }]
   }))
   const plan = str(buckets[0]?.planType), stopped = raw.ordinaryUsageAllowed === false
   return windows.length === 0 && !stopped ? silent : { kind: 'reported', at, ...(plan === undefined ? {} : { plan }), windows, ...(stopped ? { stopped: true as const } : {}) }
@@ -172,11 +172,12 @@ export type PlanRoom =
 /** Whether a window counts this model's use. A window for one model says nothing about an agent on another. */
 const counts = (w: PlanWindow, model: EngineModel | undefined): boolean => w.only === undefined || (model !== undefined && [model.name, model.value, model.runs ?? ''].some((n) => n.toLowerCase().includes((w.only as string).toLowerCase())))
 
-/** How long a no without a time stands. Nothing else might ever take it back: no work is given, so nobody hears a yes. */
+/** How long a no without a time stands, where no window it named is still ahead. Nothing else might ever take it back: no work is given, so nobody hears a yes. */
 const NO_STANDS = 30 * 60_000
 /** Whether the service's own no still counts. */
 export const noStands = (use: Extract<PlanUse, { kind: 'reported' }>, now: number): boolean =>
-  use.stopped === true && (use.opensAt !== undefined ? use.opensAt > now : now - use.at < NO_STANDS || use.windows.some((w) => w.resetsAt !== undefined && w.resetsAt > now))
+  // With every window it named open again, that word is old.
+  use.stopped === true && (use.opensAt !== undefined ? use.opensAt > now : use.windows.some((w) => w.resetsAt !== undefined && w.resetsAt > now) || (now - use.at < NO_STANDS && (use.windows.length === 0 || use.windows.some((w) => w.resetsAt === undefined))))
 
 export function planRoom(use: PlanUse | undefined, now: number, model?: EngineModel): PlanRoom {
   if (use === undefined || use.kind === 'silent') return { kind: 'open' }
@@ -185,8 +186,7 @@ export function planRoom(use: PlanUse | undefined, now: number, model?: EngineMo
   const full = live.filter((w) => w.used >= 1).sort((a, b) => (b.resetsAt ?? Infinity) - (a.resetsAt ?? Infinity))[0]
   if (full !== undefined) return { kind: 'out', window: full, ...(full.resetsAt === undefined ? {} : { until: full.resetsAt }) }
   if (use.opensAt !== undefined && noStands(use, now)) return { kind: 'out', until: use.opensAt }
-  // The service said stop and not until when. With every window it named open again, that word is old.
   const worst = [...live].sort((a, b) => b.used - a.used)[0]
-  if (use.opensAt === undefined && noStands(use, now) && (live.length > 0 || use.windows.length === 0)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
+  if (use.opensAt === undefined && noStands(use, now)) return { kind: 'out', ...(worst === undefined ? {} : { window: worst, ...(worst.resetsAt === undefined ? {} : { until: worst.resetsAt }) }) }
   return worst !== undefined && worst.used >= NEAR ? { kind: 'near', window: worst } : { kind: 'open' }
 }

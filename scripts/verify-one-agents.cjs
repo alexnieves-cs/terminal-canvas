@@ -304,6 +304,15 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
     const verbs = fs.readFileSync(join(ROOT, 'src/renderer/canvas/useBoardVerbs.ts'), 'utf8').split('const dispatchWorkItemAttempt')[1].split('const dispatchWorkItem =')[0]
     return { pass: verbs.includes('backendOf(standingPanel === undefined ? start : standingPanel.chat)') && /const start = startOn\(teammatesRef/.test(verbs) && (verbs.match(/\.\.\.start,/g) ?? []).length === 2 && !/carryBackend\(item\)|backendOf\((item|current)\)/.test(verbs) }
   })
+  // Last: what it says of the plan stays known to every room after it.
+  await check('one-agents.limit.1 the hands a real room is given ask about the plan, before work and after a turn that failed', async () => {
+    const w = await world({ mates: [['ann', { by: 'you', fixed: true }]], script: {} }), since = Date.now(), h = M.handsOf(w.live, 'w', w.live.current.rooms)
+    const window = { name: '7 days', used: 1, resetsAt: since + 3_600_000 }
+    globalThis.window.canvas = { env: { engines: async () => [{ backend: 'claude', installed: true, signIn: 'found', signedIn: true, models: { kind: 'none', why: '' }, plan: { kind: 'reported', at: since, windows: [window] } }] } }
+    const first = h.full('ann', w.items[0], since); await sleep(5)
+    const then = h.full('ann', w.items[0], since), next = h.ready('ann', w.items[0], w.state())
+    return { pass: first === 'asking' && then === 'full' && next.kind === 'wait' && next.why.includes('no more of your 7 days'), first, then, next }
+  })
   fs.rmSync(base, { recursive: true, force: true })
   const bad = results.filter((r) => !r.pass)
   console.log(`\n${results.length - bad.length}/${results.length} checks passed`)
