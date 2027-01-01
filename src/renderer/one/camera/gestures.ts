@@ -25,6 +25,21 @@ export function wheelMeans(e: Wheel, over: { scrolls: boolean; tall: boolean }):
   return { do: 'zoom', factor: Math.exp(-Math.max(-120, Math.min(120, dy)) * WHEEL) }
 }
 
+/**
+ * M1490. One push of the wheel means one thing. A trackpad goes on sending for a second after the fingers are gone, and
+ * by then a room may have been pressed: what had begun as a scroll of the floor took the camera from the flight into that
+ * room, and turned it round. So what began as a scroll never zooms or slides; only a pause as long as `gap` begins anew.
+ * Says whether this event is to be dropped.
+ */
+export function wheelRun(gap: number): (at: number, scrolls: boolean) => boolean {
+  let last = -Infinity, began = false
+  return (at, scrolls) => {
+    if (at - last > gap) began = scrolls
+    last = at
+    return began && !scrolls
+  }
+}
+
 /** A press that may become a drag of the ground: not on a control, on text to select, or in a terminal. */
 const NOT_GROUND = 'button, a, input, textarea, select, summary, label, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="separator"], .xterm, webview, p, li, h1, h2, h3, h4, pre, code, [data-no-pan]'
 

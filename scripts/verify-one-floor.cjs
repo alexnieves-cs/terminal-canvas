@@ -113,6 +113,8 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.hand.1 a pinch zooms even over something that scrolls, and a wheel there scrolls', w({ deltaY: -5, ctrlKey: true }, { scrolls: true }).factor > 1 && w({ deltaY: -5 }, { scrolls: true }).do === 'leave' && w({ deltaY: -5 }).factor > 1 && w({ deltaY: 5 }).factor < 1)
   ok('one-floor.hand.2 a mouse that counts in lines is not sixteen times slower', w({ deltaY: -3, deltaMode: 1 }).factor === w({ deltaY: -48 }).factor)
   ok('one-floor.hand.3 sideways slides, and a floor taller than the window scrolls instead of zooming', w({ deltaX: 40, deltaY: 3 }).do === 'pan' && w({ deltaY: 40 }, { tall: true }).dy === -40)
+  const run = (...events) => { const drop = G.wheelRun(170); return events.map(([at, scrolls]) => drop(at, scrolls)).join() }
+  ok('one-floor.hands.run a wheel that began as a scroll never turns into a zoom before a pause, and one that began as a zoom is left alone', run([0, true], [16, true], [32, false], [150, false], [300, false], [480, false]) === 'false,false,true,true,true,false' && run([0, false], [16, true], [32, false]) === 'false,false,false')
   const k = (key, more = {}, typing = false) => G.keyMeans({ key, metaKey: false, ctrlKey: false, altKey: false, ...more }, typing)
   ok('one-floor.hand.4 in a field + is text and ⌘+ is the camera; Escape always goes out', k('+') === 'in' && k('+', {}, true) === null && k('=', { metaKey: true }, true) === 'in' && k('Escape', {}, true) === 'out' && k('0') === null && k('0', { metaKey: true }) === 'floor' && k('+', { altKey: true }) === null)
 }

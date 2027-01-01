@@ -335,4 +335,27 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const small = await at()
   ok('zoom.size.1 a window made smaller keeps the floor exact, in its own size', small.transform === 'none' && small.w === (await js(`window.innerWidth`)) && small.w < W, JSON.stringify(small))
   await shot('4-small')
+
+  // ── A tall floor that still coasts ──
+  win.setContentSize(700, 420)
+  await sleep(500)
+  const push = (dy, n, more = '') => js(`(async () => {
+    const before = document.querySelector('.one-layer[data-one-level="floor"]').getBoundingClientRect().y, over = () => document.elementFromPoint(350, 200) ?? document.body
+    const turn = () => over().dispatchEvent(new WheelEvent('wheel', { deltaY: ${dy}, clientX: 350, clientY: 200, bubbles: true, cancelable: true }))
+    for (let i = 0; i < 6; i++) { turn(); await new Promise((r) => setTimeout(r, 16)) }
+    const went = before - document.querySelector('.one-layer[data-one-level="floor"]').getBoundingClientRect().y
+    ${more}
+    let under = 0
+    for (let i = 0; i < ${n}; i++) { await new Promise((r) => setTimeout(r, 16)); if (window.__one.stage().hasAttribute('data-moving')) under++; turn() }
+    return { went, under }
+  })()`)
+  const pressed = await push(8, 60, `document.querySelector('[data-room-card="pay"] .one-floor__card').click()`)
+  await sleep(700)
+  const into = await rest('room', 'Payments')
+  ok('zoom.coast.1 a room pressed while a tall floor still coasts is opened, and stays', pressed.went > 20 && pressed.under > 0 && into.missed !== true, JSON.stringify({ pressed, into }))
+  await sleep(300)
+  await js(`document.querySelector('.one-layer[data-here]').dispatchEvent(new WheelEvent('wheel', { deltaY: 120, clientX: 350, clientY: 200, bubbles: true, cancelable: true })); 0`)
+  const turned = await waitUntil(() => js(`window.__one.stage().hasAttribute('data-moving')`), 1000)
+  ok('zoom.coast.2 after a pause the wheel zooms again', turned === true, String(turned))
+  await rest('room', 'Payments')
 })
