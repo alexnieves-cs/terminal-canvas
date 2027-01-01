@@ -134,9 +134,9 @@ check('one-room.rules.9 an agent is asked for a rule when other work went wrong 
   const again = (f, id = 't2') => M.cameUpBefore(room, id, [f])
   return { pass: again('parse() returns NaN when the text is empty') && !again('The button has no label') && !again('parse() returns NaN for an empty text', 't1') && !again(M.brokenRule({ noteId: 'n2', text: 'Use tabs', kept: false })) }
 })
-check('one-room.rules.10 in the source, the canvas hands on what comes with the first order at each of its three steps', () => {
+check('one-room.rules.10 in the source, the canvas hands on what comes with the first order at each of its three steps, and that it is a step of the room\'s own', () => {
   const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), verbs = read('src/renderer/canvas/useBoardVerbs.ts')
-  return /startWork\(itemId, teammateId, root, note\)/.test(read('src/renderer/one/room/hands.ts')) && /dispatch\?\.\(itemId, teammateId, root, note\)/.test(read('src/renderer/canvas/palette-actions/board.ts')) && /dispatch = \(itemId, teammateId, root, note\) => dispatchWorkItem\(itemId, teammateId, root, undefined, note\)/.test(verbs) && /dispatchWorkItemAttempt\(itemId, teammateId, root, swarm, note\)/.test(verbs) && /dispatchMessage\(.*note \?\? ''\]\)/.test(verbs)
+  return /startWork\(itemId, teammateId, root, note, true\)/.test(read('src/renderer/one/room/hands.ts')) && /dispatch\?\.\(itemId, teammateId, root, note, quiet\)/.test(read('src/renderer/canvas/palette-actions/board.ts')) && /dispatch = \(itemId, teammateId, root, note, quiet\) => dispatchWorkItem\(itemId, teammateId, root, undefined, note, quiet\)/.test(verbs) && /dispatchWorkItemAttempt\(itemId, teammateId, root, swarm, note, quiet\)/.test(verbs) && /dispatchMessage\(.*note \?\? ''\]\)/.test(verbs)
 })
 check('one-room.rules.11 a rule with braces in it is read, and one too long to be a rule stays in what the agent said', () => {
   const braces = M.suggestedIn('Done.\n{"rule": "Use {braces} always"}'), long = M.suggestedIn(`Done.\n${JSON.stringify({ rule: 'x'.repeat(301) })}`)
