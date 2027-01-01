@@ -160,11 +160,11 @@ const MONEY = new RegExp(`\\p{Sc} ?\\p{N}|\\p{N}[\\p{N}.,]* ?(?:\\p{Sc}|${COINS}
 /** Does a box a page shows speak of paying? Nobody pressed anything that says so, and "Your card will be charged $9" does. */
 export const boxPays = (message: string): boolean => {
   const flat = plain(message.normalize('NFKC'))
-  return paysByWords(message) || MONEY.test(flat) || /\b[A-Z]{3} ?\d|\d ?[A-Z]{3}\b/.test(flat) ||
+  return paysByWords(message) || MONEY.test(flat) || /\b[A-Z]{3} ?\d|\d ?(?!(?:CSV|PDF|PNG|JPG|SVG|XML|ZIP|TXT|MP4|GIF|SQL|CSS|API|URL|TAB|ROW)\b)[A-Z]{3}\b/.test(flat) ||
     (/\p{N}/u.test(flat) && /\b(?:charged?|costs?|prices?|total|amount|fees?|billed|debited|owe)\b/i.test(flat))
 }
 
-const NUMBER_WORD = new RegExp(`\\p{Sc}|(?<!\\p{L})(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|lakhs?|crores?|[km]|bn|tn|every|per|daily|weekly|monthly|yearly|annually|days?|weeks?|months?|years?|${COINS})(?!\\p{L})`, 'giu')
+const NUMBER_WORD = new RegExp(`\\p{Sc}|(?<!\\p{L})(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|lakhs?|crores?|(?<=\\p{N} ?)[km]|bn|tn|every|per|daily|weekly|monthly|yearly|annually|days?|weeks?|months?|years?|${COINS})(?!\\p{L})`, 'giu')
 const amounts = (text: string): string[] => {
   const flat = plain(text.normalize('NFKC')).toLowerCase()
   // Letters that hang on a number belong to it: 5k is not 5.

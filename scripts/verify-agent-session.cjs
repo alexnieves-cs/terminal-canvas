@@ -2006,7 +2006,7 @@ const isResult = (l) => l.includes('"type":"result"')
   /* M1201 — external.2, external.3. What an agent's browser leans on. */
   {
     const heard = []
-    const { manager, events } = makeManager({ onInterrupt: (id, why) => heard.push(`${id} ${why}`) })
+    const { manager, events, last } = makeManager({ onInterrupt: (id, why) => heard.push(`${id} ${why}`) })
     manager.create({ id: 'x2', cwd: '/repo' })
     manager.send('x2', 'hello')
     const enough = new AbortController()
@@ -2023,10 +2023,12 @@ const isResult = (l) => l.includes('"type":"result"')
     let lost = 0, said = 'none'
     manager.create({ id: 'x5', cwd: '/repo' }); manager.send('x5', 'hello'); await tick(5)
     void manager.askExternal('x5', 'Browser asks', {}, 'May it?', undefined, () => { lost += 1 }).then((a) => { said = a })
-    manager.dispose('x5'); await tick(5)
-    ok('external.5 a question that left the screen with nobody answering says so to its asker', lost === 1 && said === false, JSON.stringify({ lost, said }))
-    ok('external.4 a correction and a take over say that they are not Stop', JSON.stringify(heard.slice(1)) === '["x3 correction","x4 taken"]', JSON.stringify(heard))
-    for (const id of ['x3', 'x4']) manager.dispose(id)
+    manager.takeOver('x5', true); await tick(5)
+    last().proc.emitLines([JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, usage: { input_tokens: 1, output_tokens: 1 } })]); await tick(5)
+    const open = manager.get('x5').pending.length
+    ok('external.5 a question that left the screen with nobody answering says so to its asker', lost === 1 && said === false && open === 0, JSON.stringify({ lost, said, open }))
+    ok('external.4 a correction and a take over say that they are not Stop', JSON.stringify(heard.slice(1)) === '["x3 correction","x4 taken","x5 taken"]', JSON.stringify(heard))
+    for (const id of ['x3', 'x4', 'x5']) manager.dispose(id)
     manager.dispose('x2')
   }
 

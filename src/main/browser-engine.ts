@@ -331,7 +331,11 @@ class AgentBrowser {
     if (asked === undefined) {
       if ([...this.asks.values()].filter((a) => a.settled !== true).length >= MOST_ASKS) throw new No('the person has questions from this browser to answer first', true)
       this.questions += 1
-      const mine: Asked = { question, about, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; mine.dropped = yes === 'dropped'; return yes }) }
+      const mine: Asked = { question, about, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; mine.dropped = yes === 'dropped'
+        // Without a yes the file it was about goes at once, or a yes to the next file would save this one.
+        if (yes !== true) { this.held.get(key)?.drop(); this.held.delete(key) }
+        return yes
+      }) }
       asked = mine
       this.asks.set(key, asked)
     }
@@ -344,8 +348,6 @@ class AgentBrowser {
     if (answer === 'fault') throw new No(`the person could not be asked: ${questionShort(question)}`)
     this.said.back.delete(about)
     if (!answer) {
-      this.held.get(key)?.drop()
-      this.held.delete(key)
       this.said.no.add(about)
       throw new No(`the person said no to this: ${questionShort(question)}. Do not ask for it again`)
     }

@@ -45,8 +45,9 @@ name and the task it was for.
 - A no holds until the agent's turn is over. Whoever sends it on may have changed their mind. It is a no to that
   question: the same button with other words beside it is asked about again, three open questions at most.
 - Stop, and a limit the agent runs into, close the page. Taking the agent over or correcting it does not: the page stays
-  as it is, and the agent may not touch it until it is handed back or hears the correction. A question that was open
-  leaves the screen then. That is nobody's no: it is asked again when the agent comes back to it.
+  as it is, and the agent may not touch it until it is handed back or hears the correction. A question that is open
+  leaves the screen when the agent is taken over. That is nobody's no: it is asked again when the agent comes back to it,
+  and a file it was about is thrown away.
 - When main has not kept a room's end (its last agent leaves, its plan is all done), the page closes and with it
   everything the browser held.
 
