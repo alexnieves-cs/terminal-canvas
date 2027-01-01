@@ -34,7 +34,8 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
 const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing about the work and then another thing about it, in about twenty words or so.`).join('\n\n') + '\n\n```\nx\ny\nz\n```'
 const w = F.wordForms(LONG), count = (list) => list.join(' ').split(/\s+/).filter(Boolean).length
 table('forms.words.6', 'a short opener is told with what follows it, a quotation is not its own words, and code is not read out', [
-  ['Fixed.\n\nBut it still fails.', 'Fixed. But it still fails.'], ['Done!\n\n---\n\n## Not done\n\nThe login.', 'Done! Not done: The login.'], ['Done!\n\n## Not done', 'Done! Not done'], ['Done.\n\n```\nx\n```', 'Done.'],
+  ['Fixed.\n\nBut it still fails.', 'Fixed. But it still fails.'], ['Done!\n\n---\n\n## Not done\n\nThe login.', 'Done! Not done: The login.'], ['Done!\n\n## Not done', 'Done! Not done'], ['Done!\n\n## Not done\n- Safari\n- Edge', 'Done! Not done: Safari. And 1 more.'], ['Done!\n\n## Not done\nThe login.', 'Done! Not done: The login.'], ['Done!\n\nNot done\n---\nThe login.', 'Done! Not done: The login.'],
+  ['> You said the export\nworks on every machine.\n\nIt does not.', 'It does not.'], ['Done.\n\n```\nx\n```', 'Done.'],
   ['> You said it works.\n\nIt does not.', 'It does not.'], ['> [!WARNING]\n> It deletes the folder.\n\nRun it once.', 'Warning: It deletes the folder.'],
   ['The fix is one line of code:\n```ts\nconst a = 1\n```', 'The fix is one line of code:'], ['- The fix is this\n  ```ts\n  const a = 1\n  ```\n- b', 'The fix is this. And 1 more.']], (t) => F.wordForms(t).line)
 ok('forms.words.2 the short form is its first paragraphs as they are, and the rest is counted', w.short >= 2 && w.short < 6 && w.more === `${count(w.blocks.slice(w.short, 9))} more words and 3 lines of code`, say([w.short, w.more]))
@@ -56,7 +57,7 @@ table('forms.run.1', 'the line is the tool\'s own last word, where it has one', 
 ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nothing came back')
 table('forms.run.6', 'of a command that failed, never what passed', [
   [['running 4 tests', 'test result: FAILED. 4 passed; 1 failed; 0 ignored', 'Doc-tests', 'test result: ok. 0 passed; 0 failed; 0 ignored'], 'test result: FAILED. 4 passed; 1 failed; 0 ignored'],
-  [['  3 passed'], 'Printed 1 line'], [['Tests  5 passed (5)', 'bye', ''], 'bye'],
+  [['  3 passed'], 'Printed 1 line'], [['coverage is under 80%', 'All tests passed!'], 'coverage is under 80%'], [['Tests  5 passed (5)', 'bye', ''], 'bye'],
   [['test result: ok. 20 passed; 0 failed', 'error: this loop never ends'], 'error: this loop never ends'],
   [['Tests  2 failed | 3 passed (5)', '✖ 1 problem (0 errors, 1 warning)'], 'Tests  2 failed | 3 passed (5)'],
   [['✓ a.test.ts > shows an error when offline', 'ERROR: Coverage for lines (60%) is under 80%'], 'ERROR: Coverage for lines (60%) is under 80%'],
@@ -72,7 +73,7 @@ ok('forms.run.8 an error that has the word "passed" in it is still the error, at
 table('forms.run.9', 'a command that ended well after a failure tells the failure', [
   [['1 test failed', '12 tests passed'], '1 test failed'], [['Tests  122 passed (122)', 'Errors  1 error'], 'Errors  1 error'], [['5 passed', '3 errors', 'bye'], '3 errors'],
   [['Tests 12 passed', ...sixty, 'src/a.ts(3,1): error TS2322: no', ...sixty], 'src/a.ts(3,1): error TS2322: no'], [[...sixty, '--- FAIL: TestX (0.00s)', ...sixty], '--- FAIL: TestX (0.00s)'],
-  [['not ok 3 - later # TODO', '12 passed'], '12 passed'], [['0 errors', 'Tests  3 passed (3)'], 'Tests  3 passed (3)']], (l) => run(l).line)
+  [['not ok 3 - later # TODO', '12 passed'], '12 passed'], [['0 errors', 'Tests  3 passed (3)'], 'Tests  3 passed (3)'], [['PASS 12', 'FAIL 0', '12 passed'], '12 passed'], [['FAILED: 0', '12 passed'], '12 passed']], (l) => run(l).line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)
 const adds = [run([...many, 'Error: x', ...many, ...many], 'error'), run(many), run(many.slice(0, 8)), run([...many, '2 failed', ...many], 'error')]

@@ -20,7 +20,7 @@ const TURNS = [
   { id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'I read it.\n\nThe names are cut at the first comma. I will quote them.\n\n' + 'More about it. '.repeat(60) },
     use('two', 'MultiEdit', { file_path: '/w/app/src/csv.ts', edits: [{ old_string: 'a\nb', new_string: 'a\nB' }, { old_string: 'x\ny', new_string: 'x\nY' }] }),
     use('bad', 'Edit', { file_path: '/w/app/src/no.ts', old_string: 'q', new_string: 'r' }), use('wide', 'Bash', { command: 'cat one.json' }), use('cut', 'Edit', { file_path: '/w/app/src/cut.ts', old_string: 'q', new_string: 'r' }), use('run', 'Bash', { command: 'npm test' }), use('item_1', 'Bash', { command: 'ls' }), use('item_1', 'Bash', { command: 'pwd' })] },
-  { id: 'r', role: 'user', at: 1, blocks: [got('two', 'ok'), got('wide', `{"all":"${'x'.repeat(600)}THE END"}`), got('bad', 'The text to replace was not found', true), got('run', PRINTED, true)] },
+  { id: 'r', role: 'user', at: 1, blocks: [got('two', 'ok'), got('wide', `{"all":"${'x'.repeat(3000)}THE END"}`), got('bad', 'The text to replace was not found', true), got('run', PRINTED, true)] },
   { id: 'b', role: 'assistant', at: 1, blocks: [{ type: 'text', text: `${'It took a while to find. '.repeat(30)}\n\n${'Then I tried it. '.repeat(30)}\n\n{"verdict":"broken","findings":["Two clicks write two files"]}` }] }
 ]
 
@@ -47,8 +47,14 @@ app.whenReady().then(async () => {
   await run(`await mark('bad', 'line')`)
   const bad = await run(`const c = $('[data-depth-of="bad"]'); return { text: c.innerText, state: c.dataset.state }`)
   ok('chat.change.2 a change that was not made says why, in its one line', bad.text.includes('was not found') && !bad.text.includes('+1') && bad.state === 'error', say(bad))
-  const wide = await run(`const r = $('[data-depth-of="wide"] .zd-rows'), c = r.querySelector('code'); r.scrollLeft = 1e6; await sleep(50); const t = document.createRange(); t.selectNodeContents(c); return { moved: r.scrollLeft, end: Math.round(t.getBoundingClientRect().right), edge: Math.round(r.getBoundingClientRect().right), marks: c.textContent.endsWith('THE END"}') }`)
-  ok('chat.wide.1 the end of one very long line can be reached in the only form there is', wide.moved > 500 && wide.end <= wide.edge + 1 && wide.marks, say(wide))
+  const wide = await run(`const r = $('[data-depth-of="wide"]'), rows = r.querySelector('.zd-rows'), c = r.querySelector('.zd-rows code'); const short = { rest: c.textContent.slice(-20), goesOn: c.getBoundingClientRect().height > 40, still: rows.scrollWidth <= rows.clientWidth }; await mark('wide', 'full'); const l = r.querySelector('.zd-lines'), o = l.querySelector('.zd-out'); l.scrollLeft = 1e6; await sleep(80); const t = document.createRange(); t.selectNodeContents(o); return { ...short, end: Math.round(t.getBoundingClientRect().right), edge: Math.round(l.getBoundingClientRect().right), whole: o.textContent.endsWith('THE END"}') }`)
+  ok('chat.wide.1 a very long line goes on under itself, says how much more of it there is, and its end can be reached in the full form', wide.rest.endsWith('more letters') && wide.goesOn && wide.still && wide.whole && wide.end <= wide.edge + 1, say(wide))
+  // A hand on a trackpad is never quite straight.
+  await run(`$('[data-depth-of="wide"] [data-mark="short"]').click(); await rest(); const r = $('[data-depth-of="wide"]'), f = $('.zv-feed'); f.scrollTop += r.getBoundingClientRect().top - 300; await sleep(100)`)
+  const over = await run(`const b = $('[data-depth-of="wide"] .zd-rows').getBoundingClientRect(); return { x: Math.round(b.left + 100), y: Math.round(b.top + 20), was: $('.zv-feed').scrollTop }`)
+  for (let i = 0; i < 5; i += 1) { win.webContents.sendInputEvent({ type: 'mouseWheel', x: over.x, y: over.y, deltaX: 3, deltaY: 30, canScroll: true }); await new Promise((r) => setTimeout(r, 40)) }
+  const went = await run(`await sleep(200); return $('.zv-feed').scrollTop`)
+  ok('chat.wide.2 a push that is not quite straight, over a long line, moves the list', Math.abs(went - over.was) > 60, say([over.was, went]))
   const cut = await run(`return $('[data-depth-of="cut"] .zd-change').innerText`)
   ok('chat.change.3 a change nobody heard back about does not read as made', cut.includes('No result'), say(cut))
   await run(`await mark('run', 'line')`)

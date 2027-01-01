@@ -23,7 +23,8 @@ out is counted. `forms.ts` and `change.ts` are the rules, `kinds.tsx` draws them
 on the build machine. Reading and shaping 50,000
 lines takes about 0.1 s. It was 17 s until the search for a line's twin was given an end.
 
-A long line is never cut for good: a short form moves sideways when one is wider than the card.
+A long line goes on under itself in a short form. Of one past 600 letters it has the part that changed, says how many
+letters more there are, and the whole line is in the full form.
 
 ## Not done
 

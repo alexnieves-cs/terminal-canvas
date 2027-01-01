@@ -21,8 +21,12 @@
 [data-eight] .zd-tally i { font-style: normal; font-weight: 600; color: var(--z-done-ink); }
 [data-eight] .zd-tally i[data-sign="−"] { color: var(--z-fail-ink); }
 
-/* A long line is read by moving it sideways, in the short form too: there may be no other. Every row is as wide as the longest. */
-[data-eight] .zd-rows { display: grid; grid-template-columns: minmax(100%, max-content); overflow: auto hidden; scrollbar-width: thin; background: var(--z-solid); }
+/* A long line goes on under itself. Moving it sideways would hold up the list that the card is in: a hand is never quite straight. */
+[data-eight] .zd-rows .zd-row code { height: auto; min-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-eight] .zd-rows .zd-diff { padding-left: calc(2ch + var(--z-3)); text-indent: calc(-2ch - var(--z-3)); }
+[data-eight] .zd-rows .zd-diff :is(i, u) { text-indent: 0; }
+[data-eight] .zd-rows em { font-style: normal; font-family: var(--z-ui); color: var(--z-ink-2); }
+[data-eight] .zd-rows { overflow: hidden; background: var(--z-solid); }
 [data-eight] .zd-row { position: relative; min-height: 20px; box-sizing: border-box; font-size: var(--z-fs-small); }
 [data-eight] .zd-row code { display: block; height: 20px; line-height: 20px; white-space: pre; tab-size: 4; font-family: var(--z-mono); font-size: var(--z-fs-small); }
 [data-eight] .zd-out { padding: 0 var(--z-3); color: var(--z-ink); }

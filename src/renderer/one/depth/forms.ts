@@ -21,9 +21,11 @@ export function blocksOf(text: string): string[] {
     const goesOn = last !== undefined && gap && open === null && (/^\s{2,}\S/.test(line) || ITEM.test(line)) && ITEM.test(last[0] ?? '')
     // A fence needs no blank line before it. One further in belongs to the item it is under.
     const opens = open === null && /^ {0,1}(?:`{3,}[^`]*|~{3,}.*)$/.test(line)
-    if (last === undefined || opens || (gap && !goesOn)) out.push([line])
+    // So does a heading, and what is right under one is not part of it.
+    const heads = open === null && /^#{1,6}\s/.test(line)
+    if (last === undefined || opens || heads || (gap && !goesOn)) out.push([line])
     else { if (gap) last.push(''); last.push(line) }
-    gap = false
+    gap = heads || (open === null && out[out.length - 1]?.length === 2 && /^(?:=+|-{2,})\s*$/.test(line))
     // Only a fence of its own kind, as long and with nothing after it, ends one: a longer one is there to hold a shorter.
     const [, fence, after = ''] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? []
     if (fence === undefined) continue
@@ -47,7 +49,10 @@ const isHead = (b: string): boolean => (/^#{1,6}\s/.test(b) && !b.includes('\n')
 const RULED = /^\s*\|?\s*:?-{3,}[-:|\s]*\|[-:|\s]*$|^\s*\|\s*:?-{3,}:?\s*$/
 /** What a block says beside a table or a comment in it, and beside what it quotes: those are somebody else's words. A note set off as a warning is its own. */
 function said(b: string): string {
-  const all = b.replace(/<!--[\s\S]*?-->/g, '').split('\n'), lines = /^\s*>\s*\[!\w+\]/.test(b) ? all : all.filter((l) => !/^\s*>/.test(l)), at = lines.findIndex((l) => RULED.test(l))
+  // A quotation runs on without its mark until something else begins.
+  let quoted = false
+  const all = b.replace(/<!--[\s\S]*?-->/g, '').split('\n'), own = (l: string): boolean => { quoted = /^\s*>/.test(l) || (quoted && l.trim() !== '' && !ITEM.test(l)); return !quoted }
+  const lines = /^\s*>\s*\[!\w+\]/.test(b) ? all : all.filter(own), at = lines.findIndex((l) => RULED.test(l))
   return (at < 1 ? lines : lines.filter((l, i) => i < at - 1 || (i > at && !l.includes('|')))).join('\n').trim()
 }
 const rowsIn = (b: string): number => { const lines = b.split('\n'), at = lines.findIndex((l) => RULED.test(l)); return at < 1 ? 0 : lines.filter((l, i) => i > at && l.includes('|')).length }
@@ -77,8 +82,7 @@ function firstWords(blocks: readonly string[]): string {
   const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''), b = i === -1 ? undefined : said(blocks[i] ?? '')
   if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find((x) => rowsIn(x) > 0); return h !== undefined ? headWords(h) : t !== undefined ? `A table of ${some(rowsIn(t), 'row')}` : n > 0 ? some(n, 'line of code', 'lines of code') : bare(blocks.join(' ')) }
   if (ITEM.test(b)) { const all = items(b); return all.length > 1 ? `${all[0]} And ${all.length - 1} more.`.replace(/([^.!?:;,]) And/, '$1. And') : all[0] ?? bare(b) }
-  // A heading may run straight into its text with no blank line between them.
-  const text = bare(b.replace(/^#{1,6}\s.*\n(?=\S)/, ''))
+  const text = bare(b)
   const parts = text.split(/(?<!\b(?:e\.g|i\.e|vs|cf)\.)(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[A-Z0-9])/)
   let line = parts.shift() ?? ''
   while (parts.length > 0 && line.length < 24 && line.length + (parts[0] ?? '').length < 140) line += ` ${parts.shift()}`
@@ -138,9 +142,9 @@ const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not fou
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|\.\.\. ok$|^\s*=== /
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b|\.\.\. ok$|^\s*=== /
 /** Its command ended well all the same: it was piped, or another came after it. Only what no tool prints when all is well. */
-const BROKE = /^\s*(?:(?:--- )?FAIL\b|FAILED\b|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
+const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0\s*$)|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
 /** And "0 errors" is none. */
 const NONE = /\b(?:0|no) (?:errors?|failed|failures?|failing)\b/gi
 
