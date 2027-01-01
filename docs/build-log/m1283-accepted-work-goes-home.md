@@ -32,3 +32,4 @@ in the room that says "Accepted", or on the room's card if you go out to the flo
 On the floor the words can cover the end of the line under the headline, as they do for everything told of a card in the top row.
 
 Nobody has seen it on a real Mac. Going from an accepted proof straight to an agent's screen shows no fold: the place is not in sight.
+"Next" on an accepted proof (M1213) goes from proof to proof, so that piece is not seen going home either. Its light was on the sheet, and its line is in the room.
