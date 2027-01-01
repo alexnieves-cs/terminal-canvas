@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getChat, subscribeChat } from '@renderer/chat/chat-store'
+import { getChat, isAnswered, subscribeChat, useApprovals } from '@renderer/chat/chat-store'
 import { chatStateInput } from '@renderer/chat/chat-model'
 import { getAgentState, onAgentTransition } from '@renderer/session/agent-state-store'
 import { panelState, type PanelStateWord } from '@renderer/panels/panel-state'
 import { isChatPanel, isTerminalPanel } from '@renderer/panels/panels'
+import { useRoomWaitings } from '@renderer/rules/ask-room'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { roomFacts } from '../room/facts'
@@ -46,6 +47,7 @@ function stateOf(engine: OneEngine, panelId: string): PanelStateWord | undefined
 export function floorSource(engine: OneEngine, rooms: readonly Room[]): FloorSource {
   const { workItems } = engine
   return {
+    answered: isAnswered,
     nameOf: (agentId, panelId) => agentName(engine, agentId, panelId),
     stateOf: (panelId) => stateOf(engine, panelId),
     titleOf: (itemId) => workItems.find((w) => w.id === itemId)?.title,
@@ -59,13 +61,18 @@ export function floorSource(engine: OneEngine, rooms: readonly Room[]): FloorSou
 export function useFloor(engine: OneEngine): { rooms: FloorRoom[] | null; outside: Outside } {
   const rooms = useRooms(engine.rooms)
   const tick = useAgentTick(engine.registry, engine.panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => p.rect.id).join('\n'))
+  // Main leaves a finished piece to you a moment after the room recorded it, and no agent or room changes with that:
+  // without this the floor went on saying that nothing needs you.
+  const left = useRoomWaitings(), asks = useApprovals()
   const { panels, workItems, teammates } = engine
   return useMemo(() => {
     // Read so that a change reads the floor again: the values are in the stores.
     void tick
+    void left
+    void asks
     if (rooms === null) return { rooms: null, outside: NOBODY }
     const from = floorSource(engine, rooms)
     const agents = panels.filter((p) => isChatPanel(p) || isTerminalPanel(p)).map((p) => ({ panelId: p.rect.id, name: panelAgentName(engine, p.rect.id) ?? 'An agent' }))
     return { rooms: rooms.map((r) => floorRoom(r, from)), outside: outsideRooms(rooms, agents, from.stateOf) }
-  }, [rooms, tick, panels, workItems, teammates, engine.registry])
+  }, [rooms, tick, left, asks, panels, workItems, teammates, engine.registry])
 }

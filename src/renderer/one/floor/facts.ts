@@ -27,6 +27,8 @@ export interface FloorSource {
   factsOf: (room: Room) => RoomFacts
   /** The person has its controls: then nothing it asks is answered for them. */
   handsOn?: (panelId: string) => boolean
+  /** You have answered this, and its agent has not heard it yet: until then `factsOf` still has it. By conversation too, because two can number their requests alike. */
+  answered?: (panelId: string, requestId: string) => boolean
 }
 
 export interface FloorAgent {
@@ -162,10 +164,14 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   const names = new Map(agents.map((a) => [a.id, a.name]))
   // Somebody who has since left the room still did what they did.
   const name = (id: AgentId): string => names.get(id) ?? from.nameOf(id, id.startsWith('p:') ? id.slice(2) : undefined) ?? UNKNOWN_AGENT
-  const facts = from.factsOf(room), waiting = waitingFor(room, facts)
+  const facts = from.factsOf(room), all = waitingFor(room, facts)
+  // The one list of what waits: the lead's line above the prompt bar is made from it too (`one/answers/facts.ts`).
+  // What an unread room says of its work is only what its file says, and the room itself waits to be looked over.
+  const told = (agentId: AgentId, id: string): boolean => { const at = agents.find((a) => a.id === agentId)?.panelId; return at !== undefined && from.answered?.(at, id) === true }
+  const waiting = all.filter((w) => (w.kind === 'request' ? !told(w.agentId, w.requestId) : w.kind === 'question' ? !told(w.agentId, w.questionId) : room.reviewed !== false))
   const first = waiting[0]
-  // One that asked through the room is in `waiting` already, and is one thing.
-  const asked = new Set(waiting.flatMap((w) => ('agentId' in w ? [w.agentId] : [])))
+  // One that asked through the room is counted already, and is one thing. One just answered is nothing any more.
+  const asked = new Set(all.flatMap((w) => ('agentId' in w ? [w.agentId] : [])))
   // A request that is not waiting for you is one the room's rule answers in a moment, for an agent at work here. The
   // runner answers no other: one with nothing in its hands, or in yours, really does wait.
   const answered = (a: FloorAgent): boolean => a.itemId !== undefined && facts.requests.some((r) => r.agentId === a.id) && (a.panelId === undefined || from.handsOn?.(a.panelId) !== true)
@@ -173,7 +179,7 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   const line = first !== undefined ? waitingLine(first, name, from.titleOf) : asking[0] !== undefined ? { who: asking[0].name, text: asking[0].word } : lastLine(room, name, from.titleOf)
   return {
     id: room.id, name: room.name, goal: room.goal, agents, waiting, asking, needs: waiting.length + asking.length,
-    paused: roomPaused(waiting),
+    paused: roomPaused(all),
     line: sentence(line),
     tasks: {
       accepted: room.plan.filter((w) => handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'accepted').length,
