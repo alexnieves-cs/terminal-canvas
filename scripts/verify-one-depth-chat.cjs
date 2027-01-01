@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
   await win.loadFile(buildStage())
   win.showInactive()
-  const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const mark = async (id, d) => { $('[data-depth-of="' + id + '"] [data-mark="' + d + '"]').click(); await sleep(450) }; ${code} })()`)
+  const run = (code) => win.webContents.executeJavaScript(`(async () => { const s = window.stage, $ = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); /* Until it has come to rest: it moves by drawn frames, and a busy machine draws few. */ const rest = async () => { await sleep(120); for (let i = 0; i < 90 && $('.zd[data-moving]') !== null; i += 1) await sleep(50); await sleep(60) }; const mark = async (id, d) => { $('[data-depth-of="' + id + '"] [data-mark="' + d + '"]').click(); await rest() }; ${code} })()`)
   await run(`s.add('c1', true, 'Otto'); s.say('c1', ${JSON.stringify(TURNS)}); s.refresh(); await sleep(300)`)
   ok('chat.tile.1 a small screen has no marks and nothing to open', await run(`return $('.zv-work') !== null && $('.zv-work [data-depth]') === null`))
   await run(`s.go({ level: 'screen', roomId: 'r', panelId: 'c1' }); await sleep(500)`)
@@ -52,11 +52,11 @@ app.whenReady().then(async () => {
   await run(`await mark('run', 'line')`)
   const ran = await run(`return $('[data-depth-of="run"]').innerText`)
   ok('chat.run.1 a command that failed says what failed in its one line, not a test that passed', ran.includes('npm test') && ran.includes('Failed') && ran.includes('1 failed | 40 passed') && !ran.includes('✓'), say(ran))
-  const verdict = await run(`const c = all('.zv-feed .zv-said[data-depth]').pop(); c.querySelector('[data-mark="line"]').click(); await sleep(450); return { depth: c.dataset.depth, text: c.innerText }`)
+  const verdict = await run(`const c = all('.zv-feed .zv-said[data-depth]').pop(); c.querySelector('[data-mark="line"]').click(); await rest(); return { depth: c.dataset.depth, text: c.innerText }`)
   ok('chat.said.1 a report\'s verdict is said at one line too', verdict.depth === 'line' && verdict.text.includes('It says it broke it') && !verdict.text.includes('{'), say(verdict))
 
   // The feed follows the newest line; opening something above it must not be taken for being at the end.
-  await run(`all('.zv-feed .zv-said[data-depth]').pop().querySelector('[data-mark="full"]').click(); await sleep(450); const f = $('.zv-feed'); f.scrollTop = 1e9; await sleep(150)`)
+  await run(`all('.zv-feed .zv-said[data-depth]').pop().querySelector('[data-mark="full"]').click(); await rest(); const f = $('.zv-feed'); f.scrollTop = 1e9; await sleep(150)`)
   const place = await run(`const f = $('.zv-feed'), c = $('[data-depth-of="run"]'); f.scrollTop += c.getBoundingClientRect().top - 260; await sleep(150); const top = c.getBoundingClientRect().top; await mark('run', 'full'); const opened = c.getBoundingClientRect().top; s.say('c1', [...${JSON.stringify(TURNS)}, { id: 'z', role: 'assistant', at: 2, blocks: [{ type: 'text', text: 'One more line.' }] }]); s.refresh(); await sleep(400); return { top, opened, after: $('[data-depth-of="run"]')?.getBoundingClientRect().top ?? null }`)
   ok('chat.place.1 opened in the feed it stays where it is, and stays there when the next line comes', Math.abs(place.top - place.opened) < 1.5 && place.after !== null && Math.abs(place.after - place.top) < 1.5, say(place))
   ok('chat.quiet.1 the page said nothing in its console', errors.length === 0, errors.slice(0, 3).join(' | '))
