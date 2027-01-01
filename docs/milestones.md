@@ -673,6 +673,13 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1260 | The lead opens under the menu bar, and a closed window goes on working. [Log](build-log/m1260-menu-bar-panel.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
+| M1272 | The floor says which rooms wait to be looked over, and calls an agent the same thing everywhere. [Log](build-log/m1272-floor-words.md). | ✅ done |
+| M1273 | A frame of the camera restyles only what reads it. [Log](build-log/m1273-the-cameras-numbers.md). | ✅ done |
+| M1274 | The app underneath hears of its agents once a second, and waits while you zoom. [Log](build-log/m1274-the-app-underneath-waits.md). | ✅ done |
+| M1275 | A measure of how long the app takes to open to its floor. [Log](build-log/m1275-opening-to-the-floor.md). | ✅ done |
+| M1276 | A check that goes red when a part of the new window gets dearer, and names the part. [Log](build-log/m1276-what-each-part-costs.md). | ✅ done |
+| M1277 | The app opens straight to its floor. [Log](build-log/m1277-straight-to-the-floor.md). | ✅ done |
+| M1278 | The floor and the line above the prompt bar count the same things. [Log](build-log/m1278-one-list-of-what-waits.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1281 | What happens in a room is seen, and heard if you want. [Log](build-log/m1281-what-happens-is-seen.md). | ✅ done |
 | M1282 | One light falls on everything in the new design, and it goes further than the prototype. [Log](build-log/m1282-one-light.md). | ✅ done |
