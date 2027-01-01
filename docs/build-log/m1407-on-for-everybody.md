@@ -25,8 +25,12 @@ switch is "Show your rooms" and no longer says that it changes nothing you can s
 
 Also here: the end of a folded password in an old encoding, before a full stop or a colon, is hidden again (M1406 gave it up).
 
+The phone's page took a port without asking whether it was free, so turning it on failed now and then with "another program is
+using port". It looks first. A check of it failed in this pull request; 2 of 40 runs here did before, none of 80 after.
+
 **Not done**
 
+- A header right after a folded password goes with it when nothing stands after its colon (`X-Request-ID:z`).
 - A settings file that cannot be read counts as never touched, as it always did, so it opens the rooms with the first card and
   does not say that the file could not be read.
 - The rooms should go on while the canvas is in front. The runner, the lead and the rule that accepts would have to live outside

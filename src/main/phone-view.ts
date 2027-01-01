@@ -1,4 +1,5 @@
 import { randomInt, X509Certificate } from 'node:crypto'
+import { createServer } from 'node:net'
 import { PHONE_OFF, PHONES_MAX, type PhoneAct, type PhoneResult, type PhoneView } from '../shared/phone-door'
 import type { PhoneBook, SavedCert } from './phone-book'
 import { fingerprintOf, issuePhoneCert, readPhoneCert } from './phone-cert'
@@ -48,6 +49,13 @@ const UNSURE_MAX = 2
 const NO_NETWORK = 'This Mac is not on a network this works on. It needs Wi-Fi or a cable, with a router, and a private address.'
 
 const RUN_OUT = 'Closed: the certificate has run out. Start over to make a new one.'
+
+/** M1407. These are also the ports the system hands to every outgoing connection, so one picked blind is sometimes taken. */
+const isFree = (port: number): Promise<boolean> => new Promise((done) => {
+  const probe = createServer()
+  probe.once('error', () => done(false))
+  probe.listen(port, () => probe.close(() => done(true)))
+})
 
 export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   const { book, door } = deps
@@ -157,7 +165,13 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   }
 
   /** Above every port a service is given, and the same until the person starts over. */
-  const newPort = (): number => randomInt(49152, 65536)
+  const newPort = async (): Promise<number> => {
+    for (let i = 0; i < 20; i++) {
+      const port = randomInt(49152, 65536)
+      if (await isFree(port)) return port
+    }
+    return randomInt(49152, 65536)
+  }
 
   const doRemove = (id: string): string | null => {
     try { return book.remove(id) ? null : 'That phone was already removed.' } catch { return 'It is shut out now, but that could not be written down, so it would be let in after a restart. Free some space on the disk, then turn this off and on.' }
@@ -181,7 +195,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
         const stale = s.cert !== null && s.phones.length === 0 && (s.cert.host !== await deps.host() || certEnds(s.cert) <= deps.now())
         const cert = s.cert === null || stale ? await makeCert() : s.cert
         if (typeof cert === 'string') return cert
-        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || newPort() })
+        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || await newPort() })
         await settle()
         return door.isOpen() ? null : problem ?? 'It could not be opened.'
       }
@@ -208,7 +222,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
         try { book.removeAll() } catch { return 'Every phone is shut out now, but that could not be written down, so they would be let in after a restart. Free some space on the disk, then start over again.' }
         const cert = await makeCert()
         if (typeof cert === 'string') { book.change({ on: false, cert: null }); return cert }
-        book.change({ cert, port: newPort() })
+        book.change({ cert, port: await newPort() })
         await settle()
         return null
       }

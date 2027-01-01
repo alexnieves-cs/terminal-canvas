@@ -255,7 +255,7 @@ export function TopBar({
           <MenuContent forceMount>
             <div className="shell__view-menu" role="menu" aria-label="View" hidden={!viewOpen}>
               {/* M1407. The way back. The Mac's own View menu has it too, and a browser tab has no other. */}
-              <MenuCheckboxItem checked={false} onSelect={() => { void window.canvas.settings.set('labs.oneZoom', true) }} title="Leave the canvas for your rooms. Everything here stays as it is" data-view-rooms>
+              <MenuCheckboxItem checked={false} onSelect={() => { void window.canvas.settings.set('labs.oneZoom', true) }} title="Go back to your rooms, which start giving out work again. Everything here stays as it is" data-view-rooms>
                 <span className="shell__view-check" />
                 Your Rooms
               </MenuCheckboxItem>
