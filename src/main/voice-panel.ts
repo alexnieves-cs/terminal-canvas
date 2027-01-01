@@ -34,10 +34,14 @@ export interface VoicePanelDeps {
   tray: () => Rectangle | null
   /** Holds one fact: that the person has been told a closed window goes on working. */
   file: string
+  /** What the menu bar item is may have changed. */
+  repaint: () => void
 }
 export interface VoicePanel {
   /** The menu bar item or the keys: open it, or put it away. */
   toggle(from: 'click' | 'keys'): void
+  /** M1408. The app's window was closed and the rooms in it go on: this is where they can be reached, also with the canvas in front. */
+  closedAtWork(): boolean
   /** Called for every window the app makes. */
   mind(window: BrowserWindow): void
   /** Quit was asked for: from now on closing is closing. */
@@ -68,6 +72,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let late = false
   let lateTimer: ReturnType<typeof setTimeout> | null = null
   let quitting = false
+  /** Closed with work going on, and not opened again since. */
+  let closed = false
   let stayed = false
   let stayedTimer: ReturnType<typeof setTimeout> | null = null
   const waiters = new Set<() => void>()
@@ -206,29 +212,31 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     window.on('close', (event) => {
       // A dead page is doing nothing, and closing it is how a person gets a new one.
       if (wc.isCrashed()) return
-      if (!hidesInstead({ one: oneZoomOpen(deps.settings), going, quitting })) return
+      if (!hidesInstead({ going, quitting })) return
       event.preventDefault()
       // Hidden while full screen, a window leaves its black space behind it.
       if (window.isFullScreen()) { window.once('leave-full-screen', () => { if (!window.isDestroyed()) away(window) }); window.setFullScreen(false) } else away(window)
     })
     window.on('closed', () => {
       forget()
-      if (appWindow() === null) going = false
+      if (appWindow() === null) { going = false; setClosed(false) }
       // Elsewhere the app ends with its last window, and a hidden panel is one.
       if (process.platform !== 'darwin' && panel !== null && !panel.isDestroyed()) panel.destroy()
     })
     // It is back, so there is nothing to say about where it went. macOS says so up to 50 ms late, so by then it can be
     // hidden again: taken at its word, that put the note away and handed the page back to Chromium to slow down.
-    const back = (): void => { if (!window.isVisible()) return; unseen(window, false); if (stayed) { unsay(); hide() } }
+    const back = (): void => { if (!window.isVisible()) return; setClosed(false); unseen(window, false); if (stayed) { unsay(); hide() } }
     window.on('show', back)
     window.on('focus', back)
     window.on('restore', back)
     // By ⌘H and by the yellow button too. On a Mac also when another window covers all of it, and then it is still `isVisible`.
-    const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
+    const gone = (): void => { if (going || oneZoomOpen(deps.settings)) unseen(window, true) }
     window.on('hide', gone)
     window.on('minimize', () => { if (window.isMinimized()) gone() })
   }
+  function setClosed(on: boolean): void { if (on === closed) return; closed = on; deps.repaint() }
   function away(window: BrowserWindow): void {
+    setClosed(true)
     unseen(window, true)
     window.hide()
     if (toldBefore()) return
@@ -351,6 +359,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
       unsay()
       show(true)
     },
+    closedAtWork: () => closed,
     mind,
     quitting: () => { quitting = true }
   }

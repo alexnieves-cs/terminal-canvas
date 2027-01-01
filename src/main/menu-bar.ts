@@ -34,8 +34,10 @@ let tray: Tray | null = null
 let count = 0
 let windowOf: () => BrowserWindow | null = () => null
 let settings: OneSettings = { getSetting: () => undefined }
+let closedAtWork: () => boolean = () => false
 let togglePanel: ((from: 'click' | 'keys') => void) | null = null
-const usesPanel = (): boolean => togglePanel !== null && oneZoomOpen(settings)
+/** With the canvas in front it is the canvas's menu, until its window is closed with rooms at work: then nothing else of the app is on the screen. */
+const usesPanel = (): boolean => togglePanel !== null && (oneZoomOpen(settings) || closedAtWork())
 
 /** The menu-bar title for a count: the number alone, or nothing at zero (never a bare "0"). */
 export function menuBarTitle(n: number): string {
@@ -96,7 +98,8 @@ export function menuBarCount(n: number): void {
   paintMenuBar()
 }
 
-export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings, panel?: (from: 'click' | 'keys') => void): void {
+export function installMenuBar(getWindow: () => BrowserWindow | null, from: OneSettings, panel?: (from: 'click' | 'keys') => void, atWork: () => boolean = () => false): void {
+  closedAtWork = atWork
   togglePanel = panel ?? null
   windowOf = getWindow
   settings = from

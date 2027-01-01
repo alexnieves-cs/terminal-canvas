@@ -55,7 +55,7 @@ async function main() {
   ok('one-voice.place.2 with no item it is in the middle, and an item on another screen moves nothing', none.x + none.width / 2 === 720 && say(M.panelBox(300, work, tray(-900))) === say(none), say(none))
   const small = { x: 1440, y: 0, width: 500, height: 400 }
   ok('one-voice.place.3 it never outgrows a small screen, whatever height it is told', [0, 5000, NaN, Infinity, -1].every((h) => inside(M.panelBox(h, small, null), small)), say(M.panelBox(5000, small, null)))
-  ok('one-voice.close.1 a closed window hides only with the new window on, work going on and no quit', M.hidesInstead({ one: true, going: true, quitting: false }) && ![{ one: false, going: true, quitting: false }, { one: true, going: false, quitting: false }, { one: true, going: true, quitting: true }].some(M.hidesInstead))
+  ok('one-voice.close.1 a closed window hides only with work going on and no quit', M.hidesInstead({ going: true, quitting: false }) && ![{ going: false, quitting: false }, { going: true, quitting: true }].some(M.hidesInstead))
 
   // ── What it shows ──
   const room = (o = {}) => ({ ...must(M.newRoom({ id: 'r', name: 'Exports', goal: 'x', at: 1 })), ...o })

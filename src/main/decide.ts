@@ -24,7 +24,7 @@ import { readId, type DecideAct, type DecideAsk, type DecideItem, type DecideNo,
 export interface DecideDeps {
   /** Null when there is no window that can answer, with why. */
   ask: ((req: DecideAsk, timeoutMs: number) => Promise<DecideReply | null>)
-  /** A sentence when nothing can be asked now: the new window is off, or not open. */
+  /** A sentence when nothing can be asked now: there is no window, or it still loads. */
   closed: () => string | null
   key: () => string
   now?: () => number

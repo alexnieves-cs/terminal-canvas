@@ -92,7 +92,7 @@ function world(o = {}) {
     now: () => Date.now(), ledger: { append() {} }, onState() {}, identityOf: (cwd) => engine.identityAtHead(cwd),
     spawn: (spec, h) => { const c = execFile(spec.command, [...spec.args], { cwd: spec.cwd }, () => {}); c.on('exit', (code, sig) => h.onExit(code, sig)); return { kill() {} } }
   })
-  const w = { root, data: join(base, `ud${n}`), engine, runner, pieces: [], rule: 'go', turns: {}, agents: [], lab: true, ...o }
+  const w = { root, data: join(base, `ud${n}`), engine, runner, pieces: [], rule: 'go', turns: {}, agents: [], ...o }
   const merger = T.createLaneMerger({ run: gitRun, commonRootOf: (p) => engine.commonRootOf(p) })
   const commit = T.createReviewCommitter({ run: gitRun, tempIndexPath: () => join(base, `index-${n}-${Math.random()}`), removeTempIndex: (p) => fs.rmSync(p, { force: true }), identityOf: (r, b) => engine.identityOf(r, b) })
   const company = T.createLaneCompany({ file: join(base, `company${n}.json`), real: (p) => p, exists: fs.existsSync })
@@ -108,7 +108,7 @@ function world(o = {}) {
     reviewEngine: engine, gitRunner: gitRun, reviewCommit: commit, laneCompany: company,
     agentTranscripts: { read: (id) => w.turns[id] ?? { turns: [bash('npm test')] } },
     layoutStore: {
-      getSetting: (id) => (id === 'labs.oneZoom' ? w.lab : undefined),
+      getSetting: () => undefined,
       current: () => ({ workspaces: [{ panels: w.pieces.flatMap((p) => [1, 2, 3].map((k) => ({ id: `${p.id}${k}`, kind: 'chat', chat: { cwd: p.lane, sessionId: 's', ...(w.backends?.[`${p.id}${k}`] ? { backend: w.backends[`${p.id}${k}`] } : {}) } }))), workItems: w.pieces.map((p) => p.item), rooms: w.noRoom ? [] : [w.room()] }], worktrees: w.pieces.map((p) => ({ id: `wt-${p.id}`, path: p.lane })) }),
       baselineIds: () => w.pieces.flatMap((p) => [1, 2, 3].map((k) => `${p.id}${k}`)), baseline: (id) => ({ root: w.pieces.find((p) => id.startsWith(p.id))?.lane })
     }
@@ -166,7 +166,6 @@ async function main() {
   if (titled.length === 0 || helped.length === 0) throw new Error('the two agents recorded nothing at all, so those scenes would prove nothing')
   const refused = {
     'the room asks': [{ world: { rule: 'ask' } }, null],
-    'the switch is off': [{ world: { lab: false } }, null],
     'no room has it': [{ world: { noRoom: true } }, null],
     'nobody asked for a room': [{ ask: { room: undefined } }, null],
     'nobody read it': [{ steps: 4 }, null],

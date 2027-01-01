@@ -389,11 +389,15 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     }, WRITE_DEBOUNCE_MS)
   }
 
+  // M1408. A task names its conversation before there is a panel for it, and keeps the name when the start is left or refused.
+  // Given to another panel, that panel is taken for the task's own conversation.
+  const namedByTasks = (w: { workItems?: readonly { panelId?: string }[] }): string[] => (w.workItems ?? []).flatMap((i) => i.panelId ?? [])
+
   // Every id in every workspace. The renderer seeds nextIdRef from this, and
   // the reason it must not be the active workspace's ids alone is that
   // PanelId doubles as a tmux session name — see ActivateResult.
   function allPanelIds(): string[] {
-    return snapshot.workspaces.flatMap((w) => w.panels.map((p) => p.id))
+    return snapshot.workspaces.flatMap((w) => [...w.panels.map((p) => p.id), ...namedByTasks(w)])
   }
 
   // Hoisted out of the returned object literal so activateWorkspace can call
@@ -708,6 +712,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
         // Copied out for the reason presets() copies: a caller must not be
         // able to mutate the snapshot the store is about to serialise.
         panelIds: w.panels.map((p) => p.id),
+        namedByTasks: namedByTasks(w),
         active: w.id === snapshot.activeWorkspaceId,
         // M337. The share's id and this person's cached role, for the share
         // dialog and the rail's mark — never the org or the doc's bytes.

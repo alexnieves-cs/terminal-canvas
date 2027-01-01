@@ -10,6 +10,7 @@ import { watcherArgv } from '@shared/task-flow'
 import { BACKENDS, backendOf } from '@shared/agent-backends'
 import { startOn } from '@shared/agent-engine'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
+import { ANOTHER_WORKSPACE } from '@renderer/canvas/same-workspace'
 import type { OneEngine } from '../contract'
 import { readyIn } from '../agents/keep-ready'
 import { handsOn } from '../screen/hands'
@@ -93,6 +94,9 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
 
   const engines = readyIn(live)
 
+  /** Not a failure of the work's: this runner is on its way out, and the next one starts it where it belongs. */
+  const unlessMoved = (reason: string): string => { if (reason === ANOTHER_WORKSPACE) throw new Error(reason); return reason }
+
   return {
     ready: (id, item, s) => engines.ready(id, item, s),
     full: (id, item, since) => engines.full(id, item, since),
@@ -109,17 +113,17 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     async start(itemId, teammateId, note) {
       const root = await rootFor(itemId, teammateId)
       if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }
-      const r = await engine().paletteActions.startWork(itemId, teammateId, root, note)
-      return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
+      const r = await engine().paletteActions.startWork(itemId, teammateId, root, note, true)
+      return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? unlessMoved(r.reason) : 'no conversation was opened' }
     },
     async join(l, teammateId, item) {
       // M1250. What this agent runs on, before what the task says.
       const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item, true)
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
       // After a relaunch main gives it again (`roomPromptFor`).
-      const opts = { cwd: l.path, teammateId, title: item.title, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
+      const opts = { cwd: l.path, teammateId, title: item.title, quiet: true as const, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
       const r = await engine().beginNewChat(opts)
-      return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
+      return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? unlessMoved(r.reason) : 'no conversation was opened' }
     },
     async send(panelId, text) {
       engine()
@@ -150,7 +154,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       // The same check in the same folder is the same panel, run once more.
       if (again !== undefined && (await window.canvas.watcher.list()).some((s) => s.id === again.id)) { await window.canvas.watcher.run(again.id); return null }
       const on = engine().taskContextFor(itemId)?.onRunChecks
-      return on === undefined ? 'its folder has not been read yet' : on(itemId, command)
+      return on === undefined ? 'its folder has not been read yet' : on(itemId, command, true).then((no) => (no === null ? null : unlessMoved(no)))
     },
     behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
     update: (l) => window.canvas.lane.update(l.path),

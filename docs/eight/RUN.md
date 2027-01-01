@@ -41,7 +41,7 @@ shows nothing; unknown is a word we show.
 
 Every lane works on its own thread branch and opens pull requests against **`dev`**. Never `main`.
 Everything new sits behind one setting, `labs.oneZoom`. The lead turned it on for everyone on `dev` in M1407; off is the canvas, and it stays in the View menu.
-With it off, the app must look and behave exactly as 7.0.0 does. Small pull requests, several a day, beat
+With it off, the app must look and behave exactly as 7.0.0 does, except that rooms with work go on behind it (M1408). Small pull requests, several a day, beat
 one large one.
 
 ## Merging

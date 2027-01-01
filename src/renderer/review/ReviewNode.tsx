@@ -96,7 +96,7 @@ export interface ReviewTaskContext {
   /** M310. A starting command for Run checks, from the lane's own files; null when it declares none. */
   suggestCheck?: () => Promise<string | null>
   /** M310. Make and run a checks watcher in the lane. Resolves null when it ran, or the reason it did not. */
-  onRunChecks?: (itemId: string, command: string) => Promise<string | null>
+  onRunChecks?: (itemId: string, command: string, quiet?: true) => Promise<string | null>
   /** M314. The task's deliverables, and the door that saves it as a recipe. */
   deliverables?: readonly string[]
   onSaveRecipe?: (itemId: string, name: string, passedChecks: string[]) => Promise<string | null>

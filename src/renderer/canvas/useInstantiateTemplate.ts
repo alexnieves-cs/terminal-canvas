@@ -9,6 +9,7 @@ import type { PanelSpecTemplate } from '@renderer/session/panel-session'
 import { getDraft } from '@renderer/workflow/template-draft-store'
 import { applyPoolEvent } from '@renderer/workflow/pool-store'
 import { deliverToComposer } from '@renderer/chat/chat-store'
+import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
 import type { RunNode } from './useLateRefs'
 import type { RunsApi } from './useRuns'
 import type { Viewport } from './viewport'
@@ -34,12 +35,13 @@ export interface UseInstantiateTemplateDeps {
   sayRef: RefObject<(sentence: string) => void>
   selectOnly: (id: string | null) => void
   setPanels: Dispatch<SetStateAction<Panel[]>>
+  switchesRef: RefObject<number>
   viewportRef: RefObject<Viewport>
 }
 
 export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
   const {
-    addToSelection, commitHistory, hostRef, instantiateCountRef, instantiateTemplateRef, mergedRef, nextIdRef, poolTargetsRef, runNodeRef, runsApi, sayRef, selectOnly, setPanels, viewportRef
+    addToSelection, commitHistory, hostRef, instantiateCountRef, instantiateTemplateRef, mergedRef, nextIdRef, poolTargetsRef, runNodeRef, runsApi, sayRef, selectOnly, setPanels, switchesRef, viewportRef
   } = deps
   /**
    * M80. INSTANTIATE a template: each node through the ordinary create path
@@ -75,6 +77,9 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     const undoCreated = (): void => { for (const id of createdChats) void window.canvas.agentSession.dispose({ id, drop: true }) }
     const poolNodes: Array<Extract<typeof filled.nodes[number], { kind: 'pool' }>> = []
     const runNodes: Array<Extract<typeof filled.nodes[number], { kind: 'action' | 'http' }>> = []
+    // M1408. A template asks main for each chat in turn, and lands where it was started or nowhere.
+    const same = sameWorkspace(switchesRef)
+    const moved = (): SpawnResult => { undoCreated(); return { kind: 'refused', reason: ANOTHER_WORKSPACE } }
     for (const place of places) {
       const node = place.node
       if (node.kind === 'chat') {
@@ -83,6 +88,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
         const result = await window.canvas.agentSession.create({ id, cwd: node.cwd, sessionId })
         if (result.kind === 'refused') { undoCreated(); return { kind: 'refused', reason: result.reason } }
         createdChats.push(id)
+        if (!same()) return moved()
         const panel = makeChatPanel(id, place.centre, 1, { cwd: node.cwd, sessionId })
         // M182. The canvas binding: this panel is the template's node `key`; `Save selection as template` reads it to UPDATE the same record.
         madePanels.push({ ...(node.title === undefined ? panel : { ...panel, title: node.title }), templateBinding: { templateId: template.id, key: node.key } })
@@ -118,6 +124,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
         const result = await window.canvas.agentSession.create(create)
         if (result.kind === 'refused') { undoCreated(); return { kind: 'refused', reason: result.reason } }
         createdChats.push(id)
+        if (!same()) return moved()
         const chat = node.kind === 'orchestrator' ? { cwd: node.cwd, sessionId, orchestrator: node.prompt } : { cwd: node.cwd, sessionId }
         madePanels.push({ ...makeChatPanel(id, place.centre, 1, chat), title: `${node.key} · ${node.kind}`, templateBinding: { templateId: template.id, key: node.key } })
         minted.set(node.key, id)
@@ -131,6 +138,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       let spec: PanelSpecTemplate | null = null
       if (node.presetId !== undefined) {
         const resolved = await window.canvas.preset.template(node.presetId)
+        if (!same()) return moved()
         if (resolved === null) { undoCreated(); return { kind: 'refused', reason: `${node.key} names a preset that no longer exists` } }
         // M253. Main's own sentence for an unread pack preset — never the
         // "no longer exists" arm, which would tell the person the wrong fix.

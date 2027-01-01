@@ -21,7 +21,6 @@ import { wipeAppDataIfAsked } from './reset-data-wipe'
 import { createPlaces } from './bootstrap/places'
 import { createMenuActions } from './bootstrap/menu-actions'
 import { installMenuBar, menuBarPlace, paintMenuBar } from './menu-bar'
-import { oneZoomOpen } from './bootstrap/one-window'
 import { installVoicePanel, type VoicePanel } from './voice-panel'
 import { installTmuxAdopt } from './tmux-adopt'
 import { installCloudLanes } from './bootstrap/cloud-wiring'
@@ -586,7 +585,7 @@ app.whenReady().then(async () => {
   voicePanel = installVoicePanel({
     window: () => state.window,
     openHidden: () => createWindow(state, stores, { hidden: true }),
-    settings: stores.layoutStore,
+    settings: stores.layoutStore, repaint: paintMenuBar,
     decide,
     tray: menuBarPlace,
     file: join(app.getPath('userData'), 'voice.json')
@@ -670,7 +669,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (state.window === null || state.window.isDestroyed()) createWindow(state, stores)
     // M1260. Closed with work going on, it is hidden, and the Dock is how a person asks for it back.
-    else if (oneZoomOpen(stores.layoutStore) && !state.window.isVisible() && !state.window.isMinimized()) {
+    else if (!state.window.isVisible() && !state.window.isMinimized()) {
       // At launch too, while the page still loads, and a window shown then is blank.
       const back = state.window
       if (back.webContents.isLoading()) back.webContents.once('did-stop-loading', () => { if (!back.isDestroyed()) back.show() })
@@ -681,7 +680,7 @@ app.whenReady().then(async () => {
   // The UX pass (5.1). The menu-bar count and the system-wide New task chord,
   // on the winning side of the lock only, like the control door above. The
   // window is read at use (rule 1): it can be closed and remade.
-  installMenuBar(() => state.window, stores.layoutStore, (from) => voicePanel?.toggle(from))
+  installMenuBar(() => state.window, stores.layoutStore, (from) => voicePanel?.toggle(from), () => voicePanel?.closedAtWork() ?? false)
   installTmuxAdopt(() => state.loginEnv)
   // M543. Cloud lanes: beside registerIpcHandlers like tmux:adopt, since they
   // need the control wiring's broker, which is built after it. The origin is read per dispatch, at use.

@@ -137,6 +137,8 @@ export function useCanvasMirrors(deps: UseCanvasMirrorsDeps) {
    * two chords dead for the rest of the run.
    */
   const transitionRef = useRef(false)
+  /** M1408. Counts as a switch of workspace begins and again as it ends, so that one that came between two moments can be told (same-workspace.ts). */
+  const switchesRef = useRef(0)
 
-  return { focusedIdRef, selectedIdRef, lastFocusedAtRef, noteRootRef, preMergeRef, displayPanelsRef, transitionRef }
+  return { focusedIdRef, selectedIdRef, lastFocusedAtRef, noteRootRef, preMergeRef, displayPanelsRef, transitionRef, switchesRef }
 }

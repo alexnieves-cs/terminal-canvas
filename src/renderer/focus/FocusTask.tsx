@@ -35,6 +35,7 @@ import { FocusPlan } from './FocusPlan'
 import { OrchWorkbench, type BenchSubject } from '@renderer/orchestration/OrchWorkbench'
 import { useOrchOutput, useOrchWorktrees } from '@renderer/orchestration/orch-view-hooks'
 import { TaskReviewPanel } from '@renderer/review/TaskReviewPanel'
+import { FOLDER_COMING } from '@renderer/canvas/same-workspace'
 import { MARKS, markFrom } from '@renderer/canvas/ancestor-mark'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { benchTabOf, clampSplit, focusHeaderOf, openingSide, shownAgent, sideLabel, FOCUS_SIDES, type FocusSide } from './focus-model'
@@ -165,6 +166,7 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
 
   const chatId = shownAgent(chatIds, item.panelId, prefs.agent) ?? undefined
   const chat = chats.find((c) => c.rect.id === chatId)
+  const hadOne = item?.panelId !== undefined && item.note !== FOLDER_COMING
   // One composer per chat: the canvas's panel stands aside while this page holds it.
   useEffect(() => (chatId === undefined ? undefined : claimConversation(chatId)), [chatId])
   const showAgent = (id: string): void => { if (id !== prefs.agent) patch({ agent: id }) }
@@ -468,8 +470,8 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
               taskId={itemId} />
           ) : (
             <div className="focus__empty" data-focus-no-conversation>
-              <p>{item.panelId !== undefined ? 'This task\'s conversation was closed.' : 'This task has no conversation yet.'}</p>
-              <button type="button" className="pf__verb pf__verb--word" data-focus-start {...shellControl(() => props.onStartWork(itemId))}>{item.panelId !== undefined ? 'Continue in a new conversation…' : 'Start work…'}</button>
+              <p>{hadOne ? 'This task\'s conversation was closed.' : 'This task has no conversation yet.'}</p>
+              <button type="button" className="pf__verb pf__verb--word" data-focus-start {...shellControl(() => props.onStartWork(itemId))}>{hadOne ? 'Continue in a new conversation…' : 'Start work…'}</button>
             </div>
           )}
         </section>

@@ -14,7 +14,7 @@ const statics = files.filter((f) => /^\s*(?:import|export)\b(?!\s+type\b)\s*(?:[
 const pages = readFileSync(join(ROOT, 'src/renderer/canvas/CenterPages.tsx'), 'utf8')
 const host = readFileSync(join(ROOT, 'src/renderer/canvas/OneZoomHost.tsx'), 'utf8')
 ok('one.lazy.1 nothing in the current app imports the new window except through lazy(), behind the switch',
-  statics.length === 0 && /lazy\(\(\) => import\('\.\.\/one\/OneZoom'\)\)/.test(host) && /getDerivedStateFromError/.test(host) && /useLab\('oneZoom'\)/.test(pages) && /\{oneZoom && /.test(pages), statics.join(', '))
+  statics.length === 0 && /lazy\(\(\) => import\('\.\.\/one\/OneZoom'\)\)/.test(host) && /getDerivedStateFromError/.test(host) && /useLab\('oneZoom'\)/.test(pages) && /\{oneZoom && /.test(pages) && /lazy\(\(\) => import\('\.\.\/one\/behind'\)\)/.test(host), statics.join(', '))
 
 const src = readFileSync(join(ROOT, 'src/renderer/one/contract.ts'), 'utf8')
 const mod = { exports: {} }

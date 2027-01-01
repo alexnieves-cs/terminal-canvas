@@ -6,7 +6,6 @@ import { createDecide, decideRow, type Decide } from '../decide'
 import { recordDecision } from '../decision-audit'
 import { requestFromRendererWith } from '../ipc'
 import { liveContents, readyContents, type MainState } from './context'
-import { oneZoomOpen } from './one-window'
 import type { Stores } from './stores'
 
 /**
@@ -16,9 +15,8 @@ import type { Stores } from './stores'
  */
 export function createDecideWiring(state: MainState, stores: Pick<Stores, 'layoutStore' | 'runLedger' | 'decisionAudit'>): Decide {
   const decide = createDecide({
-    closed: () => (!oneZoomOpen(stores.layoutStore) ? 'The app is showing the canvas, so nothing can be answered from here. Choose View, then Your Rooms.'
-      : liveContents(state) === null ? 'The window is closed, so nothing can be answered from here. Open Terminal Canvas first.'
-        : readyContents(state) === null ? 'The window is still opening. Try again in a moment.' : null),
+    closed: () => (liveContents(state) === null ? 'The window is closed, so nothing can be answered from here. Open Terminal Canvas first.'
+      : readyContents(state) === null ? 'The window is still opening. Try again in a moment.' : null),
     ask: async (req, ms) => {
       const wc = readyContents(state)
       return wc === null ? null : requestFromRendererWith<DecideReply | null, DecideAsk>(wc, IPC_EVENTS.DECIDE_ASK, req, null, ms)

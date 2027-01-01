@@ -16,6 +16,8 @@ import { FULL_SETTING, isFullMode, labsOff, type LabId } from '@shared/labs'
 let off: ReadonlySet<LabId> = new Set<LabId>([...labsOff(() => undefined), 'oneZoom'])
 // M642. Simple until the first read says otherwise, for the same no-flash reason.
 let full = false
+/** M1408. The settings have been read, so what is off is what the person said. */
+let known = false
 const listeners = new Set<() => void>()
 let started = false
 
@@ -29,7 +31,9 @@ function read(): void {
     acpCommandSet = typeof command === 'string' && command.trim() !== ''
     const next = labsOff(valueOf)
     const nextFull = isFullMode(valueOf)
-    if (nextFull === full && next.size === off.size && [...next].every((id) => off.has(id))) return
+    const first = !known
+    known = true
+    if (!first && nextFull === full && next.size === off.size && [...next].every((id) => off.has(id))) return
     full = nextFull
     if (!(next.size === off.size && [...next].every((id) => off.has(id)))) off = next
     for (const listener of listeners) listener()
@@ -59,6 +63,11 @@ export function useLabsOff(): ReadonlySet<LabId> {
 /** Whether one lab's doors are shown. */
 export function useLab(id: LabId): boolean {
   return !useLabsOff().has(id)
+}
+
+/** M1408. Whether the settings have been read yet: until then a switch that is off may only be unread. */
+export function useLabsKnown(): boolean {
+  return useSyncExternalStore(subscribe, () => known, () => known)
 }
 
 /** For an event handler, read when it fires: a key handler bound once must not hold a stale answer. */

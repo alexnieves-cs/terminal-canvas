@@ -181,14 +181,13 @@ async function run(v) {
   ok('one-voice.say.5 an agent’s copy is never offered, also where work was last begun in one', from?.name === 'recipes', say({ copy, from, state: await p.js(`window.quick.hello()`), kept: await inPage(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('tc-lead')))`), w: await v.windows() }))
   await p.js(`window.quick.close()`)
 
-  // ── With the switch off, all of this is as it was ──
+  // ── With the canvas in front: no panel, and the rooms go on (M1408, verify-one-behind.cjs) ──
   // By main: on a Mac the page this file first held is gone with its window.
   await v.inApp(`(w) => w.webContents.executeJavaScript("window.canvas.settings.set('labs.oneZoom', false).then(() => true)")`); await sleep(1200)
   await v.tray(); await sleep(800)
-  ok('one-voice.off.1 with the new window off, the item opens no panel', !(await shown('panel')), say(await v.windows()))
+  ok('one-voice.off.1 with the canvas in front, the item opens no panel', !(await shown('panel')), say(await v.windows()))
   await close()
-  // Not its exit: held open by the inspector this file drives it through, a process that has quit stays.
-  ok('one-voice.off.2 and closing closes', await until(async () => (await v.windows().catch(() => ({}))).app === undefined))
+  ok('one-voice.off.2 and a room that goes on keeps the closed window there too', await until(async () => (await v.windows()).app?.visible === false), say(await v.windows().catch(String)))
 }
 
 self.whenReady().then(async () => {

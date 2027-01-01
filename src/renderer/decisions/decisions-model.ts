@@ -2,6 +2,7 @@ import type { PersistedWorkItem } from '@shared/work-items'
 import type { ReviewHandoff } from '@shared/review-readiness'
 import { receiptInProgress, type Receipt } from '@shared/receipt'
 import { agentWorkingOf, composeFollowUp, openComments, type FollowUpCheck, type ReviewComment } from '@shared/review-comments'
+import { FOLDER_COMING } from '@renderer/canvas/same-workspace'
 import { BUSY_TONE, type Tone } from '@renderer/panels/panel-state'
 import type { QueueDecision, TaskGroup } from '@renderer/shell/task-queue'
 
@@ -108,7 +109,7 @@ export function decisionRows(input: DecisionsInput): DecisionRow[] {
     out.push({
       key: `task:${w.id}`, section: started ? 'busy' : 'waiting', title: w.title,
       // `no-lane` is the review's "not started", which is false of a task whose panel is open.
-      line: !started ? 'No agent has it yet' : h === undefined || h.state === 'no-lane' ? 'In your own checkout, on no branch of its own' : h.word,
+      line: !started || w.note === FOLDER_COMING ? 'No agent has it yet' : h === undefined || h.state === 'no-lane' ? 'In your own checkout, on no branch of its own' : h.word,
       tone: started && (h === undefined || agentWorkingOf(h.state)) ? BUSY_TONE : 'idle', itemId: w.id, asks: [], since: w.updatedAt
     })
   }
