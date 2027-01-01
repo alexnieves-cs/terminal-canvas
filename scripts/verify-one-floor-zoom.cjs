@@ -318,16 +318,17 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   const coasts = await js(`(async () => {
     const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:300px;top:300px;width:200px;height:120px;overflow-y:auto'; box.innerHTML = '<p style="height:3000px">long</p>'
     document.querySelector('.one-layer[data-here]').append(box); box.scrollTop = 2000
-    const flick = () => box.firstChild.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: 400, clientY: 350, bubbles: true, cancelable: true }))
-    const left = flick()
+    const flick = (on = document.elementFromPoint(400, 350) ?? document.body) => on.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: 400, clientY: 350, bubbles: true, cancelable: true }))
+    const left = flick(box.firstChild)
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     let under = 0
-    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 16)); if (window.__one.stage().hasAttribute('data-moving')) under++; flick() }
-    box.remove(); return { left, under }
+    let after = 0
+    for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r, 16)); if (window.__one.stage().hasAttribute('data-moving')) under++; else after++; flick() }
+    box.remove(); return { left, under, after }
   })()`)
   await sleep(600)
   const home = await rest('floor')
-  ok('zoom.keys.coast Escape from a list that still coasts goes out to the floor and stays there', coasts.left === true && coasts.under > 0 && home.missed !== true, JSON.stringify({ coasts, home }))
+  ok('zoom.keys.coast Escape from a list that still coasts goes out to the floor and stays there', coasts.left === true && coasts.under > 0 && coasts.after > 10 && home.missed !== true, JSON.stringify({ coasts, home }))
 
   // ── Another window size ──
   win.setContentSize(1000, 700)
@@ -357,5 +358,15 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
   await js(`document.querySelector('.one-layer[data-here]').dispatchEvent(new WheelEvent('wheel', { deltaY: 120, clientX: 350, clientY: 200, bubbles: true, cancelable: true })); 0`)
   const turned = await waitUntil(() => js(`window.__one.stage().hasAttribute('data-moving')`), 1000)
   ok('zoom.coast.2 after a pause the wheel zooms again', turned === true, String(turned))
-  await rest('room', 'Payments')
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); 0`)
+  await rest('floor'); await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click(); 0`); await rest('room', 'Payments'); await sleep(300)
+  const both = await js(`(async () => {
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:100px;top:100px;width:200px;height:120px;overflow-y:auto'; box.innerHTML = '<p style="height:3000px">long</p>'
+    const layer = document.querySelector('.one-layer[data-here]'); layer.append(box)
+    const turn = (on, more) => on.dispatchEvent(new WheelEvent('wheel', { clientX: 200, clientY: 150, bubbles: true, cancelable: true, ...more }))
+    const left = turn(box.firstChild, { deltaY: 40 }); let moved = false
+    for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 16)); turn(layer, { deltaY: 40 }); moved ||= window.__one.stage().hasAttribute('data-moving') }
+    box.remove(); return { left, moved }
+  })()`)
+  ok('zoom.coast.3 in the place where you scrolled, a wheel straight after it over the ground still zooms', both.left === true && both.moved, JSON.stringify(both))
 })

@@ -324,6 +324,10 @@ async function runOnce(tree, f, index) {
     ;(summary[t.label] ??= {})[p] = row
     console.log([p, t.label, s.frames, s.p50, s.p95, row.p95ByRun.join(' '), s.max, row.over, row.worst, row.canvasPerS].map((x, i) => String(x).padEnd(i === 5 ? 26 : 10)).join('') + (row.hidden ? ' WINDOW HIDDEN: these time a throttle' : ''))
   }
+  for (const t of trees) {
+    const all = runs.filter((r) => r.tree === t.label).flatMap((r) => r.first?.all ?? []), mid = (of) => { const a = all.map(of).sort((x, y) => x - y); return a.length === 0 ? '-' : a[a.length >> 1].toFixed(1) }
+    console.log(`first drawing ${t.label}: ${all.length} presses, medians: React ${mid((x) => x.react)}, styles and layout ${mid((x) => x.layout)}, all, to the start of the frame after the one that shows it ${mid((x) => x.react + x.layout + x.frame)} ms`)
+  }
   for (const t of trees) console.log(`memory ${t.label}: ${runs.filter((r) => r.tree === t.label).map((r) => r.memoryMb ?? 'stuck').join(', ')} MB`)
   for (const t of trees) for (const p of f.only) {
     const slow = runs.filter((r) => r.tree === t.label).flatMap((r) => r.phases[p]?.slowest ?? []).sort((a, b) => b.ms - a.ms).slice(0, 4)

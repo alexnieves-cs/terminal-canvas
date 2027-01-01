@@ -422,7 +422,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       // What a push set out to do it goes on doing, whatever comes under the pointer.
       const scrolls = !chord && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX))
       const means = wheelMeans(e, { scrolls, tall: tall && flying.current === null })
-      const drop = !chord && dropped(e.timeStamp, scrolls || tall)
+      const drop = !chord && dropped(e.timeStamp, scrolls || tall, keyOf(here))
       if (means.do === 'leave') return
       // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
       e.preventDefault(); e.stopPropagation()

@@ -26,15 +26,16 @@ export function wheelMeans(e: Wheel, over: { scrolls: boolean; tall: boolean }):
 }
 
 /**
- * M1490. One push of the wheel means one thing. A trackpad goes on sending for a second after the fingers are gone, and
- * by then a room may have been pressed: what had begun as a scroll of the floor took the camera from the flight into that
- * room, and turned it round. So what began as a scroll never zooms or slides; only a pause as long as `gap` begins anew.
- * Says whether this event is to be dropped.
+ * M1490. A scroll does not go on as a zoom in the place you went to meanwhile. A trackpad goes on sending for a second
+ * after the fingers are gone, and by then a room may have been pressed: the rest of the floor's scroll reached the camera
+ * in the flight into that room, and turned it round. So what began as a scroll in one place neither zooms nor slides in
+ * another, until a pause as long as `gap`. In the place where it began nothing is held back: a swipe straight after a
+ * scroll is meant. Says whether this event is to be dropped.
  */
-export function wheelRun(gap: number): (at: number, scrolls: boolean) => boolean {
-  let last = -Infinity, began = false
-  return (at, scrolls) => {
-    if (at - last > gap) began = scrolls
+export function wheelRun(gap: number): (at: number, scrolls: boolean, place: string) => boolean {
+  let last = -Infinity, began = false, where = ''
+  return (at, scrolls, place) => {
+    if (at - last > gap || place === where) { began = scrolls; where = place }
     last = at
     return began && !scrolls
   }

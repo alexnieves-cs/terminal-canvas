@@ -10,7 +10,7 @@
 - M1276: `verify:one-speed-cost` goes red when a part of the new window gets dearer, and names its lane.
 - M1278: the floor and the lead's line count one list of what waits for you.
 - M1279: the levels beside you stay drawn. On the Mac runner a pinch went from 100 to 43 ms for 95 of 100 frames, a flight from 83 to 50.
-- M1490: a room pressed while the floor still coasts is opened, and a flicked list that coasts on after a landing no longer zooms.
+- M1490: a room pressed while the floor still coasts is opened, and a flicked list that coasts on after Escape no longer zooms the floor.
 - M1491: a measure of a room's first drawing. Nothing was gained by taking layouts out of it, so it stays as it is.
 
 **What is measured, and on what**
@@ -19,7 +19,7 @@
 - At rest: the floor and a terminal under 20 ms, a full room 33. An empty window there is 33 too, so the runner cannot show better.
 - Moving: a pinch 43 ms, a flight 50, a slide 50 in run 53116326625. The goal (20, none over 50) is missed. In the quieter run
   53122344300 a flight took 19 on dev, with 4 of 591 frames over 50.
-- A room's first drawing: 43 ms from the press to the next frame, 18.5 of it building.
+- A room's first drawing: React and its layout take 18.5 ms of the press. It is 43 ms to the start of the frame after the one that shows it.
 
 **What only a real Mac can say**
 - Whether a movement meets the goal. What is left is mostly pixels made by the graphics process, and the runner's is not a real one.
