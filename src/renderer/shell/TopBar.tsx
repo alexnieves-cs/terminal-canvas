@@ -3,7 +3,7 @@ import type { PresetRow } from '../palette/commands'
 import type { CenterView } from './useShellChrome'
 import { shellControl } from './shell-control'
 import { Check, ChevronDown, Lanes, Movement, PanelLeft, PanelRight, Pin, ProductMark, Search } from '@renderer/icons'
-import { Menu, MenuTrigger, MenuContent, MenuCheckboxItem, MenuRadioGroup, MenuRadioItem, SegmentedControl } from '@renderer/primitives'
+import { Menu, MenuTrigger, MenuContent, MenuCheckboxItem, MenuItem, MenuRadioGroup, MenuRadioItem, SegmentedControl } from '@renderer/primitives'
 import { LiveStatus } from './LiveStatus'
 import { AccountMenu } from '../account/AccountMenu'
 import { initialsOf } from '../account/account-model'
@@ -254,6 +254,11 @@ export function TopBar({
               See MenuContent's note. */}
           <MenuContent forceMount>
             <div className="shell__view-menu" role="menu" aria-label="View" hidden={!viewOpen}>
+              {/* M1407. The way back. The Mac's own View menu has it too, and a browser tab has no other. */}
+              <MenuItem onSelect={() => { void window.canvas.settings.set('labs.oneZoom', true) }} title="Go back to your rooms, which start giving out work again. Everything here stays as it is" data-view-rooms>
+                <span className="shell__view-check" />
+                Your Rooms
+              </MenuItem>
               <div className="shell__view-heading">Appearance</div>
               {/* The three themes are mutually exclusive, so they are a real
                   radio group: a screen reader now says "2 of 3" where before

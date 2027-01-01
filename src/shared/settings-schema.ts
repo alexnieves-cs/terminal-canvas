@@ -56,10 +56,10 @@ export const UPDATES_CATEGORY = 'Updates'
  */
 export const KEYBOARD_CATEGORY = 'Keyboard'
 /**
- * M1281. What only the One zoom window obeys. Its own sheet shows these (one/settings/); the current app's
+ * M1281. What only the One zoom window obeys. Its own sheet shows these (one/settings/); the canvas's
  * Settings and palette leave them out, because there they would be rows that change nothing.
  */
-export const ONE_ZOOM_CATEGORY = 'New design'
+export const ONE_ZOOM_CATEGORY = 'Your rooms'
 /**
  * M496. Named once, for the same anti-typo reason RESTORE_CATEGORY is. The
  * surfaces the cut list hid: each `labs.*` id is a LabDef's `setting` in
@@ -964,15 +964,15 @@ export const SETTINGS: readonly SettingDef[] = [
     category: LABS_CATEGORY
   },
   {
-    // M1040. The switch the One zoom run builds behind (docs/eight/RUN.md).
+    // M1040. The switch the One zoom run builds behind (docs/eight/RUN.md). On for everybody since M1407.
     // The description says what a person gets TODAY; a lane that puts a surface
     // behind it changes this sentence in the same pull request.
     id: 'labs.oneZoom',
-    label: 'Try the new design (unfinished)',
-    description: 'the next version of the app, one zoom from every room down to one agent; it is still being built, so for now this switch changes nothing you can see',
-    keywords: ['new', 'design', 'one zoom', 'room', 'floor', 'preview', 'redesign', 'labs'],
+    label: 'Show your rooms',
+    description: 'your rooms, where a lead runs agents on what you ask for; off shows the canvas, and the rooms give out no new work until this is on again',
+    keywords: ['new', 'design', 'one zoom', 'room', 'rooms', 'floor', 'canvas', 'redesign', 'labs'],
     type: 'boolean',
-    default: false,
+    default: true,
     category: LABS_CATEGORY
   },
   {
@@ -987,8 +987,8 @@ export const SETTINGS: readonly SettingDef[] = [
   {
     id: 'one.light',
     label: 'Light when something happens',
-    description: 'in the new design, show handed-over work travelling, a break, a fix and an accepted change with light where it happened',
-    keywords: ['light', 'motion', 'animation', 'effects', 'new design'],
+    description: 'in your rooms, show handed-over work travelling, a break, a fix and an accepted change with light where it happened',
+    keywords: ['light', 'motion', 'animation', 'effects', 'new design', 'rooms'],
     type: 'boolean',
     default: true,
     category: ONE_ZOOM_CATEGORY
@@ -997,8 +997,8 @@ export const SETTINGS: readonly SettingDef[] = [
     // Off until a person asks: an app that begins to make sounds by itself is a fault.
     id: 'one.sound',
     label: 'Sounds',
-    description: 'in the new design, one quiet sound when an agent needs you, when work breaks, is fixed or is accepted; never, only while another window is in front, or always',
-    keywords: ['sound', 'audio', 'chime', 'notification', 'quiet', 'new design'],
+    description: 'in your rooms, one quiet sound when an agent needs you, when work breaks, is fixed or is accepted; never, only while another window is in front, or always',
+    keywords: ['sound', 'audio', 'chime', 'notification', 'quiet', 'new design', 'rooms'],
     type: 'enum',
     values: ['off', 'behind', 'on'],
     default: 'off',

@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useEffect, type JSX, type ReactNode } from 'react'
 import type { OneEngine } from '../one/contract'
+import { labOn } from '../labs/useLabs'
+import { notify, unsay } from '../shell/toast'
 import { floorStands } from './one-first'
 
 // M1001. Lazy: with the switch off the current app loads none of the new window.
@@ -21,16 +23,22 @@ class Guard extends Component<{ children: ReactNode }, { why: string | null }> {
     if (this.state.why === null) return this.props.children
     return (
       <div role="alert" style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 1000, padding: 16, background: 'var(--s-3)', color: 'var(--fg)' }}>
-        The new design stopped: {this.state.why}. Your agents are still running.{' '}
+        Your rooms stopped: {this.state.why}. Your agents are still running.{' '}
         <button type="button" onClick={() => this.setState({ why: null })}>Try again</button>{' '}
-        <button type="button" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Turn it off</button>
+        <button type="button" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Go to the canvas</button>
       </div>
     )
   }
 }
 
+const AWAY = 'one-away'
+
 export function OneZoomHost({ engine }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
   // Switched off before the window was there to take it back itself.
-  useEffect(() => () => { delete document.body.dataset.oneZoom }, [])
+  useEffect(() => { unsay(AWAY); return () => {
+    delete document.body.dataset.oneZoom
+    // M1407. From here, so that every way to the canvas says it. What hands work on is in the window, and stops with it.
+    if (!labOn('oneZoom')) notify({ sentence: 'This is the canvas', outcome: 'done', id: AWAY, ms: 8000, detail: `Your rooms give out no new work until you go back: View, then Your Rooms.` })
+  } }, [])
   return <Guard><Suspense fallback={null}><OneZoom engine={engine} /></Suspense></Guard>
 }

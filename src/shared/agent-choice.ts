@@ -31,9 +31,9 @@ export interface EngineProblem {
 /** What is in the way of this CLI, or null. Nothing known is nothing wrong. */
 export function engineProblem(facts: readonly EngineFacts[], backend: AgentBackend, optIn: boolean): EngineProblem | null {
   const f = factsOf(facts, backend), name = engineName(backend), cli = supportRow(BACKENDS[backend].binary)
-  if (!backendOffered(backend, optIn)) return { why: `${name} is still being tried out and is switched off`, fix: 'Turn on more agents in the current app’s settings, or choose another' }
+  if (!backendOffered(backend, optIn)) return { why: `${name} is still being tried out and is switched off`, fix: 'Turn on more agents in Settings on the canvas, or choose another' }
   if (f === undefined) return null
-  if (!f.installed) return cli === null ? { why: 'No command is set for your own agent', fix: 'Set one in the current app’s settings' } : { why: `${name} is not installed`, fix: 'Paste this into a terminal to install it', line: cli.install, then: 'If it is still not found after that, open the app again' }
+  if (!f.installed) return cli === null ? { why: 'No command is set for your own agent', fix: 'Set one in Settings on the canvas' } : { why: `${name} is not installed`, fix: 'Paste this into a terminal to install it', line: cli.install, then: 'If it is still not found after that, open the app again' }
   if (cli === null || f.signedIn === true || (f.signedIn === undefined && f.signIn !== 'none')) return null
   const line = { fix: 'Paste this into a terminal and sign in', line: cli.signIn }
   return f.signedIn === false ? { why: `Nobody is signed in to ${name}`, ...line } : { why: `No sign-in to ${name} was found on this Mac`, ...line, maybe: true }

@@ -91,11 +91,11 @@ export const LABS: readonly LabDef[] = [
   // `fork` the lab hides no rows.
   { id: 'agents', setting: 'labs.agents', shown: false, rows: [] },
   // M1040. The One zoom run (docs/eight/RUN.md): everything Terminal Canvas 8 is
-  // made of waits behind this one switch until wave 1 passes. Not `full`, on
-  // purpose: Full is every extra of the app that shipped, and every harness runs
-  // in Full, so a `full` lab would put the unfinished app in front of both. Read
-  // it with `useLab('oneZoom')`. It hides no rows because it has minted none.
-  { id: 'oneZoom', setting: 'labs.oneZoom', shown: false, rows: [] }
+  // made of is behind this one switch, on for everybody since M1407; off is the
+  // canvas. Not `full`, on purpose: it is not one of Full's extras, and the
+  // harnesses, which run in Full, look at the canvas (TC_ONE_ZOOM, layout-store).
+  // Read it with `useLab('oneZoom')`. It hides no rows because it has minted none.
+  { id: 'oneZoom', setting: 'labs.oneZoom', shown: true, rows: [] }
 ]
 
 /** The lab whose doors include this palette row, or undefined for a row no lab hides. */

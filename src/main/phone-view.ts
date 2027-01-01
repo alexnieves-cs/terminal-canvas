@@ -1,4 +1,5 @@
 import { randomInt, X509Certificate } from 'node:crypto'
+import { createServer } from 'node:net'
 import { PHONE_OFF, PHONES_MAX, type PhoneAct, type PhoneResult, type PhoneView } from '../shared/phone-door'
 import type { PhoneBook, SavedCert } from './phone-book'
 import { fingerprintOf, issuePhoneCert, readPhoneCert } from './phone-cert'
@@ -48,6 +49,14 @@ const UNSURE_MAX = 2
 const NO_NETWORK = 'This Mac is not on a network this works on. It needs Wi-Fi or a cable, with a router, and a private address.'
 
 const RUN_OUT = 'Closed: the certificate has run out. Start over to make a new one.'
+
+/** M1407. These are also the ports the system hands to every outgoing connection, so one picked blind is sometimes taken.
+    Asked on the address the door will use: on a Mac, listening on all of them works while another program has the port on one. */
+const isFree = (port: number, address?: string): Promise<boolean> => new Promise((done) => {
+  const probe = createServer()
+  probe.once('error', () => done(false))
+  probe.listen({ port, host: address }, () => probe.close(() => done(true)))
+})
 
 export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   const { book, door } = deps
@@ -157,7 +166,13 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   }
 
   /** Above every port a service is given, and the same until the person starts over. */
-  const newPort = (): number => randomInt(49152, 65536)
+  const newPort = async (address?: string): Promise<number> => {
+    for (let i = 0; i < 20; i++) {
+      const port = randomInt(49152, 65536)
+      if (await isFree(port, address)) return port
+    }
+    return randomInt(49152, 65536)
+  }
 
   const doRemove = (id: string): string | null => {
     try { return book.remove(id) ? null : 'That phone was already removed.' } catch { return 'It is shut out now, but that could not be written down, so it would be let in after a restart. Free some space on the disk, then turn this off and on.' }
@@ -181,7 +196,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
         const stale = s.cert !== null && s.phones.length === 0 && (s.cert.host !== await deps.host() || certEnds(s.cert) <= deps.now())
         const cert = s.cert === null || stale ? await makeCert() : s.cert
         if (typeof cert === 'string') return cert
-        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || newPort() })
+        book.change({ on: true, network: { id: here.id, label: here.label }, cert, port: s.port || await newPort(here.address) })
         await settle()
         return door.isOpen() ? null : problem ?? 'It could not be opened.'
       }
@@ -208,7 +223,8 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
         try { book.removeAll() } catch { return 'Every phone is shut out now, but that could not be written down, so they would be let in after a restart. Free some space on the disk, then start over again.' }
         const cert = await makeCert()
         if (typeof cert === 'string') { book.change({ on: false, cert: null }); return cert }
-        book.change({ cert, port: newPort() })
+        const here = (await deps.networks()).find((n) => n.id === s.network?.id)
+        book.change({ cert, port: await newPort(here?.address) })
         await settle()
         return null
       }
@@ -222,7 +238,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   return {
     view,
     act: (a) => {
-      const no = (): PhoneResult => ({ ok: false, reason: 'This is part of the new window in the Mac app, and that is not on here.', view: view() })
+      const no = (): PhoneResult => ({ ok: false, reason: 'The Mac app is showing the canvas. Choose View, then Your Rooms, there.', view: view() })
       if (!deps.allowed()) return Promise.resolve(no())
       // What takes something away is done now, not after whatever is still being waited for.
       if (a.act === 'turn-off') { held = true; void door.close() }

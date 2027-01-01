@@ -198,6 +198,10 @@ export function buildAppMenu(options: AppMenuOptions): void {
     {
       label: 'View',
       submenu: [
+        // M1407. The one door that is in the same place from either window.
+        { label: 'Your Rooms', type: 'radio', checked: options.settingValue('labs.oneZoom') === true, click: () => options.onToggleSetting('labs.oneZoom', true) },
+        { label: 'The Canvas', type: 'radio', checked: options.settingValue('labs.oneZoom') !== true, click: () => options.onToggleSetting('labs.oneZoom', false) },
+        { type: 'separator' },
         { role: 'reload' },
         { role: 'forceReload' },
         { role: 'toggleDevTools' },

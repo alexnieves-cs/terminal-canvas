@@ -15,6 +15,7 @@ const { app, BrowserWindow, ipcMain, webContents, clipboard } = require('electro
 // tournament and shape rows); Simple is pinned by verify:palette full.*.
 // Read by main's settings:list, so it must be set before any handler runs.
 process.env.TC_FULL ??= '1'
+process.env.TC_ONE_ZOOM ??= '0' // M1407: these look at the canvas, which the One zoom window covers.
 // Per-job userData, for the reason ENTRY_OUT is suffixed: captures and assets
 // land under app.getPath('userData'), and product's image-add check clears and
 // COUNTS that directory, so two parts sharing it read each other's files. Only

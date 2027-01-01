@@ -24,12 +24,12 @@ export interface Started {
   state: WorkItemState
   /** It landed, wherever it was made. The room writes that down by itself and builds nothing. */
   merged?: boolean
-  /** A team plan of the current app is at it now. The room gives it to nobody until that ends, so it cannot be let start. */
+  /** A team plan of the canvas is at it now. The room gives it to nobody until that ends, so it cannot be let start. */
   running?: boolean
 }
 
 /**
- * A task as the board has it, except that a team plan of the current app never
+ * A task as the board has it, except that a team plan of the canvas never
  * moves its card: the card says `todo` while the plan is at it, after it ended,
  * and after it was stopped if a step of it had begun. Nor does a cloud agent
  * (`inCloud`). All of those are work that had begun. A card the person put back

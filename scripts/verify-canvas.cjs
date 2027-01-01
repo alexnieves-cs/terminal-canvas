@@ -15,6 +15,7 @@ const { app, BrowserWindow } = require('electron')
 // tournament and shape rows); Simple is pinned by verify:palette full.*.
 // Read by main's settings:list, so it must be set before any handler runs.
 process.env.TC_FULL ??= '1'
+process.env.TC_ONE_ZOOM ??= '0' // M1407: these look at the canvas, which the One zoom window covers.
 
 // M4b: main.tsx now awaits window.canvas.layout.load() before React ever
 // mounts, so a window with no ipcMain handler for it does not just fail one

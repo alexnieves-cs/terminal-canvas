@@ -119,7 +119,7 @@ app.whenReady().then(async () => {
   await open('keep=1', `btn('Bring in work')`)
   await js(`btn('Bring in work').click()`); await until(`cards().length === 5`, 'the plan from the small way in')
   eq('moving.screen.9 put off, it is a small button, also after a relaunch, and the floor has its own words back', [later, await js(`return document.querySelectorAll('.one-moving').length`)], [[0, 'visible'], 0])
-  await js(`document.querySelector('.one-move__stays summary').click(); document.querySelector('.one-move__stays button[aria-label$="in the current app"]').click()`)
+  await js(`document.querySelector('.one-move__stays summary').click(); document.querySelector('.one-move__stays button[aria-label$="on the canvas"]').click()`)
   eq('moving.screen.10 something that stays is one press from where it is', await js(`return [movingLog.settings, movingLog.shown.length]`), [[['labs.oneZoom', false]], 1])
 
   await open('look=newer', `document.querySelector('.one-moving__said')`)

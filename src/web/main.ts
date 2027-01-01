@@ -4,5 +4,6 @@
 // documents). ES modules evaluate their imports in source order, so the
 // bridge exists before the renderer's first line runs.
 import './install-bridge'
+import './canvas-first'
 import './first-visit'
 import '../renderer/main'

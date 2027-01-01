@@ -146,7 +146,8 @@ function launchApp(opts) {
   // tree's (scripts/perf-stage1.cjs runs a baseline worktree's out/ beside
   // this one's). The Electron binary is still this checkout's.
   const root = opts.root ? resolve(opts.root) : ROOT
-  const env = { ...process.env, TC_TMUX_SOCKET: socket, TC_ALLOW_MULTI: '1', ...(opts.env || {}) }
+  const env = { ...process.env, TC_TMUX_SOCKET: socket, TC_ALLOW_MULTI: '1', TC_ONE_ZOOM: '0', ...(opts.env || {}) }
+  // M1407. TC_ONE_ZOOM=0 above: most walks look at the canvas. One that wants what a person gets passes TC_ONE_ZOOM: ''.
   // This suite may itself be running as node inside Electron's binary; the
   // child must be the app, not a second node.
   delete env.ELECTRON_RUN_AS_NODE

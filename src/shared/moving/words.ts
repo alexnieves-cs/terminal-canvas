@@ -43,7 +43,7 @@ export const SORT_STAYS: Record<Exclude<Sort, 'panel' | 'task' | 'teammate'>, st
 export const STAYS = {
   out: 'You left it out',
   roomOut: 'You left its room out',
-  supervisor: 'It looks after the canvas in the current app',
+  supervisor: 'It looks after the canvas',
   done: 'It is marked done and no merge was recorded, so a room would have it built again',
   twice: 'Something else in this file has the same id',
   badId: 'Its id cannot be used in a room',

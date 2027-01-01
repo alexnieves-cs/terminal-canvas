@@ -17,7 +17,7 @@ export interface MoveSheetProps {
   first: Extract<MoveLook, { kind: 'plan' }>
   onClose: () => void
   onMoved: (moveId: string, rooms: number) => void
-  /** Opens a panel in the current app. */
+  /** Opens a panel on the canvas. */
   onShow: (panelId: string) => void
 }
 
@@ -151,7 +151,7 @@ export function MoveSheet({ workspaceId, first, onClose, onMoved, onShow }: Move
       {many > 0 && (
         <details className="one-move__stays">
           <summary>{count(many, 'thing')} would stay on the canvas</summary>
-          <p>Nothing is taken away. All of it is where it was, in the current app.</p>
+          <p>Nothing is taken away. All of it is where it was, on the canvas.</p>
           <div>{stays.map((g) => <Group key={g.why} {...g} alone={alone} onShow={onShow} onBring={(ref) => { follow.current = ref; change({ ...changes, without: without.filter((x) => x !== ref) }) }} />)}</div>
         </details>)}
     </Sheet>
@@ -225,7 +225,7 @@ function Group({ why, things, alone, onShow, onBring }: ReturnType<typeof stayin
             <li key={thing.ref}>
               <span className="one-move__name" dir="auto">{thing.name}</span>
               {alone.has(thing.ref) && <Button look="quiet" aria-label={`Bring ${thing.name} along`} onClick={() => { onBring(thing.ref) }}>Bring along</Button>}
-              {panel !== undefined && <Button look="quiet" aria-label={`Show ${thing.name} in the current app`} onClick={() => { onShow(panel) }}>Show</Button>}
+              {panel !== undefined && <Button look="quiet" aria-label={`Show ${thing.name} on the canvas`} onClick={() => { onShow(panel) }}>Show</Button>}
             </li>
           )
         })}

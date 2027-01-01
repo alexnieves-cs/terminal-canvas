@@ -2,7 +2,7 @@
 /* The level bar grows from the middle, and a long room name took it under this button and under the way back. */
 [data-eight] .one-bar { padding-inline: 246px; }
 [data-eight] :is(.one-bar__path, .one-bar__path ol) { min-width: 0; max-width: 100%; }
-/* Beside "Back to the current app", which one.css keeps in the corner. */
+/* Beside "Back to the canvas", which one.css keeps in the corner. */
 [data-eight] .one-set__open { position: absolute; z-index: 21; top: 10px; right: 202px; width: 36px; height: 36px; -webkit-app-region: no-drag; }
 [data-eight] .z8-sheet.one-set { width: min(640px, calc(100vw - 28px)); }
 /* Narrow, there is no room on both sides of the way back: it goes to the other end, clear of the Mac's own buttons. */

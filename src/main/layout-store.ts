@@ -265,6 +265,15 @@ const defaultSchedule = (fn: () => void, ms: number): Cancel => {
   return () => clearTimeout(handle)
 }
 
+/**
+ * M1407. The checks of the canvas and its palette launch with TC_ONE_ZOOM=0:
+ * with the One zoom window open by default they would be looking at an app that
+ * is not drawn. Like TC_FULL this is a default and not a stored value, so a check
+ * of the new window turns the switch on and has it.
+ */
+const untouchedOff = (preferences: Record<string, SettingValue>, id: string): boolean =>
+  id === 'labs.oneZoom' && process.env.TC_ONE_ZOOM === '0' && !(id in preferences)
+
 export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const { filePath } = deps
   const schedule = deps.schedule ?? defaultSchedule
@@ -569,7 +578,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
       scheduleWrite()
     },
 
-    getSetting: (id) => resolveSetting(snapshot.preferences, id),
+    getSetting: (id) => untouchedOff(snapshot.preferences, id) ? false : resolveSetting(snapshot.preferences, id),
 
     setPreference: writePreference,
 
