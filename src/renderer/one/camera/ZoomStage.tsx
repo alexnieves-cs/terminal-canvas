@@ -67,6 +67,9 @@ const placeAt = (el: Element, roomId: string): Place => {
   return panelId !== null ? { level: 'screen', roomId, panelId } : { level: 'proof', roomId, itemId: el.getAttribute('data-proof-of') ?? '' }
 }
 
+/** Too little to be seen (the colours round it away), and not nothing: a layer at nothing is not drawn at all. */
+const UNSEEN = 0.001
+
 export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, nameOf, ref }: ZoomStageProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const ground = useRef<GroundHandle>(null)
@@ -159,11 +162,13 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const off = drawn !== null && (drawn.x > s.width || drawn.y > s.height || drawn.x + s.width * drawn.scale < 0 || drawn.y + s.height * drawn.scale < 0)
       const shown = off && p.level !== 'floor' ? 0 : shownAt(levelOf(p), depth)
       el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
-      el.style.opacity = shown > 0.995 ? '1' : String(shown)
-      // Kept in the page and out of the picture: it is drawn and measured before it is reached.
+      // Kept in the page and out of the picture: it is drawn and measured before it is reached. M1279. Drawn for good: what is
+      // hidden has no pixels, and the graphics card then made a window full of them in the middle of the movement that needed them.
+      el.style.opacity = shown > 0.995 ? '1' : String(Math.max(shown, UNSEEN))
+      el.toggleAttribute('data-unseen', shown < 0.01)
       // The browser takes the keyboard from what is hidden and gives it to nobody: a key pressed now would be lost.
       if (shown < 0.01 && el.contains(document.activeElement)) host.current?.focus({ preventScroll: true })
-      el.style.visibility = shown < 0.01 ? 'hidden' : 'visible'
+      el.style.visibility = 'visible'
       if (p.level === 'floor') return
       el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
       // Its corners are the corners of what it grows out of, not those shrunk with it.

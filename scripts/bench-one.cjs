@@ -66,9 +66,7 @@ const PARTS = {
 const KEPT = '.one-stage .one-layer { will-change: transform, opacity !important }'
 const NO_EDGE = '[data-eight] { --z-edge: 0 0 0 0 transparent !important; --z-edge-need: 0 0 0 0 transparent !important }'
 const NO_LIFT = '[data-eight] { --z-lift-0: 0 0 0 0 transparent !important; --z-lift-1: 0 0 0 0 transparent !important; --z-lift-2: 0 0 0 0 transparent !important }'
-/* What is in the page and out of the picture is drawn all the same, so that a movement finds it drawn. */
-const AHEAD = '.one-stage .one-layer[style*="visibility: hidden"] { visibility: visible !important; opacity: 0.002 !important; will-change: transform, opacity !important; pointer-events: none !important }'
-Object.assign(PARTS, { ahead: AHEAD, kept: KEPT, edges: NO_EDGE, lifts: NO_LIFT, keptflat: `${KEPT} ${PARTS.shadows}` })
+Object.assign(PARTS, { kept: KEPT, edges: NO_EDGE, lifts: NO_LIFT, keptflat: `${KEPT} ${PARTS.shadows}` })
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {

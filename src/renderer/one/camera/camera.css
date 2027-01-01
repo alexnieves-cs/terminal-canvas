@@ -14,6 +14,9 @@
 [data-eight] .one-layer[data-one-level="screen"] .zv-term { isolation: isolate; }
 /* Only on the way: at rest a layer has no transform and its text is drawn at its true size. */
 [data-eight] .one-stage[data-moving] .one-layer { will-change: transform, opacity; pointer-events: none; }
+/* M1279. Drawn and not to be seen: ready for the next movement at the size it will have then. Nothing in it moves meanwhile. */
+[data-eight] .one-layer[data-unseen] { will-change: transform, opacity; pointer-events: none; }
+[data-eight] .one-layer[data-unseen] *, [data-eight] .one-layer[data-unseen] *::before, [data-eight] .one-layer[data-unseen] *::after { animation-play-state: paused !important; }
 [data-eight] .one-stage[data-sliding] { cursor: grabbing; user-select: none; }
 /* A room grows out of its card on the same paper, which thins to the bare ground by the time it fills the window. */
 [data-eight] .one-layer:not([data-one-level="floor"])::before { --z-one-paper: inherit; --z-one-shrunk: inherit; content: ''; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--z-r-xl) / var(--z-one-shrunk, 1)); background: var(--z-ground); opacity: var(--z-one-paper, 0); }
