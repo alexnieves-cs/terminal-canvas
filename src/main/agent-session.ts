@@ -324,6 +324,8 @@ interface QueueEntry {
 
 /** M1243. It has no turn of its own to end, and something it was told waits for a place among those that work. */
 const waitsForRoom = (s: Session): boolean => s.queue.some((q) => q.reason === 'concurrency')
+/** It works. So does one that ended its turn while its program is still closing (Codex, Copilot): its own next message goes out at that exit. */
+const takesAPlace = (s: Session): boolean => s.inFlight || (BACKENDS[s.backend].oneProcessPerTurn && s.proc !== undefined)
 /** Closing panels one after another is over within this. */
 const AFTER_CLOSING_MS = 300
 
@@ -462,7 +464,6 @@ export class AgentSessionManager {
     // snapshot no longer carries it (the renderer's dismiss is local; this is
     // main's half, so a workspace switch does not resurrect a dismissed chip).
     if (session.auto === undefined && session.autoLast !== undefined) session.autoLast = undefined
-    const limits = this.deps.limits?.() ?? { maxConcurrent: 0, budgetUsd: 0, budgetWindowPercent: 0 }
     if (this.crossing() !== null) {
       // Nothing stored: a refused message is not a turn, and a transcript that
       // held it would show the user a message the agent never received.
@@ -477,8 +478,7 @@ export class AgentSessionManager {
       this.enqueue(session, text, images, 'with-you')
       return 'queued'
     }
-    const busy = [...this.sessions.values()].filter((s) => s.inFlight).length
-    if (limits.maxConcurrent > 0 && !session.inFlight && busy >= limits.maxConcurrent) {
+    if (!takesAPlace(session) && this.full()) {
       this.enqueue(session, text, images, 'concurrency')
       return 'queued'
     }
@@ -877,8 +877,8 @@ export class AgentSessionManager {
    */
   private serveWaiting(): void {
     if (this.crossing() !== null) return
-    const since = (s: Session): number => s.turns.find((t) => t.id === s.queue[0]?.turnId)?.at ?? 0
-    const waiting = [...this.sessions.values()].filter((s) => !s.inFlight && waitsForRoom(s)).sort((a, b) => since(a) - since(b))
+    const since = (s: Session): number => Math.min(...s.queue.map((q) => s.turns.find((t) => t.id === q.turnId)?.at ?? 0))
+    const waiting = [...this.sessions.values()].filter((s) => !takesAPlace(s) && waitsForRoom(s)).sort((a, b) => since(a) - since(b))
     for (const s of waiting) {
       if (this.full()) return
       this.serveIfIdle(s)
@@ -888,14 +888,15 @@ export class AgentSessionManager {
   /** As many work as may work at once. */
   private full(): boolean {
     const most = this.deps.limits?.().maxConcurrent ?? 0
-    return most > 0 && [...this.sessions.values()].filter((s) => s.inFlight).length >= most
+    return most > 0 && [...this.sessions.values()].filter(takesAPlace).length >= most
   }
 
   private serveIfIdle(session: Session): void {
     if (session.inFlight || (BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)) return
     // M1243. Handed back, or let go by its cap, while others fill the places or the budget is spent: it waits like anybody else.
     if (this.full() || this.crossing() !== null) {
-      if (session.queue[0] !== undefined && session.queue[0].reason !== 'concurrency') { session.queue[0].reason = 'concurrency'; this.emitQueue(session) }
+      // All of them, or taking the first one back would leave the rest waiting for nothing.
+      if (session.queue.some((q) => q.reason !== 'concurrency')) { for (const q of session.queue) q.reason = 'concurrency'; this.emitQueue(session) }
       return
     }
     const next = this.nextFor(session)
@@ -1119,7 +1120,6 @@ export class AgentSessionManager {
     for (const resolve of session.external.values()) resolve(false)
     session.external.clear()
     session.pending.clear()
-    const worked = session.inFlight
     session.inFlight = false
     if (session.proc) {
       const proc = session.proc
@@ -1128,7 +1128,7 @@ export class AgentSessionManager {
     }
     session.status = 'disposed'
     this.emit({ id, type: 'status', status: 'disposed' })
-    if (worked) this.serveSoon()
+    this.serveSoon()
   }
 
   /**
@@ -1138,7 +1138,7 @@ export class AgentSessionManager {
   private soon: ReturnType<typeof setTimeout> | undefined
   private serveSoon(): void {
     clearTimeout(this.soon)
-    this.soon = setTimeout(() => this.serveWaiting(), AFTER_CLOSING_MS)
+    this.soon = setTimeout(() => this.roomAgain(), AFTER_CLOSING_MS)
     this.soon.unref?.()
   }
 
@@ -1592,7 +1592,7 @@ export class AgentSessionManager {
       ...(session.resumeLost === undefined ? {} : { resumeLost: session.resumeLost })
     })
     // M1122. Handed back while it was still being stopped: its message is waiting, and nothing else would send it.
-    if (kept && this.crossing() === null) this.serveIfIdle(session)
+    if (kept) this.serveIfIdle(session)
     this.serveWaiting()
   }
 
@@ -1745,6 +1745,11 @@ export class AgentSessionManager {
     }
     // M1243. More may work at once now, or more may be spent: whoever waited for that begins, and the next time the
     // budget is reached is a new one, which stops them again.
+    this.roomAgain()
+  }
+
+  /** Something outside a turn made room: a limit went up, or an agent was closed and took what it had spent with it. */
+  private roomAgain(): void {
     if (this.crossing() === null) this.budgetStopped = false
     this.serveWaiting()
   }

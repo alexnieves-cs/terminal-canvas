@@ -30,6 +30,25 @@ function keeper(limits, usd = 0) {
   return { send, done, at, manager }
 }
 
+/** As `keeper`, with programs that close: an agent named x runs Codex, one program for each turn. */
+function perTurn(limits) {
+  const procs = {}, began = [], at = { most: 0 }
+  const manager = new M.AgentSessionManager({
+    command: '/claude', codex: { command: '/codex' }, env: {}, newSessionId: () => `s${Math.random()}`, interruptGraceMs: 2000, coalesceMs: 5, limits: () => limits,
+    runner: (spawn) => {
+      const id = spawn.cwd.slice(1), codex = spawn.command === '/codex', data = [], exits = [], p = procs[id] = { busy: false, usd: 0, cuts: 0 }
+      const begins = (said) => { p.busy = true; began.push(`${id}:${/m\d+/.exec(said)}`); at.most = Math.max(at.most, Object.values(procs).filter((q) => q.busy).length) }
+      const usage = { input_tokens: 1, output_tokens: 1 }
+      p.end = (usd = 0) => { p.busy = false; p.usd += usd; data.forEach((f) => f(`${JSON.stringify(codex ? { type: 'turn.completed', usage } : { type: 'result', subtype: 'success', is_error: false, total_cost_usd: p.usd, usage })}\n`)) }
+      p.exit = () => exits.forEach((f) => f({ code: 0, signal: null, stderr: '' }))
+      if (codex) begins(spawn.args.join(' '))
+      return { pid: 1, write: (l) => { if (JSON.parse(l).type === 'user') begins(l); else p.cuts += 1 }, onData: (f) => data.push(f), onExit: (f) => exits.push(f), kill() {} }
+    }
+  })
+  const send = (id, said) => { if (manager.get(id) === undefined) manager.create({ id, cwd: `/${id}`, backend: id === 'x' ? 'codex' : 'claude' }); return manager.send(id, said) }
+  return { manager, send, procs, began, at }
+}
+
 check('one-room.limits.3 with one agent allowed at a time, the room waits for one that works elsewhere, is not called stuck, and then goes on by itself', async () => {
   const main = keeper({ maxConcurrent: 1, budgetUsd: 0 })
   main.send('elsewhere', 'Something else', () => {})
@@ -116,5 +135,28 @@ check('one-room.limits.10 handed back while others fill the places, it waits its
   void manager.handBack('b'); await sleep(20)
   const early = began.join(); done('a'); await sleep(20)
   return { pass: early === 'a' && began.join() === 'a,b' && at.most === 1, early, began }
+})
+check('one-room.limits.13 an agent whose program runs once for each turn (Codex, Copilot) keeps its place until that program has closed, also when you close it in between', async () => {
+  const one = perTurn({ maxConcurrent: 2, budgetUsd: 0 })
+  for (const [p, t] of [['x', 'm1'], ['b', 'm2'], ['x', 'm3'], ['c', 'm4'], ['d', 'm5']]) { one.send(p, t); await sleep(2) }
+  one.procs.x.end(); one.procs.b.end(); one.procs.x.exit()
+  const two = perTurn({ maxConcurrent: 1, budgetUsd: 0 })
+  two.send('x', 'm1'); two.send('b', 'm2'); two.procs.x.end(); two.manager.dispose('x'); two.procs.x.exit(); await sleep(400)
+  return { pass: one.at.most === 2 && one.began.join() === 'x:m1,b:m2,c:m4,x:m3' && two.began.join() === 'x:m1,b:m2', most: one.at.most, one: one.began, two: two.began }
+})
+check('one-room.limits.14 taking back the first of two messages that wait does not leave the second one waiting for ever', async () => {
+  const { manager, send, procs, began } = perTurn({ maxConcurrent: 1, budgetUsd: 0 })
+  send('a', 'm1'); manager.create({ id: 'b', cwd: '/b' }); manager.takeOver('b'); send('b', 'm2'); send('b', 'm3'); await manager.handBack('b')
+  manager.removeQueued('b', manager.get('b').queue[0].turnId); procs.a.end(); await sleep(5)
+  return { pass: began.join() === 'a:m1,b:m3', began }
+})
+check('one-room.limits.15 closing an agent takes its spending with it: whoever waited for the budget begins, and the next time it is spent everybody is stopped again', async () => {
+  const { manager, send, procs, began } = perTurn({ maxConcurrent: 1, budgetUsd: 1 })
+  send('a', 'm1'); procs.a.end(0.6); send('b', 'm2'); send('c', 'm3'); procs.b.end(0.5)
+  const before = began.join(); manager.dispose('a'); await sleep(400)
+  const again = perTurn({ maxConcurrent: 0, budgetUsd: 1 })
+  again.send('a', 'm1'); again.procs.a.end(1); again.manager.dispose('a'); await sleep(400)
+  again.send('b', 'm2'); again.send('c', 'm3'); again.procs.b.end(1)
+  return { pass: before === 'a:m1,b:m2' && began.join() === 'a:m1,b:m2,c:m3' && again.procs.c.cuts === 1, before, began, cuts: again.procs.c.cuts }
 })
 void run()

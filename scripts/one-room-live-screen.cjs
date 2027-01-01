@@ -51,7 +51,7 @@ async function until(look, what, minutes = MINUTES) {
     await R.sleep(1500)
   }
 }
-const deciding = (id) => until(() => { const e = stored()?.handovers.find((h) => h.itemId === id)?.events.at(-1); if (e?.kind === 'blocked') throw new Error(`${id} stopped: ${e.why}`); return e?.kind === 'read' && e.clean }, `${id} read and found right`)
+const deciding = (id, reads = 1) => until(() => { const e = stored()?.handovers.find((h) => h.itemId === id)?.events.at(-1); if (e?.kind === 'blocked') throw new Error(`${id} stopped: ${e.why}`); return e?.kind === 'read' && e.clean && stored().handovers.find((h) => h.itemId === id).events.filter((x) => x.kind === 'read' && x.clean).length >= reads }, `${id} read and found right`)
 
 ;(async () => {
   await open()
@@ -66,7 +66,7 @@ const deciding = (id) => until(() => { const e = stored()?.handovers.find((h) =>
   await shot('floor'); await press('[data-room-card="live"] button'); await R.sleep(1500); await shot('room')
   await deciding('one'); await R.sleep(1500); await shot('decide')
   await press('.room button', 'Send back'); await app.page.send('Input.insertText', { text: SENT_BACK }); await press('.room button', 'Send it back')
-  await deciding('one'); await R.sleep(1500); await shot('decide-again')
+  await deciding('one', 2); await R.sleep(1500); await shot('decide-again')
   await press('.memory > button'); await shot('sheet'); await press('.z8-sheet button', 'Make it a rule'); await shot('ruled')
   await app.page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await app.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await R.sleep(700)
   await press('.room button', 'See the proof'); await R.sleep(2500); await shot('proof')
@@ -76,6 +76,9 @@ const deciding = (id) => until(() => { const e = stored()?.handovers.find((h) =>
   say('the rule:', JSON.stringify(room.memory)); say('said of it:', JSON.stringify(read.flatMap((e) => e.rules ?? [])))
   const branch = git('for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads').split('\n').find((b) => b !== '' && b !== 'main')
   console.log(git('diff', '--stat', `main...${branch}`)); console.log(git('show', `${branch}:README.md`)); console.log(git('log', '--oneline', 'main'))
+  const said = read.flatMap((e) => e.rules ?? []), shown = git('show', `${branch}:README.md`).includes('format(')
+  const good = room.memory.some((n) => n.by === 'you' && n.taught?.itemId === 'one') && said.length > 0 && said.every((r) => r.kept || read.some((e) => e.kind === 'fixed')) && shown
+  say(good ? 'PASS the rule was taught on the screen, was looked for in the next task, and its mistake was not made again' : 'FAIL', JSON.stringify({ said: said.length, shown }))
   console.log('      profile and repository:', userData)
-  await app.quit(); R.killTmux(SOCKET); process.exit(0)
+  await app.quit(); R.killTmux(SOCKET); process.exit(good ? 0 : 1)
 })().catch(async (e) => { console.error(e); if (app) { console.error(app.out().slice(-1500)); await app.kill() } R.killTmux(SOCKET); process.exit(1) })

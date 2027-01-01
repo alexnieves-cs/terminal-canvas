@@ -19,7 +19,17 @@ Nobody is served in the middle of another agent's turn end, where that agent is 
 the budget raised and more than one waiting, two began for one place (28 of 300 random runs). And once you raise the
 budget, reaching it again stops everybody again. It did so only the first time.
 
-A limit: when a usage window starts anew, the app hears of it from the next agent that works, not from the clock.
+Codex and Copilot run one program for each turn, and the program closes a moment after the turn ends. Until it has closed,
+that agent keeps its place, because its own next message goes out then. It counted as free, so three worked where two may;
+closing the panel in that moment started nobody (`takesAPlace`).
+
+Closing an agent takes its spending with it. If that makes room in the budget, whoever waited begins.
+
+Limits:
+- When a usage window starts anew, the app hears of it from the next agent that works, not from the clock.
+- A message you queued for the very agent that works still goes out when its turn reaches the budget. Everybody else waits.
+- Changing a message that waits puts it at the back of its agent's own line.
+- "Stop everybody" in a room takes back an order that only waits, so it does not stay in the conversation as never sent.
 
 ## A clashed file that was renamed
 
@@ -27,7 +37,7 @@ A file two sides changed, renamed with git's marks still in it, was not seen as 
 accept it. When a clashed file is no longer there, the files that are new since are looked at for the marks as well. Not by
 likeness: git calls a small file that was half settled another file.
 
-Two limits. A clashed file renamed over a file that was already there is not found this way. And with a clashed file deleted, a new file that is about such marks is taken for one. It asks; it does not accept.
+Three limits. A file moved with plain `mv`, which git was not told of, is not seen as a clash when the work already waits for your decision. A clashed file renamed over a file that was already there is not found this way. And with a clashed file deleted, a new file that is about such marks is taken for one. It asks; it does not accept.
 
 ## What you opened yourself
 
@@ -43,7 +53,8 @@ that is lane YO's (M1303). A panel you close stays in the list until it is taken
 
 Two reviewers of M1241 found that a clear answer with one more key beside it ("where", "evidence") was asked again. Now
 broken is broken whatever stands beside it, and kept is doubted only by a mark that says broken. Saying it under another
-name (`broken_rules`, "Rules"), in a list, or as a name with "is broken" behind it is asked about. Anything else beside the verdict (`tests_failed`, `failures`) is no mark against a rule.
+name (`broken_rules`, "Rules"), in a list, or as a name with "is broken" behind it is asked about. Anything else beside the verdict (`tests_failed`, `failures`) is no mark against a rule. Sentences are read the same way: "fails without the fix" says how somebody looked,
+and "no violations" is not a violation.
 
 ## Checks
 

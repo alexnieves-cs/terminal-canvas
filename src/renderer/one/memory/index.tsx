@@ -52,7 +52,10 @@ function Memory({ engine, room, rooms, name, title, onClose }: Props & { onClose
   const shared = { act, busy, roomId: room.id }
   return (
     <Sheet title="What this room has learned" modal onClose={onClose} actions={did === null ? undefined : <LeadLine onUndo={() => { void run(takeBack(engine, did.move), null) }}>{did.said}</LeadLine>}>
-      <div className="memory__all" ref={body} tabIndex={-1}>
+      <div className="memory__all" ref={body} tabIndex={-1} onClickCapture={(e) => {
+        // What you press can go, and what comes up in its place is under the second half of a double click.
+        if (e.detail > 1 && (e.target as Element).closest('button') !== null) { e.preventDefault(); e.stopPropagation() }
+      }}>
         {problem !== null && <p className="memory__problem" role="alert">{problem}</p>}
         {offers.length > 0 && <section aria-label="Could be a rule"><h3>Could be a rule</h3><ul>{offers.map((s) => <Offer key={s.key} {...shared} s={s} why={offered(s, who)} />)}</ul></section>}
         <section aria-label="Rules">
@@ -133,7 +136,7 @@ function Rule({ note, life, who, act, busy, roomId, onGone }: Row & { note: Room
       {life.idle && <div className="memory__idle"><span>Nobody has needed this for a month. Is it still a rule?</span><Button disabled={busy} onClick={() => { void act({ kind: 'keep', roomId, noteId: note.id }, 'It stays.') }}>It stays</Button><Button disabled={busy} onClick={remove}>Remove it</Button></div>}
       <div className="memory__acts">
         <Button look="quiet" disabled={busy} onClick={() => { from.current = note.text; setText(note.text) }}>Change</Button>
-        <Button look="quiet" disabled={busy} onClick={(e) => { if (e.detail > 1) return; void act({ kind: 'share', roomId, noteId: note.id, on: note.everywhere !== true }, note.everywhere === true ? 'Only this room has it now.' : 'Every room has it now.') }}>{note.everywhere === true ? 'Only for this room' : 'For every room too'}</Button>
+        <Button look="quiet" disabled={busy} onClick={() => { void act({ kind: 'share', roomId, noteId: note.id, on: note.everywhere !== true }, note.everywhere === true ? 'Only this room has it now.' : 'Every room has it now.') }}>{note.everywhere === true ? 'Only for this room' : 'For every room too'}</Button>
         {!life.idle && <Button look="quiet" disabled={busy} onClick={remove}>Remove</Button>}
         {note.everywhere === true && <small>Every room has it.</small>}
       </div>

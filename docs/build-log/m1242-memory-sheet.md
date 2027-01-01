@@ -24,6 +24,7 @@ Everything you do there can be taken back once from the foot of the sheet.
 
 - **Somebody else can change a rule while you write.** The sheet then says what it says now, or that it was removed, and
   gives your words back.
+- **A double click is one press.** What you remove goes, and the next rule comes up under the pointer.
 
 ## Limits
 
