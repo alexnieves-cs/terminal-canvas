@@ -284,7 +284,9 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       const m = t.marks[i] as Mark
       if ('blob' in m.to) {
         const said = text(m.to.blob)
-        const { brought } = m.to, kept = same(was, said) || plainer(was, said)
+        // A picture is known by which one it is, and not by what is in it.
+        const { brought } = m.to, { to: had } = t.marks[i - 1] ?? m, other = brought === undefined && said !== null && 'not' in said && 'blob' in had && had.blob !== null && had.blob !== m.to.blob
+        const kept = !other && (same(was, said) || plainer(was, said))
         if (i > 0 && kept && brought !== undefined && [was, text(brought.was), text(brought.is)].every(readable) && !joined(said, said, text(brought.was), text(brought.is))) hole(t, m, i, since)
         if (i > 0 && !kept) {
           // Typed in the same second as the commit, and after it: git has the file before those.
@@ -371,7 +373,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       const there = broughtAt(name, order)
       if (there === null || there.brought.was === null || there.brought.is !== null || there.blob !== null) continue
       if (!joined(play(t, there.i - 1), text(here.blob), text(there.brought.was), text(here.brought.is))) continue
-      for (const p of [path, name]) { paths.delete(p); const own = tracks.get(p) as Track; own.doubt = own.doubt.filter((d) => d.to !== order) }
+      for (const p of [path, name]) { paths.delete(p); if (blind.has(order)) blind.set(order, (blind.get(order) as string[]).filter((b) => b !== p)); const own = tracks.get(p) as Track; own.doubt = own.doubt.filter((d) => d.to !== order) }
       if (paths.size === 0) holes.delete(order)
       break
     }
@@ -387,7 +389,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
   return {
     paths: [...tracks.keys()].sort(),
     moments,
-    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort(), ...(nowOrder === Math.ceil(order) ? { now: true as const } : {}), ...(blind.has(order) ? { blind: blind.get(order) as string[] } : {}) })),
+    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort(), ...(nowOrder === Math.ceil(order) ? { now: true as const } : {}), ...((blind.get(order)?.length ?? 0) > 0 ? { blind: blind.get(order) as string[] } : {}) })),
     stood(path, order) {
       const t = tracks.get(path)
       if (t === undefined) return null
@@ -431,8 +433,9 @@ function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
   const o = of(ours), i = of(bare === null ? is : { text: bare }), w = of(was), t = of(theirs)
   if (o === null || i === null || w === null || t === null) return false
   const often = (m: Map<string, number[]>, l: string): number => m.get(l)?.length ?? 0
-  // Both may have put the same line in, and then it is there once. One that only one of them put in has to be there.
-  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(Math.max(a, b), both) && often(i, l) <= (clash ? a + b : Math.max(a, b, both)) })
+  // Both may have put the same line in, and then it is there once. One that only one of them put in has to be there. Of a line that stood
+  // there before, as a blank one or a lone bracket does, git may take the two for one place, and nobody can say which of them went.
+  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= (often(w, l) === 0 ? Math.max(a, b) : Math.min(a, b, both)) && often(i, l) <= (clash ? a + b : Math.max(a, b, both)) })
   // By the lines that stand once in each of the two.
   const inOrder = (a: Map<string, number[]>, b: Map<string, number[]>): boolean => { let last = -1; for (const [l, at] of a) { const to = b.get(l); if (at.length !== 1 || to?.length !== 1) continue; if ((to[0] as number) < last) return false; last = to[0] as number } return true }
   return counted && (inOrder(i, o) || !inOrder(w, t)) && (inOrder(i, t) || !inOrder(w, o))

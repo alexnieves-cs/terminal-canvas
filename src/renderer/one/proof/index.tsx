@@ -1,5 +1,5 @@
 import { outward } from '@shared/outward'
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { ROOM_TEXT_MAX, standingEvents, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
 import type { PersistedWorkItem } from '@shared/work-items'
@@ -54,6 +54,19 @@ function Level(props: Omit<ComponentProps<typeof Sheet>, 'className'>): JSX.Elem
 const NO_ROOMS: readonly Room[] = []
 /** Longer than a double click, shorter than reading the sentence. */
 const READ_MS = 600
+/** Whether what stands there has been there long enough to be read. It is drawn from the same answer the press gets, so a button that looks ready is. */
+function useRead(what: string | null): boolean {
+  const [read, setRead] = useState<string | null>(null)
+  useEffect(() => {
+    setRead(null)
+    if (what === null) return undefined
+    const late = setTimeout(() => setRead(what), READ_MS)
+    return () => clearTimeout(late)
+  }, [what])
+  return what !== null && read === what
+}
+/** Not ready yet: it fills up, and keeps the keyboard, which a button that is off would lose. */
+const filling = (ready: boolean): { 'aria-disabled'?: true; 'data-proof-filling'?: true; style?: CSSProperties } => (ready ? {} : { 'aria-disabled': true, 'data-proof-filling': true, style: { animationDuration: `${READ_MS}ms` } })
 /** Long enough to see that it was accepted. */
 const OUT_MS = 700
 /** What you had typed to send back, by task, for when the sheet closes under it. */
@@ -110,11 +123,9 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   resting.current = shown
   // The button that confirms stands where the first one was. A second press that was already on its way has not read the plan.
   const planned = accept.armed !== null && offer.offer && !accepted
-  // Taken while drawing: an effect can run after the second press. A plan that came on the way here can be read from when it is here.
-  const readable = planned && shown
-  const drawn = useRef({ readable, at: 0 })
-  if (drawn.current.readable !== readable) drawn.current = { readable, at: performance.now() }
-  const confirm = (): void => { if (readable && performance.now() - drawn.current.at > READ_MS) accept.confirm() }
+  // A plan that came on the way here can be read from when it is here.
+  const ready = useRead(planned && shown ? 'plan' : null)
+  const confirm = (): void => { if (ready) accept.confirm() }
   // Dropped, or accepted by the rule, while the plan was open.
   useEffect(() => { if (accept.armed !== null && !planned) accept.cancel() }, [accept.armed !== null, planned]) // eslint-disable-line react-hooks/exhaustive-deps
   const main = useRef<HTMLButtonElement>(null)
@@ -132,8 +143,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   const next = landed === null || room === undefined ? null : nextIn(engine, rooms, room.id, item.id)
   // It comes in where another button was, and a press meant for that one has not read it.
   const showing = accepted && next !== null ? next.itemId : null
-  const offered = useRef({ id: showing, at: 0 })
-  if (offered.current.id !== showing) offered.current = { id: showing, at: performance.now() }
+  const offered = useRead(shown ? showing : null)
   const [stay, setStay] = useState(false)
   const out = useRef(close)
   out.current = close
@@ -168,14 +178,14 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
         <>
           <p className="proof__note" data-proof-plan>{accept.armed}{accept.behind === null ? '' : ` ${accept.behind} has commits this was never checked with, so nothing has checked the two together.`}{offer.offer && offer.anyway ? ` ${open === 1 ? 'One thing listed above is' : `${open} things listed above are`} still unproven.` : ''}</p>
           <Button big disabled={accept.busy} onClick={accept.cancel}>Cancel</Button>
-          <Button big ref={main} look={anyway ? 'soft' : 'main'} data-proof-confirm={anyway ? 'anyway' : 'proven'} disabled={accept.busy} onKeyDown={once} onClick={confirm}>{accept.busy ? 'Accepting…' : anyway ? 'Accept anyway' : 'Accept'}</Button>
+          <Button big ref={main} look={anyway ? 'soft' : 'main'} data-proof-confirm={anyway ? 'anyway' : 'proven'} disabled={accept.busy} {...filling(ready || accept.busy)} onKeyDown={once} onClick={confirm}>{accept.busy ? 'Accepting…' : anyway ? 'Accept anyway' : 'Accept'}</Button>
         </>
       ) : (
         <>
           {!accepted && !offer.offer && note === null && <p className="proof__note">Accept is off: {offer.reason}.</p>}
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
           <Button big ref={accepted && next === null ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
-          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (performance.now() - offered.current.at > READ_MS) openNext(next.itemId) }}>Next: {outward(next.title, 'a title').text}</Button>}
+          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} {...filling(offered)} onKeyDown={once} onClick={() => { if (offered) openNext(next.itemId) }}>Next: {outward(next.title, 'a title').text}</Button>}
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
           {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}

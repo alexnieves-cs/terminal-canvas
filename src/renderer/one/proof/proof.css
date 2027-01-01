@@ -48,6 +48,10 @@
 [data-eight] .proof__trust [data-sign="add"] { color: var(--z-done-ink); }
 [data-eight] .proof__trust [data-sign="del"] { color: var(--z-fail-ink); }
 [data-eight] .proof__next { min-width: 0; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A press that comes before it could be read does not count, and it shows that until it does. With Reduce Motion it is only pale until then. */
+[data-eight] .z8-btn.z8-btn.z8-btn[data-proof-filling] { background: linear-gradient(var(--z-tone-2), var(--z-tone-2)) no-repeat 0 0 / 0 100% var(--z-tone); color: var(--z-ink-2); transition: none; }
+@media (prefers-reduced-motion: no-preference) { [data-eight] .z8-btn.z8-btn.z8-btn[data-proof-filling] { animation: proof-fill 600ms linear both; } }
+@keyframes proof-fill { to { background-size: 100% 100%; } }
 [data-eight] .proof__standing { margin: 0 0 var(--z-2); font-weight: 500; color: var(--z-proof-ink); }
 [data-eight] .proof .rule-note { margin: 0 0 var(--z-4); padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-tone); font-size: var(--z-fs-ui); }
 [data-eight] .proof__note { flex: 1 1 260px; margin: 0; color: var(--z-ink-2); font-size: var(--z-fs-ui); text-wrap: pretty; }

@@ -266,6 +266,17 @@ async function main() {
   const odd2 = '<<<<<<< a\n=======\n'.repeat(20_000), gitOf = (blobs) => ({ base: '', tip: '', squashed: false, folders: [], files: { a: 'w' }, apart: [], commits: [{ sha: 'x', at: 1, files: { a: 'i' }, base: { a: 't' } }], blobs }), began2 = Date.now()
   T.historyOf(gitOf({ w: { text: 'w\n' }, t: { text: `t\n${odd2}` }, i: { text: `${odd2}i\n` } }), [{ at: 0, path: 'a', how: { whole: 'o\n' } }], (p) => p)
   ok('one-replay-history.clash.4 a file full of marks that never end does not hold up the page', Date.now() - began2 < 500, `${Date.now() - began2} ms`)
+  const holesOf9 = (began, commits, blobs, typed = []) => T.historyOf({ base: '', tip: '', squashed: false, folders: [], files: began, apart: [], commits: commits.map((c, i) => ({ sha: `c${i}`, at: (i + 1) * 1000, ...c })), blobs }, typed, (p) => p).holes.map((q) => [q.paths, q.blind ?? []])
+  const lines9 = (...l) => ({ text: l.join('\n') + '\n' })
+  const twice9 = [['}', '}'], ['', '']].map(([gone, put]) => holesOf9({ a: 'w' }, [{ files: { a: 'i' }, base: { a: 't' } }], { w: lines9('f', gone, 'g', 'h'), t: lines9('f', gone, 'g', put, 'h'), i: lines9('f', 'g', put, 'h') }, [{ at: 0, path: 'a', how: { whole: lines9('f', 'g', put, 'h').text } }]))
+  ok('one-replay-history.land.8 a bracket that one side took out and both put in somewhere else is no hole', say(twice9) === '[[],[]]', say(twice9))
+  const pic9 = { not: 'binary' }, pics9 = [holesOf9({ p: '1' }, [{ files: { p: '2' } }], { 1: pic9, 2: pic9 }), holesOf9({ p: '1' }, [{ files: {} }], { 1: pic9 }), holesOf9({ p: '1' }, [{ files: { p: '2' }, base: { p: '2' } }], { 1: pic9, 2: pic9 })]
+  ok('one-replay-history.picture.1 a picture that something put another one in place of is a hole, and one that the other branch brought is not', say(pics9) === '[[[["p"],[]]],[],[]]', say(pics9))
+  const half9 = holesOf9({ old: 'w', new: null, x: 'w' }, [{ files: { old: null, new: 'i', x: 'z' }, base: { old: null, new: 'w', x: 'v' } }], { w: lines9('1', '2'), v: lines9('1', '2', 'theirs'), i: lines9('one', '2'), z: lines9('by hand') }, [{ at: 0, path: 'old', how: null }, { at: 1, path: 'old', how: { whole: 'one\n2\n' } }])
+  ok('one-replay-history.rename.2 a renamed file is not named for a hole that is in another one', say(half9) === '[[["x"],[]]]', say(half9))
+  const all9 = room('all there', { 'a.ts': '1\n2\n' }); all9.edit('a.ts', '2', 'two'); all9.commit(); all9.put(all9.root, 'a.ts', '1\ntwo\n'); all9.put(all9.root, 'z.ts', 'theirs\n'); all9.g(all9.root, 'add', '-A'); all9.g(all9.root, 'commit', '-qm', 'squashed'); clock += 5000; all9.g(all9.lane, 'rebase', '-q', 'main')
+  const there9 = await all9.read({ from: all9.g(all9.lane, 'rev-parse', 'HEAD') }), ends9 = [there9.h.stood('a.ts', there9.h.moments.length - 1)?.text, there9.h.holes, there9.h.paths]
+  ok('one-replay-history.land.9 a change that the other branch has all of already ends as it stands there', say(ends9) === say(['1\ntwo\n', [], ['a.ts']]), say(ends9))
   const long = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n') + '\n', renamed = []
   for (const how of ['merge', 'rebase', 'by hand']) {
     const rn = room(`renamed ${how}`, { 'a.ts': long }); rn.edit('a.ts', 'line 3', 'LINE 3'); rn.commit(); rn.g(rn.root, 'mv', 'a.ts', 'b.ts'); rn.g(rn.root, 'commit', '-qam', 'theirs'); const on2 = rn.g(rn.root, 'rev-parse', 'HEAD'); clock += 5000

@@ -255,10 +255,12 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
     if (end.squashed) commits.splice(0, commits.length - 1)
     // Put on top of the other branch as that moved on. What is there up to where the last change was counted from is not ours, and of
     // our own commits, written again together, only the last says what the folder held then.
-    let onto: string | undefined = end.squashed ? commits[0]?.parents[0] : undefined
+    let onto: string | undefined = end.squashed ? commits[0]?.parents[0] : undefined, theirs = false
     const under = req.from === undefined || req.from === base ? -1 : commits.findIndex((c) => c.sha === req.from)
     if (!end.squashed && under !== -1) {
-      commits.splice(0, under + 1)
+      // Nothing of ours may be left on top, when the other branch has all of it already: then where that stood is all there is to say.
+      theirs = under === commits.length - 1
+      commits.splice(0, theirs ? under : under + 1)
       let last = 0
       while (commits[last]?.moved === true && commits[last + 1]?.moved === true) last++
       commits.splice(0, last)
@@ -267,8 +269,8 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
 
     // The files of THIS change. What a merge brought in is somebody else's, unless the work has that file too.
     const ours = new Set<string>()
-    for (const c of commits) if (c.parents.length < 2) for (const p of Object.keys(c.files)) ours.add(p)
-    const merges = new Set(commits.filter((c) => c.parents.length > 1).map((c) => c.sha))
+    for (const c of commits) if (c.parents.length < 2 && !theirs) for (const p of Object.keys(c.files)) ours.add(p)
+    const merges = new Set(commits.filter((c) => c.parents.length > 1 && !theirs).map((c) => c.sha))
     if (merges.size > 0) {
       const both = await deps.run(['-C', root, 'diff-tree', '--stdin', '-c', '-r', '-z', '--name-only'], { input: `${[...merges].join('\n')}\n` })
       if (!both.ok) return gone('Git could not read a merge it was made with.')
