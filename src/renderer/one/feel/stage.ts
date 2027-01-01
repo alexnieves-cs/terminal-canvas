@@ -84,12 +84,14 @@ export class FeelStage {
     if (this.here.childElementCount === 0) this.by.clear()
     this.saying = []
     let elsewhere = 0
+    const spoken = new Set<string>()
     gesture.glances.forEach(({ moment, more }) => {
       const at = this.anchor(place, moment), told = tell(moment, more), tone = toneOf(moment)
       // One pill for what happened out of sight. The lead's list and the floor have the rest.
       if (at === null && (elsewhere += 1) > 1) return
       if (at !== null) this.mark(moment.kind, tone, at, still)
       else this.edge(tone, moment.kind === 'needs-you', still)
+      if (at?.clear !== null) spoken.add(moment.roomId)
       if (at?.clear !== null) this.say(told, tone, at?.clear ?? null, still, at?.round === true && at.clear === at.box)
       if (moment === gesture.main) this.wave(moment, at?.box ?? null)
     })
@@ -99,7 +101,7 @@ export class FeelStage {
       const at = this.anchor(place, m)
       if (at === null) continue
       this.mark('handed', toneOf(m), at, true)
-      if (!gesture.glances.some((g) => g.moment.roomId === m.roomId)) this.say(tell(m, 0), toneOf(m), at.clear, true, at.round && at.clear === at.box)
+      if (!spoken.has(m.roomId)) this.say(tell(m, 0), toneOf(m), at.clear, true, at.round && at.clear === at.box)
     }
   }
 

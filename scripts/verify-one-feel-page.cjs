@@ -47,7 +47,9 @@ app.whenReady().then(async () => {
   // Somebody who is in the room when work is brought to them.
   const brought = (async () => {
     await near.js(`[...document.querySelectorAll('[data-room-card] button')].find((b) => /Faster photos/.test(b.closest('[data-room-card]').textContent)).click()`)
-    await near.until(`document.querySelector('.one').dataset.level === 'room' && seen.some((s) => s.what === 'ring' && s.mark === 'need')`, 'work brought to somebody in the room')
+    await near.until(`document.querySelector('.one').dataset.level === 'room' && document.querySelector('.one-stage[data-moving]') === null`, 'the room, before anything is brought')
+    await near.js('seen.length = 0')
+    await near.until(`seen.some((s) => s.what === 'ring' && s.mark === 'need')`, 'work brought to somebody in the room')
     await sleep(400)
     return near.js(`const q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2].map(Math.round) }; return { ring: q(document.querySelector('.one-feel__ring[data-mark="need"]')), card: q(document.querySelector('.one-layer[data-here] [data-proof-of]')), said: seen.filter((s) => s.what === 'said' && s.mark === 'need').map((s) => s.words) }`)
   })()
