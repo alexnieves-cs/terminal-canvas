@@ -32,3 +32,5 @@
 
 /* Everything at once: beside the way to each level, and only where there is something to set. */
 [data-eight] .zd-all { position: absolute; top: var(--z-2); left: 88px; z-index: 20; -webkit-app-region: no-drag; }
+/* M1402. Settings moves in here when the window is narrow (settings.css). Each thing still has its own marks. */
+@media (max-width: 1000px) { [data-eight] .zd-all { display: none; } }

@@ -24,4 +24,8 @@ const room = { level: 'room', roomId: 'r' }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 ok('one.out.1 a screen and a proof step out to their own room, and a room to the floor',
   same(outOf({ level: 'screen', roomId: 'r', panelId: 'p' }), room) && same(outOf({ level: 'proof', roomId: 'r', itemId: 'i' }), room) && same(outOf(room), { level: 'floor' }) && same(outOf({ level: 'floor' }), { level: 'floor' }))
+
+const frame = readFileSync(join(ROOT, 'src/renderer/one/OneZoom.tsx'), 'utf8'), extras = readFileSync(join(ROOT, 'src/renderer/one/extras.tsx'), 'utf8')
+ok('one.depth.1 the control for how much you see is mounted, and every level in a room says which room it is, without which it never shows',
+  /<DepthPart \{\.\.\.props\} \/>/.test(extras) && /<DepthRoom id=\{p\.roomId\}>\{part\}<\/DepthRoom>/.test(frame))
 process.exit(failed ? 1 : 0)
