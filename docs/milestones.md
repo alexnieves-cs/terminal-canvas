@@ -703,6 +703,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1401 | The places that shorten a text take the keys out of it first. [Log](build-log/m1401-scrub-first.md). | ✅ done |
 | M1402 | One control sets how much you see of what an agent did, and its room remembers it. [Log](build-log/m1402-depth-everywhere.md). | ✅ done |
 | M1403 | A notification about a terminal you keep in a room opens it there. [Log](build-log/m1403-show-yours.md). | ✅ done |
+| M1404 | What counts as touching a terminal that was shown from outside. [Log](build-log/m1404-touched.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
