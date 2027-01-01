@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type K
 import { AgentShape, Headline, isStill, type GroundLight } from '@renderer/eight'
 import type { Room } from '@shared/rooms'
 import { stepFrom, type FloorPlan } from '../camera/levels'
+import { floorStands } from '@renderer/canvas/one-first'
 import type { Place } from '../contract'
 import { crossings, NOBODY, roomSentence, says, UNKNOWN_AGENT, type FloorAgent, type FloorRoom, type Outside } from './facts'
 import './floor.css'
@@ -79,7 +80,7 @@ export default function Floor({ floor, outside, unread, rooms, plan, shown, go, 
   const [at, setAt] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
   // M1275. When the rooms were first there to be seen, for scripts/bench-one-open.cjs. One mark for the life of the page.
-  useEffect(() => { if (floor !== null && performance.getEntriesByName('one:floor').length === 0) requestAnimationFrame(() => { performance.mark('one:floor') }) }, [floor])
+  useEffect(() => { if ((floor !== null || unread !== null) && performance.getEntriesByName('one:floor').length === 0) requestAnimationFrame(() => { performance.mark('one:floor'); floorStands() }) }, [floor, unread])
   if (floor === null) return <div className="one-floor__empty">{unread === null ? <p>Reading the rooms</p> : <p role="alert">The rooms could not be read. {unread}</p>}</div>
   if (floor.length === 0) return <div className="one-floor__empty"><Headline sub={outside.needs.length === 0 ? 'A room is a team of agents with one goal.' : elsewhere(outside)}>No rooms yet.</Headline></div>
   const top = headline(floor, new Date().getHours(), outside)

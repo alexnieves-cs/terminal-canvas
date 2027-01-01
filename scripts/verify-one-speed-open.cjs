@@ -17,8 +17,12 @@ async function sizes() {
   const machine = W.cleanMachine('one-speed-open'), { userData, repo } = machine, socket = `tc-open-${process.pid}`
   const launch = () => R.launchApp({ userData, socket, env: W.walkEnv(machine, { TC_FULL: '1', SHELL: '/bin/bash', LANG: 'C.UTF-8' }) })
   const read = () => execFileSync('tmux', ['-L', socket, 'list-panes', '-a', '-F', '#{session_name} #{pane_width}x#{pane_height}'], { encoding: 'utf8' }).trim().split('\n').sort().join(', ')
+  // When the splash left, by the page's clock, and how long after there was a floor. Only a real launch plays it, and none does under Reduce Motion.
+  const splash = () => app.js(`new Promise((r) => { const q = '.startup-splash', look = () => { const s = document.querySelector(q), f = performance.getEntriesByName('one:floor')[0]?.startTime; if (s !== null) { window.__splash ??= performance.now(); if (f !== undefined) window.__through ??= getComputedStyle(s).pointerEvents } if (s === null && (window.__splash !== undefined || performance.now() > 6000)) r({ seen: window.__splash !== undefined, gone: performance.now(), floor: f, through: window.__through }); else setTimeout(look, 8) }; look() })`)
   let app = launch()
   try {
+    await app.attach()
+    const old = await splash()
     await app.ready()
     await R.openPanels(app, 2, 15000, [repo, repo])
     await R.sleep(800)
@@ -28,12 +32,14 @@ async function sizes() {
     await app.kill()
     app = launch()
     await app.attach()
+    const now = await splash()
     const open = await R.waitUntil(() => app.js(`document.querySelector('.one') !== null`).catch(() => false), 15000, 100)
     // Until a terminal is taken up again it has its old size whatever the window does.
     const again = await R.waitUntil(async () => execFileSync('tmux', ['-L', socket, 'list-clients', '-F', '#{client_session}'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length === 2, 15000, 100)
     await R.sleep(1500)
     const after = read()
     ok('one-speed.open.1 terminals that ran on are taken up again at the size they had, under a floor nobody has left', open === true && again === true && before.split(', ').length === 2 && !/ [0-9]x/.test(before) && after === before, say({ before, after, again }))
+    ok('one-speed.open.3 the startup splash leaves as soon as there is a floor, lets a press through to it, and without the new window plays to its end', old.seen && now.seen && now.gone - now.floor < 700 && now.through === 'none' && old.floor === undefined && old.gone > 2800, say({ old, now }))
   } finally { await app.kill().catch(() => {}); R.killTmux?.(socket); R.cleanup(userData, socket) }
 }
 

@@ -11,6 +11,7 @@ import {
   ghostLayout, restoreLines, splashShouldLeave, RESTORE_SKIP_HINT, RESTORE_TAGLINE,
   type GhostRect, type RestoreFacts
 } from './splash'
+import { whenFloorStands } from './one-first'
 import { Onboarding, type OnboardingProps } from '../onboarding/Onboarding'
 import { BlankCanvas } from '../shell/EmptyState'
 
@@ -75,9 +76,12 @@ export function StartupSplash({ mode, rects, viewport, onDone }: {
     const ro = new ResizeObserver(resize)
     ro.observe(cv)
     const skip = (): void => { if (skipAt === null) skipAt = performance.now() }
+    // M1277. Over the One zoom window it leaves when the floor stands, and from then on takes nothing meant for the floor.
+    let given = false
+    const forget = whenFloorStands(() => { given = true; cv.style.pointerEvents = 'none'; skip() })
     const skipKey = (e: KeyboardEvent): void => {
       skip()
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (given || e.metaKey || e.ctrlKey || e.altKey) return
       e.preventDefault()
       e.stopImmediatePropagation()
     }
@@ -107,6 +111,7 @@ export function StartupSplash({ mode, rects, viewport, onDone }: {
     return () => {
       done = true
       cancelAnimationFrame(raf)
+      forget()
       ro.disconnect()
       window.removeEventListener('keydown', skipKey, keyOpts)
       window.removeEventListener('pointerdown', skip, opts)
