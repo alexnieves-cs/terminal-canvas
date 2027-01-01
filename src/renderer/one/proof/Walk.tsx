@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } fr
 import { sinceStartWords } from '@shared/replay'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import { AgentShape, Button, IconButton, useStill } from '@renderer/eight'
+import { browsedWords } from './browse'
 import { FileSheet } from './FileSheet'
 import { agentIn, eventWords } from './hops'
+import { Page } from './Page'
 import { quoted, type NameOf } from './Story'
 import { opensAt, outputOf, safe, trackOf, type Step } from './steps'
 import { breaksOf, comparedWith, filesAt, paceOf, partOf } from './stops'
@@ -85,6 +87,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
       </div>
       <Stop key={made.history === null ? at : undefined} made={made} at={at} nameOf={nameOf} pinned={pinned} setPinned={pin} calm={dragged || still} go={pressTo} breaks={breaks} />
       {at === last && <More n={made.more} />}
+      {at === last && made.unbrowsed !== null && <p className="proof-walk__why">{made.unbrowsed === 'unread' ? 'What was done in a browser could not be read just now, so it is not shown.' : 'Only the newest steps in a browser are kept here. There may have been more before them.'}</p>}
       <div className="proof-walk__foot">
         <IconButton label={still ? 'Next step' : playing ? 'Pause' : 'Play it back'} onClick={play}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d={playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : still ? 'M6 5.2v13.6L15.500 12zM16 5h2.600v14H16z' : 'M8 5.2v13.6L19 12z'} /></svg>
@@ -107,6 +110,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
 function sentence(s: Step, made: Made, nameOf: NameOf): string {
   if (s.kind === 'edit') return `${nameOf(s.agent)} changed ${some(s.made.length === 0 ? [s.path] : s.made.map((t) => made.relative(t.path) ?? t.path))}`
   if (s.kind === 'run') return `${nameOf(s.agent)} ran a command${s.failed ? ', and it failed' : ''}`
+  if (s.kind === 'browse') return `${nameOf(s.agent)} ${quoted(browsedWords(s.did))}`
   if (s.kind === 'hole') return s.blind?.length === s.paths.length ? `${some(s.paths)} changed, and the text of it was not recorded` : `${some(s.paths)} changed, and the record does not say how`
   const agent = agentIn(s.event), { did } = eventWords(s.event)
   return agent === undefined ? quoted(did) : `${nameOf(agent)} ${did}`
@@ -176,6 +180,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
   // A command's end is where it says how it went.
   useEffect(() => { const el = box.current; if (el !== null && step.kind === 'run') el.scrollTop = el.scrollHeight }, [step])
   if (step.kind === 'run') return <pre className="proof-walk__log" ref={box} tabIndex={0} aria-label="What it ran"><b>$ {safe(step.command)}</b>{'\n'}{outputOf(step.output)}</pre>
+  if (step.kind === 'browse') return <Page key={at} step={step} ahead={made.steps.slice(at + 1, at + 12).find((s) => s.kind === 'browse' && s.did.picture !== undefined)} />
   if (step.kind === 'edit') {
     if (step.lines.length === 0) return <div className="proof-walk__event" tabIndex={0}><p>The record has the name of the file and not what was typed in it.</p></div>
     return (

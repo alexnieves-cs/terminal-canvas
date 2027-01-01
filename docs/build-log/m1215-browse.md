@@ -1,0 +1,19 @@
+# M1215: what an agent did in its browser is a step of the slider
+
+Lane YR. Each page an agent opened, and each thing it pressed or typed there, is a stop on the proof's slider, with the picture
+the app took right after. Press the picture to see it larger.
+
+- **The rows are main's** (`actRow`, M1201, lane YB): what was done is told by the app that saw it, never by the agent.
+  `one/proof/browse.ts` reads them. Each agent's browser is one run of the record (`browser:<panelId>`), so it is asked for
+  by that run and the 200 rows the record gives at once hold nothing else. When the work began before the oldest of them,
+  the last stop says that there may have been more.
+- **Once each.** The same press is also in the conversation, as `tc browser click e1` or as the MCP tool. The two are one step
+  when the row falls between the asking and the answer: the app's words on top, what the agent was told below. A shell line that
+  does more than ask the browser stays a command of its own.
+- **A refusal is never told as done.** Main writes "Tried to open" and the reason, and the step says "and could not".
+- **Reading a page leaves no row**, so that step comes from the conversation.
+- **The picture passes no scrubber.** A scrubber reads text and not pixels. It is shown in this window only, through `image.read`,
+  and the proof file does not hold it. All of the text goes through `safe`, and an address is text, never a link.
+- Main keeps an agent's newest 200 pictures. For an older one the step says that it is no longer there.
+
+Look at it at `/one-proof/?scene=browser` in `npm run dev:web`. Checks: `scripts/verify-one-replay-browse.cjs`.
