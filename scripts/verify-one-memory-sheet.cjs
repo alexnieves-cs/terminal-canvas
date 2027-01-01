@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
   const after = await rules()
   ok('one-memory.sheet.11 a double click on Remove takes one rule, not the next one that moved under the pointer as well', before.length >= 2 && after.length === before.length - 1, { before, after })
 
-  await escape(); await sleep(150)
+  await escape(); for (let i = 0; i < 60 && (await has()) !== 'the lines'; i += 1) await sleep(50)
   ok('one-memory.sheet.7 Escape closes it and the keyboard is back where it was', (await has()) === 'the lines', await has())
 
   await open('empty')

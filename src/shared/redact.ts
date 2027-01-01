@@ -185,7 +185,7 @@ function signInEnd(text: string, from: number): number {
 
 /** M1405. `Authorization: Basic …` is a name and a password that anybody can read. */
 function basics(text: string): Cut[] {
-  const cuts: Cut[] = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, 'y'), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=-])`, 'y')
+  const cuts: Cut[] = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, 'y'), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=.:-])`, 'y')
   for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
     const from = leads.lastIndex
     let to = signInEnd(text, from)

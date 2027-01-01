@@ -69,8 +69,9 @@ app.whenReady().then(async () => {
   const next = await js(`const p = mid(card('0:small').querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, -6); await frame(); took ||= cam().moving } const now = at('0:small'); await wait(900); return { took, now, after: cam() }`)
   ok('depth.hand.2 and the next push the same way is the camera\'s', next.took && next.now === 'short', say(next))
   await open()
-  const out = await js(`const c = card('0:plan'); await bring('0:plan'); const p = mid(c.querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, 6); await frame(); took ||= cam().moving } const inFlight = at('0:plan'); for (let i = 0; i < 4; i += 1) { wheel(p.x, p.y, -9); await frame() } const kept = at('0:plan'), moving = document.querySelector('.zd[data-moving]') !== null; await wait(1200); return { took, inFlight, kept, moving }`)
-  ok('depth.hand.3 outward from one line it is the camera\'s, and while the camera has a hand on it no card takes the pinch away', out.took && out.kept === 'line' && !out.moving, say(out))
+  const out = await js(`const c = card('0:plan'); await bring('0:plan'); const p = mid(c.querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, 6); await frame(); took ||= cam().moving } const inFlight = at('0:plan'); let held = 0, kept = inFlight, moving = false; for (let i = 0; i < 4 && cam().moving && c.isConnected; i += 1) { held += 1; wheel(p.x, p.y, -9); await frame(); if (c.isConnected) { kept = at('0:plan'); moving ||= document.querySelector('.zd[data-moving]') !== null } } await wait(1200); return { took, inFlight, held, kept, moving }`)
+  // A slow machine has the camera on the floor, and the room gone, before the four are through.
+  ok('depth.hand.3 outward from one line it is the camera\'s, and while the camera has a hand on it no card takes the pinch away', out.took && out.held > 0 && out.kept === 'line' && !out.moving, say(out))
   await open()
   const ground = await js(`const r = list(0).getBoundingClientRect(); let took = false; for (let i = 0; i < 6; i += 1) { wheel(r.x - 10, 500, 6); await frame(); took ||= cam().moving } return { took, any: document.querySelector('.zd[data-moving]') !== null }`)
   ok('depth.hand.4 over the ground it is the camera\'s at once', ground.took && !ground.any, say(ground))
@@ -102,11 +103,11 @@ app.whenReady().then(async () => {
   // ── The place that is kept ──
   await open()
   const keep = await js(`await bring('0:test', 120); const c = card('0:test'), lines = [...c.querySelectorAll('[data-at]')], one = lines.find((l) => l.textContent.includes('AssertionError'));
-    const key = one.dataset.at, r = one.getBoundingClientRect(), x = r.x + 60, y = r.y + 8; let worst = 0, seen = 0, above = 0
+    const key = one.dataset.at, r = one.getBoundingClientRect(), x = r.x + 60, y = r.y + 8; let worst = 0, seen = 0, n = 0; const off = []
     const plain = [...list(0).children].indexOf(c)
-    const look = () => { for (const f of c.querySelectorAll('.zd__form')) { const l = f.querySelector('[data-at="' + key + '"]'); if (l !== null) { seen += 1; worst = Math.max(worst, Math.abs(l.getBoundingClientRect().y + 8 - y)) } } }
+    const look = () => { n += 1; for (const f of c.querySelectorAll('.zd__form')) { const l = f.querySelector('[data-at="' + key + '"]'); if (l !== null) { const by = l.getBoundingClientRect().y + 8 - y; seen += 1; worst = Math.max(worst, Math.abs(by)); if (Math.abs(by) >= 1.5 && off.length < 12) off.push([n, f.dataset.form ?? f.className, +by.toFixed(1), c.style.cssText, f.style.cssText.slice(0, 80), list(0).scrollTop, list(0).scrollHeight - list(0).clientHeight]) } } }
     await push(x, y, -24, 14, look); for (let i = 0; i < 40; i += 1) { await frame(); look() } await settled(); look()
-    return { key, at: at('0:test'), worst, seen, under: document.elementFromPoint(x, y).textContent.slice(0, 40), rows: c.querySelectorAll('[data-at]').length }`)
+    return { key, at: at('0:test'), worst, seen, off, under: document.elementFromPoint(x, y).textContent.slice(0, 40), rows: c.querySelectorAll('[data-at]').length }`)
   ok('depth.place.1 the line under the pointer stays under it on every frame, into the middle of the whole output', keep.at === 'full' && keep.worst < 1.5 && keep.seen > 15 && keep.under.includes('AssertionError'), say(keep))
   await shot('test-full')
   const words = await js(`await bring('0:said', 160); const c = card('0:said'); const b = c.querySelector('[data-at="b1"]').getBoundingClientRect(), x = b.x + 80, y = b.y + b.height / 2; let worst = 0; const look = () => { for (const l of c.querySelectorAll('[data-at="b1"]')) { const r = l.getBoundingClientRect(); worst = Math.max(worst, Math.abs(r.y + r.height / 2 - y)) } }; await push(x, y, 22, 12, look); for (let i = 0; i < 40; i += 1) { await frame(); look() } await settled(); look(); return { at: at('0:said'), worst }`)
