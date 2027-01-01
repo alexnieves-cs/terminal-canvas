@@ -140,6 +140,27 @@ function jwts(text) {
   }
   return cuts;
 }
+var HEADS = /authorization[\\"'`]{0,4}\s{0,4}[:=,]\s{0,4}[\\"'`]{0,4}$/i;
+function signIn(token, half) {
+  const letters = token.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  let plain2;
+  try {
+    plain2 = atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0)));
+  } catch {
+    return false;
+  }
+  return /^[\x20-\x7e]+$/.test(plain2) && (half || plain2.includes(":"));
+}
+function basics(text) {
+  const cuts = [];
+  for (const m of text.matchAll(/basic\s{1,20}([A-Za-z0-9+/_-]{4,}={0,2})/gi)) {
+    const token = m[1];
+    if (!HEADS.test(text.slice(Math.max(0, m.index - 30), m.index)) && !signIn(token, false)) continue;
+    const to = m.index + m[0].length;
+    cuts.push({ from: to - token.length, to, put: "[redacted password]" });
+  }
+  return cuts;
+}
 function found(text, rule) {
   const cuts = [];
   for (const m of text.matchAll(rule.pattern)) {
@@ -149,7 +170,7 @@ function found(text, rule) {
 }
 function scrub(text, codes) {
   let count = 0, out = text;
-  for (const cuts of [envelopes, jwts, ...RULES.map((r) => (t) => found(t, r))]) {
+  for (const cuts of [envelopes, basics, jwts, ...RULES.map((r) => (t) => found(t, r))]) {
     const all = cuts(out);
     if (all.length === 0) continue;
     count += all.length;
@@ -166,7 +187,7 @@ function scrub(text, codes) {
   }
   return { text: out, count };
 }
-var CODE = /(?:\x1b\[|\x9b)[0-9;:]*[mK]|\x1b[()][A-Z0-9]/g;
+var CODE = /(?:\x1b\[|\x9b)(?:[0-9;:]*[mK]|\?[0-9;]*[hl])|\x1b(?:[()*+][A-Z0-9]|[=>7])/g;
 function redactSecrets(text) {
   if (!/[\x1b\x9b]/.test(text)) return scrub(text, []);
   const codes = [];
@@ -207,13 +228,15 @@ function withoutHalfAtEnd(out) {
   if (key !== null) return out.slice(0, key.index);
   const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/);
   if (before < token && out.slice(0, before).endsWith("Bearer")) return out.slice(0, token);
+  const basic = /basic$/i.exec(out.slice(Math.max(0, before - 5), before));
+  if (before < token && basic !== null && (HEADS.test(out.slice(Math.max(0, before - 35), before - 5)) || out.length - token >= 8 && signIn(out.slice(token), true))) return out.slice(0, token);
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(":", user);
   if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== "://") return out;
   return /^(?:localhost|[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}):\d{1,5}$/.test(out.slice(user, user + 400)) ? out : out.slice(0, colon);
 }
 function withoutHalfAtStart(text) {
   const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, "");
-  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, "");
+  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^(?:a?s?ic|c)\s+[\w+/=-]{8,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, "");
 }
 var WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/;
 function isPath(run) {

@@ -112,6 +112,28 @@ function jwts(text: string): Cut[] {
   return cuts
 }
 
+/** The header that says what follows is a sign-in, as curl, JSON, code and a log write it. */
+const HEADS = /authorization[\\"'`]{0,4}\s{0,4}[:=,]\s{0,4}[\\"'`]{0,4}$/i
+/** A name and a password in base64 are printed letters with a colon. "Basic authentication" is the same shape and comes out as noise. */
+function signIn(token: string, half: boolean): boolean {
+  const letters = token.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '')
+  let plain: string
+  try { plain = atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0))) } catch { return false }
+  return /^[\x20-\x7e]+$/.test(plain) && (half || plain.includes(':'))
+}
+
+/** M1405. `Authorization: Basic …` is a name and a password that anybody can read. */
+function basics(text: string): Cut[] {
+  const cuts: Cut[] = []
+  for (const m of text.matchAll(/basic\s{1,20}([A-Za-z0-9+/_-]{4,}={0,2})/gi)) {
+    const token = m[1] as string
+    if (!HEADS.test(text.slice(Math.max(0, m.index - 30), m.index)) && !signIn(token, false)) continue
+    const to = m.index + m[0].length
+    cuts.push({ from: to - token.length, to, put: '[redacted password]' })
+  }
+  return cuts
+}
+
 function found(text: string, rule: (typeof RULES)[number]): Cut[] {
   const cuts: Cut[] = []
   for (const m of text.matchAll(rule.pattern)) {
@@ -128,7 +150,7 @@ type Codes = { at: number; code: string }[]
 /** Every rule in turn, envelopes first, so a key inside one is one replacement and not many. A code inside what is replaced is kept, after it. */
 function scrub(text: string, codes: Codes): Redaction {
   let count = 0, out = text
-  for (const cuts of [envelopes, jwts, ...RULES.map((r) => (t: string) => found(t, r))]) {
+  for (const cuts of [envelopes, basics, jwts, ...RULES.map((r) => (t: string) => found(t, r))]) {
     const all = cuts(out)
     if (all.length === 0) continue
     count += all.length
@@ -146,8 +168,8 @@ function scrub(text: string, codes: Codes): Redaction {
   return { text: out, count }
 }
 
-/** Colours, "clear to the end of the line" and character sets: what a tool puts inside a word. A code that moves the cursor parts two words, and stays. */
-const CODE = /(?:\x1b\[|\x9b)[0-9;:]*[mK]|\x1b[()][A-Z0-9]/g
+/** Colours, "clear to the end of the line", modes and character sets: what a tool puts inside a word. A code that moves the cursor parts two words, and stays. */
+const CODE = /(?:\x1b\[|\x9b)(?:[0-9;:]*[mK]|\?[0-9;]*[hl])|\x1b(?:[()*+][A-Z0-9]|[=>7])/g
 
 export function redactSecrets(text: string): Redaction {
   if (!/[\x1b\x9b]/.test(text)) return scrub(text, [])
@@ -189,6 +211,8 @@ function withoutHalfAtEnd(out: string): string {
   if (key !== null) return out.slice(0, key.index)
   const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/)
   if (before < token && out.slice(0, before).endsWith('Bearer')) return out.slice(0, token)
+  const basic = /basic$/i.exec(out.slice(Math.max(0, before - 5), before))
+  if (before < token && basic !== null && (HEADS.test(out.slice(Math.max(0, before - 35), before - 5)) || (out.length - token >= 8 && signIn(out.slice(token), true)))) return out.slice(0, token)
   // `://user:pass` with its `@` cut off. A port looks the same and stays when what is before it is a host's name.
   const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(':', user)
   if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== '://') return out
@@ -200,7 +224,7 @@ function withoutHalfAtStart(text: string): string {
   // The end of a password, up to its `@`.
   const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, '')
   // `earer <token>`: the word before is all that says it is one. Cut right behind that word, a long word with a digit in it is taken for a token.
-  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
+  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^(?:a?s?ic|c)\s+[\w+/=-]{8,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
 }
 
 const WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/

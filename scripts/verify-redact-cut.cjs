@@ -21,6 +21,8 @@ const KEYS = {
   jwt: [`ey${'J'}${S.jwt.slice(0, 14)}.ey${'J'}${S.jwt.slice(14, 26)}.${S.jwt.slice(26)}`, S.jwt], bearer: [`Bea${'rer '}${S.bearer}`, S.bearer],
   slack: [`xo${'xb-'}${S.slack}`, S.slack], google: [`AI${'za'}${S.google}`, S.google], password: [`postgres://amy:${S.pass}@db.example.com/x`, S.pass]
 }
+const LOGIN = Buffer.from('amy:correct-horse-battery-9-staple').toString('base64')
+KEYS.basic = [`Authorization: Basic ${LOGIN}`, LOGIN]
 /** Is any six characters in a row of the secret in the text? */
 const shows = (text, secret) => { for (let i = 0; i + 6 <= secret.length; i++) if (text.includes(secret.slice(i, i + 6))) return true; return false }
 
@@ -109,7 +111,7 @@ const jwts = Array.from({ length: 60 }, () => `ey${'J'}${body(60)}.ey${'J'}${bod
 for (let n = 0; n < 60; n++) if (shows(redactClip(`${'b'.repeat(n)} ${jwts} ${KEYS.github[0]}`, 4000), S.github)) clipped.push(`shrunk ${n}`)
 ok('redact-cut.clip.1 a clip is made after the scrub, so a key across it does not show, nor one brought near by keys that shrank before it', clipped.length === 0 && redactClip('word '.repeat(5000), 80).length === 80, say(clipped))
 
-const HOSTILE = ['eyJ', 'sk-', 'Bearer ', 'a', 'a:', '://', '-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----', `${'A'.repeat(64)}\n`, '\n', ' ', '@', '\x1b[1m']
+const HOSTILE = ['Basic ', 'Authorization: Basic ', 'eyJ', 'sk-', 'Bearer ', 'a', 'a:', '://', '-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----', `${'A'.repeat(64)}\n`, '\n', ' ', '@', '\x1b[1m']
 const ROW = rows(1), BEHIND = [' ', '-', '"', '\\', '|', '/', '=', 'DEK-Info: a,\n', 'a: b\n', 'aB1 ', '-----BEGIN PRIVATE KEY----- '].flatMap((x) => [`${ROW}\n`, '-----BEGIN PRIVATE KEY-----\n', '-----BEGIN PRIVATE KEY-----', ''].map((h) => `${h}${x.repeat(Math.ceil(200_000 / x.length))}!`))
 const slow = [...HOSTILE.map((x) => x.repeat(Math.ceil(400_000 / x.length))), ...BEHIND].map((t) => { const at = performance.now(); redactCut(t, { start: 'word', end: true }); return [t.slice(0, 90), Math.round(performance.now() - at)] }).sort((a, b) => b[1] - a[1])
 ok('redact-cut.speed.1 200,000 characters of anything, behind a row or a header too, take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))

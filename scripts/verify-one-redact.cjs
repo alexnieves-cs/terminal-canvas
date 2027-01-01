@@ -65,13 +65,22 @@ const pem = (n, b) => `-----BEGIN ${n}PRIVATE KEY-----\n${b}\n-----END ${n}PRIVA
 const pems = redactSecrets(`a ${pem('RSA ', 'AAA')} b ${pem('', `x ${KEYS.github}`)} c -----BEGIN PRIVATE KEY-----`)
 ok('one-redact.9 two private keys are two, one inside is not counted apart, and what is between them stays', pems.count === 2 && pems.text === 'a [redacted private key] b [redacted private key] c -----BEGIN PRIVATE KEY-----', say(pems))
 
-const HOSTILE = ['eyJ', 'xeyJ', 'xeyJaaaaaaaa.', 'xeyJ.eyJ', `x${ESC}[1meyJ`, 'eyJ-', 'eyJaaaaaaaa.', 'a.', 'a-', 'a://', 'a:', 'a://b:', 'ghp_', 'sk-', '_sk-', 'sk_live_', 'Bearer ', 'Bearer', 'AKIA', 'AIza', 'xoxb-', 'npm_', '\\', '\\u', '%0', '[1', '[', ESC, `${ESC}[`, `${ESC}[1m`, `${ESC}[1`, `${ESC}(`, '\x9b', '-----BEGIN PRIVATE KEY-----', '-----BEGIN ', '-----BEGIN A', '-----END PRIVATE KEY-----', '-', ' ', 'A', '1', '\n', `${ESC}[1meyJ`, `${KEYS.github} `, `${ESC}[1m${KEYS.github}${ESC}[m `]
+const HOSTILE = ['Basic ', 'basic', 'Basic aaaa ', 'Authorization: Basic ', 'Authorization:', 'eyJ', 'xeyJ', 'xeyJaaaaaaaa.', 'xeyJ.eyJ', `x${ESC}[1meyJ`, 'eyJ-', 'eyJaaaaaaaa.', 'a.', 'a-', 'a://', 'a:', 'a://b:', 'ghp_', 'sk-', '_sk-', 'sk_live_', 'Bearer ', 'Bearer', 'AKIA', 'AIza', 'xoxb-', 'npm_', '\\', '\\u', '%0', '[1', '[', ESC, `${ESC}[`, `${ESC}[1m`, `${ESC}[1`, `${ESC}(`, '\x9b', '-----BEGIN PRIVATE KEY-----', '-----BEGIN ', '-----BEGIN A', '-----END PRIVATE KEY-----', '-', ' ', 'A', '1', '\n', `${ESC}[1meyJ`, `${KEYS.github} `, `${ESC}[1m${KEYS.github}${ESC}[m `]
 const slow = HOSTILE.map((x) => { const text = x.repeat(Math.ceil(400_000 / x.length)), t = performance.now(); redactSecrets(text); return [x, Math.round(performance.now() - t)] }).sort((a, b) => b[1] - a[1])
 ok('one-redact.10 400,000 characters of anything take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))
 
 let whole = true
 try { redactSecrets('A'.repeat(12_000_000)); redactSecrets('eyJ'.repeat(4_000_000)) } catch { whole = false }
 ok('one-redact.12 one word of twelve million letters is read and not refused', whole, '')
+
+const b64 = (x) => Buffer.from(x).toString('base64'), pw = b64('amy:hunter2-and-more'), odd = b64('amy:pässwörd')
+const open = [`curl -H "Authorization: Basic ${pw}" x`, `{"Authorization":"Basic ${pw}"}`, `{\\"authorization\\": \\"Basic ${pw}\\"}`, `> proxy-authorization: basic ${pw}`, `Authorization: Basic ${odd}`, `headers.set('Authorization', 'Basic ${pw}')`, `tried Basic ${pw} and failed`, `Authorization: Basic ${ESC}[1m${pw}${ESC}[0m`]
+  .filter((x) => { const r = redactSecrets(x), twice = redactSecrets(r.text); return r.count !== 1 || r.text.includes(pw.slice(0, 8)) || r.text.includes(odd.slice(0, 8)) || !/basic (?:\x1b\[1m)?\[redacted password\]/i.test(r.text) || twice.count !== 0 })
+ok('one-redact.13 a name and a password sent as Basic go, with what stands round them left', open.length === 0, open.join(' | '))
+const kept = ['Basic authentication is off', 'the basic understanding-of-it', 'Visual Basic programming', 'basic internationalization', 'BASIC configuration/setup', 'Authorization: basic', 'basicConfig(level=1)'].filter((x) => redactSecrets(x).text !== x)
+ok('one-redact.14 and the word basic before an ordinary word takes nothing', kept.length === 0, kept.join(' | '))
+const quiet = [`${ESC}7`, `${ESC}=`, `${ESC}>`, `${ESC}[?25l`, `${ESC}[?2004h`, `${ESC})0`].filter((c) => { const r = redactSecrets(`a ${KEYS.github.slice(0, 15)}${c}${KEYS.github.slice(15)} z`); return r.text !== `a [redacted github token]${c} z` })
+ok('one-redact.15 a code that only sets something, inside a key, does not hide it', quiet.length === 0, say(quiet))
 
 const failed = results.filter((x) => !x.pass)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
