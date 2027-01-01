@@ -6,13 +6,15 @@ import { Button, Chip, IconButton } from '@renderer/eight'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
 import type { LeadPlanProps, OneEngine } from '../contract'
 import { useRooms } from '../use-rooms'
+import { Depth, DepthRoom } from '../depth'
+import { planForms } from '../depth/forms'
 import { folderOf, handOf, type Desk, type Draft } from './desk'
 import { deskFor, leadLimit, useDesk } from './desk-for'
 import { keyboardIsFree } from './say'
 import { unblockable } from '../room/acts'
 import { roomFacts } from '../room/facts'
 import { going } from '../room/still'
-import { asksOf, folderName, money, sentence, stepOf } from './words'
+import { asksOf, folderName, money, planStep, sentence, stepOf, type Step } from './words'
 import { KeptAnswers } from '../answers/Kept'
 import './lead.css'
 
@@ -48,11 +50,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       <h2 tabIndex={-1}>Plan</h2>
       {drafts.map((d) => <DraftPlan key={d.id} draft={d} room={room} desk={desk} engine={engine} rooms={rooms} />)}
       {asks.map((a) => <p key={`${a.kind}${a.itemId}`} className="lead-plan__ask">{a.say}</p>)}
-      {steps.length > 0 && (
-        <ol className="lead-plan__steps">
-          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span><GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} takes={takes} /></li>)}
-        </ol>
-      )}
+      {steps.length > 0 && <Running roomId={roomId} steps={steps} act={(s) => <GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} takes={takes} />} />}
       {steps.length === 0 && drafts.length === 0 && (
         <div className="lead-plan__none">
           <p>{folder === undefined ? 'Nothing is planned yet. Say below what you want done.' : `Nothing is planned yet. This room works in ${folderName(folder)}.`}</p>
@@ -63,6 +61,24 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       {cost !== undefined && cost > 0 && <p className="lead-plan__cost">The lead has spent {money(cost)} here</p>}
     </section>
   )
+}
+
+/** More tasks than this begin with what is left: the rest would push it out of sight. */
+const WHOLE = 6
+
+/** M1238. The plan as it runs, at three depths: how far it is, what is left with what needs you first, every task. */
+function Running({ roomId, steps, act }: { roomId: string; steps: readonly Step[]; act: (s: Step) => JSX.Element }): JSX.Element {
+  const list = (some: readonly Step[]): JSX.Element => (
+    <ol className="lead-plan__steps">
+      {some.map((s) => <li key={s.work.itemId} data-at={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span>{act(s)}</li>)}
+    </ol>
+  )
+  // One task is one line as it is.
+  if (steps.length === 1) return list(steps)
+  const f = planForms(steps.map(planStep))
+  // What comes after the count is about one task, and open, that task says it itself.
+  const cut = f.line.indexOf('. '), count = cut < 0 ? f.line : f.line.slice(0, cut), news = cut < 0 ? '' : f.line.slice(cut + 2)
+  return <DepthRoom id={roomId}><Depth id="plan" className="lead-plan__depth" name="The plan" start={steps.length > WHOLE ? 'short' : 'full'} line={<><b>{count}</b><span><span>{news}</span></span></>} short={f.short.length === 0 ? undefined : list(f.short.map((x) => x.step))} full={f.more === '' ? undefined : list(steps)} more={f.more} /></DepthRoom>
 }
 
 /** What waits for you, sent on by one press. It names who gets it, in the words of the room's own card. */

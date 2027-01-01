@@ -110,6 +110,15 @@ app.whenReady().then(async () => {
     leadChat.markAnswered('chat-a', 'q1'); await wait(); said.push(line()); leadChat.applyChatEvent({ id: 'chat-a', type: 'permission-answered', requestId: 'q1', allow: true }); await wait(); said.push(line()); return { said, told }`)
   ok('lead.bar.14 an agent that asks you something shows in the plan at once, and no longer than until you answer', asks.said.join(' ') === 'check,build,idle need,check,idle check,build,idle check,build,idle' && /asking you something/.test(asks.told), say(asks))
 
+  await open('scene=answers&more=6')
+  const deep = await js(`const plan = () => $('.lead-plan__depth'), rows = () => all('.lead-plan__steps li').map((l) => l.dataset.mark).join(), news = () => getComputedStyle($('.lead-plan__depth .zd__line b + span')).visibility, still = () => until(() => plan().dataset.moving === undefined), mark = async (m) => { $('.lead-plan__depth .zd__marks [data-mark="' + m + '"]').click(); await new Promise((r) => setTimeout(r, 60)); await still() }
+    await until(() => plan() && $('.lead-plan__steps [data-mark="build"]') && /1 done/.test(plan().textContent)); const see = () => [plan().dataset.depth, rows(), news()].join(' '), said = [see()], count = $('.lead-plan__depth .zd__line b').textContent, more = $('.lead-plan__depth .zd__more').textContent
+    $('.lead-plan__depth .zd__more').click(); await new Promise((r) => setTimeout(r, 60)); await still(); said.push(see()); await mark('line'); await new Promise((r) => setTimeout(r, 400)); said.push(see()); return { said, count, more, news: $('.lead-plan__depth .zd__line b + span').textContent }`)
+  ok('lead.plan.1 a long plan begins with what is left, opens to every task, and closes to one line that says what needs you', deep.said.join(' | ') === 'short need,build,idle,idle hidden | full need,build,idle,idle,idle,idle,idle,idle,done hidden | line  visible' && deep.count === '1 of 9 done' && deep.more === '4 to come, 1 done' && /Waiting for your answer$/.test(deep.news), say(deep))
+  await open('scene=answers')
+  const few = await js(`await until(() => $('.lead-plan__steps [data-mark="done"]')); return [$('.lead-plan__depth').dataset.depth, all('.lead-plan__steps li').length]`)
+  ok('lead.plan.2 a plan of a few tasks is all there from the start', few.join() === 'full,3', say(few))
+
   await open('scene=refused')
   const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: button('Start with 3 agents').ariaDisabled !== 'true' }`)
   ok('lead.bar.8 with no planner there is still a plan, and a sentence that says so', /Claude Code was not found/.test(words.note) && words.live, say(words))

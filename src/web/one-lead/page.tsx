@@ -4,7 +4,7 @@
  * the app's own; only the bridge is played, and the planner answers with a
  * fixed plan, so every state can be looked at and driven without an agent.
  *
- *   ?scene=empty | draft | bare | running | stuck | refused | answers     &theme=light|dark
+ *   ?scene=empty | draft | bare | running | stuck | refused | answers   &more=5     &theme=light|dark
  *
  * `answers` (M1232) has something to ask about: one task merged, one that came back
  * broken with a run that failed, one waiting for you, and what each agent has cost.
@@ -130,6 +130,10 @@ function Page(): JSX.Element {
       setPlace({ level: 'room', roomId: r.value.roomId })
       if (!live) return
       while (rooms.get()?.[0]?.plan.length === 0) await new Promise((x) => setTimeout(x, 40))
+      // A goal given to the room later, so that its plan is longer than one goal makes it.
+      const more = Array.from({ length: Number(ask.get('more') ?? 0) }, (_, i) => ({ itemId: `more-${i}` }))
+      for (const [i, w] of more.entries()) latest.current.paletteActions.addWorkItem({ ...itemsRef.current[0]!, id: w.itemId, title: `Carry over the recipes of ${2018 + i}` })
+      if (more.length > 0) await rooms.change((all) => ({ ok: true, value: [{ ...all[0]!, plan: [...all[0]!.plan, ...more] }, ...all.slice(1)] }))
       if (scene === 'answers') {
         const room = rooms.get()![0]!, [a, b, c] = room.team.map((s) => s.agentId) as [string, string, string], ids = room.plan.map((w) => w.itemId) as [string, string, string]
         const run = (n: number, at: number): object => ({ key: `l:${at}`, panelId: 'term', command: 'npm test', exitCode: 0, startedAt: at - 9000, at, tested: rev(n), change: rev(n) })

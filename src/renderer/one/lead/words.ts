@@ -2,6 +2,7 @@ import { whenStopped } from '@shared/answers'
 import type { LeadAsk } from '@shared/lead'
 import { handoverOpen, handoverState, orderProblem, type HandoverStage, type Room, type RoomMove, type RoomWork, type WaitingItem } from '@shared/rooms'
 import type { Mark } from '@renderer/eight'
+import type { PlanStep } from '../depth/forms'
 import type { DeskState, Draft } from './desk'
 
 export { ago, money, sentence } from '@shared/answers/words'
@@ -38,6 +39,10 @@ export function stepOf(room: Room, work: RoomWork, title: string, nameOf: (agent
   if (s.stage === 'breaking') return is(who === undefined ? 'Waits for somebody to try to break it' : `${who} is ${DOING.breaking}`, 'check', 1)
   return is(who === undefined ? 'Waits for somebody who has not seen it' : `${who} is ${DOING.reading}`, 'check', 1)
 }
+
+const IS: readonly PlanStep['is'][] = ['waiting', 'under way', 'to come', 'to come', 'done', 'dropped']
+/** A task as the depths know it. Its order here is the order of the list, so both say the same of it. */
+export const planStep = (step: Step): PlanStep & { step: Step } => ({ id: step.work.itemId, title: step.title, says: step.line, is: IS[step.rank] ?? 'to come', step })
 
 const DOING: Partial<Record<HandoverStage, string>> = { building: 'building it', fixing: 'fixing it', breaking: 'trying to break it', reading: 'reading it cold' }
 
