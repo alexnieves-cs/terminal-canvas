@@ -178,6 +178,8 @@ const RUNS = new Set(['bash', 'shell', 'execute', 'exec_command', 'run_terminal_
 const commandOf = (input: Record<string, unknown>): string => str(input.command) ?? (Array.isArray(input.command) ? input.command.map(String).join(' ') : str(input.cmd) ?? '')
 
 type Browse = Extract<Step, { kind: 'browse' }>
+/** No browser answers this fast, so an asking this close to its answer was written down with it. */
+const TOGETHER_MS = 20
 function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Browsed[]): Step[] {
   const uses = new Map<string, { name: string; input: Record<string, unknown>; at: number }>()
   const out: Step[] = []
@@ -197,7 +199,7 @@ function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Brow
         if (asked === 'read') { if (!b.isError && use.input.run_in_background !== true) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said }); continue } }
         else {
           // Some conversations write the asking down only with its answer, so after the row. Then it is the last one that fits.
-          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, asked, said)), page = use.at < turn.at ? fit.find((p) => p.at >= use.at) : fit.at(-1)
+          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, asked, said)), page = fit.find((p) => p.at >= use.at) ?? (turn.at - use.at < TOGETHER_MS ? fit.at(-1) : undefined)
           if (page !== undefined) { page.said = said; told.add(page); continue }
         }
       }
