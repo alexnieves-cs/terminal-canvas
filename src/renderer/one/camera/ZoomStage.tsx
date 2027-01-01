@@ -423,8 +423,15 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const scrolls = !chord && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX))
       const means = wheelMeans(e, { scrolls, tall: tall && flying.current === null })
       const drop = !chord && dropped(e.timeStamp, scrolls || tall, keyOf(here))
-      const held = !chord && leans(e.timeStamp, scrolls)
-      if (means.do === 'leave' || (held && means.do === 'pan' && !tall)) return
+      if (!chord && !tall) {
+        const down = Math.abs(e.deltaY) >= Math.abs(e.deltaX)
+        const onList = means.do === 'zoom' && hand.current === null && scrollsUnder(target, layerNow(), !down)
+        const more = leans(e.timeStamp, means, onList)
+        // Over a list a wheel that goes more sideways than down, and not enough to be a swipe, is a poor scroll and no zoom.
+        if (more === null || (onList && !down)) return
+        if (means.do === 'pan') means.dx += more
+      }
+      if (means.do === 'leave') return
       // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
       e.preventDefault(); e.stopPropagation()
       // Scrolling on as a tall floor comes back is meant to scroll it. Read as a zoom it opened a room.

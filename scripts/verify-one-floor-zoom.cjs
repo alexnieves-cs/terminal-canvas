@@ -375,8 +375,8 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
     const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:100px;top:100px;width:200px;height:120px;overflow-y:auto'; box.innerHTML = '<p style="height:3000px">long</p>'
     document.querySelector('.one-layer[data-here]').append(box)
     let moved = false; const left = []
-    for (const [x, y] of [[0, 40], [2, 40], [30, 8], [2, 40], [0, 40], [0, 40], [0, 40]]) { left.push(box.firstChild.dispatchEvent(new WheelEvent('wheel', { clientX: 200, clientY: 150, bubbles: true, cancelable: true, deltaX: x, deltaY: y }))); moved ||= window.__one.stage().hasAttribute('data-moving'); await new Promise((r) => setTimeout(r, 16)) }
+    for (const [x, y] of [[0, 40], [2, 40], [30, 8], [2, 40], [0, 40], [42, 40], [0, 40], [9, 8], [0, 40], [0, 40]]) { left.push(box.firstChild.dispatchEvent(new WheelEvent('wheel', { clientX: 200, clientY: 150, bubbles: true, cancelable: true, deltaX: x, deltaY: y }))); moved ||= window.__one.stage().hasAttribute('data-moving'); await new Promise((r) => setTimeout(r, 16)) }
     box.remove(); return { left, moved }
   })()`)
-  ok('zoom.lean.1 fingers that lean sideways once while they scroll a list go on scrolling it', lean.moved === false && lean.left.every(Boolean), JSON.stringify(lean))
+  ok('zoom.lean.1 fingers that lean sideways, a lot or a little, while they scroll a list go on scrolling it', lean.moved === false && lean.left.every(Boolean), JSON.stringify(lean))
 })
