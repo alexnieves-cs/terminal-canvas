@@ -73,10 +73,10 @@ const alive = (pid) => {
     ok('first-practice.5 it draws a building for every letter, and the first goal is not done yet: no name is written anywhere',
       drawn.kind === 'picture' && (drawn.svg.match(/class="building"/g) ?? []).length === 11 && !/<text/.test(drawn.svg) && SKYLINE.goal === 'Write the name under the skyline', JSON.stringify(drawn).slice(0, 300))
 
-    const outside = preparePractice(tmp, git)
+    // Git 2.47 and later tidies up by itself after a commit, while this copies the folder.
+    const outside = preparePractice(tmp, git, { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0' })
     fs.writeFileSync(join(outside.dir, 'skyline.sh'), 'echo "<svg>outside</svg>"')
-    // Git 2.47 and later tidies up by itself after a commit, and its lock can go away while the folder is copied.
-    const beside = `${parent}-beside`; fs.cpSync(outside.dir, beside, { recursive: true, filter: (f) => !f.endsWith('.lock') })
+    const beside = `${parent}-beside`; fs.cpSync(outside.dir, beside, { recursive: true })
     fs.symlinkSync(outside.dir, join(parent, 'a-way-out'))
     const [away, near, link, gone] = await Promise.all([outside.dir, beside, join(parent, 'a-way-out'), join(parent, 'not-there')].map((d) => practicePicture(parent, d, 'x', env)))
     ok('first-practice.6 only a project made here is ever run: another folder, a link out of the practice folder and a missing one are refused',

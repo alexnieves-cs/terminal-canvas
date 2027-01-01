@@ -59,7 +59,7 @@ function AgentFull({ engine, place, go, shown }: AtScreen): JSX.Element {
     inFlight.current = false
     if (document.activeElement !== document.body && !document.activeElement?.classList.contains('one')) return
     if (taken) registry.get(panelId)?.handle.focus()
-    else take.current?.focus({ preventScroll: true })
+    else if (place.outside !== true) take.current?.focus({ preventScroll: true })
   }, [shown])
   useEffect(() => { if (back.current && hands === null) { back.current = false; take.current?.focus({ preventScroll: true }) } })
   useEffect(() => { if (ask) keep.current?.focus({ preventScroll: true }) }, [ask])

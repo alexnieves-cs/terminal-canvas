@@ -156,6 +156,15 @@ app.whenReady().then(async () => {
     eq('yours.type.2 with ⌘ it is the way out, as the button says, and nobody else hears it', await js(`return strays`), []); await sleep(200)
     ok('yours.same.1 in and out, it is the same program with the same size', shells.get('odd').pid === pid && born.length === 2 && sizes.filter((x) => x === 'odd').length === before, JSON.stringify({ born, sizes, before }))
 
+    /* Shown by something else than a press here, while somebody types. */
+    await js(`const f = document.createElement('input'); f.id = 'typing'; document.querySelector('.room').append(f); f.focus()`)
+    key('hel'); await js(`go({ level: 'screen', roomId: 'web', panelId: 'odd', outside: true })`)
+    await until(`document.querySelector('.yours-full .xterm')`, 'the terminal, shown'); await sleep(600)
+    key('echo no-$((40+4))\r'); await sleep(400)
+    const shownOnly = await js(`return { ran: tail('odd').includes('no-44'), typed: tail('odd').includes('echo no-'), on: document.activeElement.closest('.xterm') === null }`)
+    eq('yours.outside.1 shown from outside it is seen and does not take the keyboard, so that what you were typing does not run in it', shownOnly, { ran: false, typed: false, on: true })
+    await js(`document.querySelector('#typing')?.remove(); go({ level: 'room', roomId: 'web' }); window.strays?.splice(0)`); await until(`window.place.level === 'room' && tiles().length === 2`, 'the room after that'); await sleep(200)
+
     /* Out, and back. */
     await js(`btn('Take Database out').click()`)
     await until(`tiles().length === 1`, 'one tile')

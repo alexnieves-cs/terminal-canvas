@@ -136,7 +136,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
         if (mine !== asked.current) return
         const all = client.get()
         const room = roomWith(all ?? [], id)
-        if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id })
+        if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id, outside: true })
         // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
         else if (all == null) say('The rooms could not be read, so that agent was not found.')
         else if (panelsRef.current.some((p) => p.rect.id === id)) say('That is not in a room. It is in the current app.')

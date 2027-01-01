@@ -28,8 +28,8 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
 
   const due = shown && session !== undefined && !session.spawned && !asleep
   useEffect(() => { if (due && rect !== undefined) registry.start(rect.id, { width: rect.w, height: rect.h }) }, [due, registry, rect])
-  /** Somebody at a field or a button elsewhere stays there, whatever this terminal does meanwhile. The camera leaves the keyboard on the level itself, and that is nobody's. */
-  const free = (): boolean => { const at = document.activeElement; return at === null || at.closest('.yours-full') !== null || !at.matches('input, textarea, select, button, a[href], [contenteditable]') }
+  /** Somebody at a field or a button elsewhere stays there, whatever this terminal does meanwhile. The camera leaves the keyboard on the level itself, and that is nobody's. Opened from outside, what somebody is typing at that moment would run here. */
+  const free = (): boolean => { if (place.outside === true) return false; const at = document.activeElement; return at === null || at.closest('.yours-full') !== null || !at.matches('input, textarea, select, button, a[href], [contenteditable]') }
   // Shown in another place than its panel it can only be watched, until somebody holds it.
   useEffect(() => {
     if (!shown || !running || !registry.hold(panelId)) return undefined
