@@ -122,6 +122,11 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
   const at = { you: look([...mine, yes('you')]), newer: look([...mine, yes('you')], [later]), rule: look([...mine, yes('rule')]), outside: look([...mine, yes('outside')]), undone: look([...mine, yes('you'), { kind: 'undone', at: T + 6, by: 'you' }]) }
   ok('one.feel.home.1 accepted work lands on the line that says so, and where the room has none it does not take another line of yours', at.you === 'Accepted. It is in main.' && at.newer === at.you && at.rule === null && at.outside === null && at.undone === null, say(at))
 }
+{
+  const px = (file, at) => Number(at.exec(require('node:fs').readFileSync(join(ROOT, 'src/renderer/one', file), 'utf8'))?.[1])
+  const floor = px('OneZoom.tsx', /const CLEAR = \{[^}]*?bottom: (\d+)/), feel = px('feel/stage.ts', /const PROMPT_PX = (\d+)/)
+  ok('one.feel.home.2 a full floor that does not scroll is known ahead: both keep the same clear at the bottom', floor > 0 && floor === feel, say({ floor, feel }))
+}
 const bad = results.filter((r) => !r.pass)
 console.log(`${results.length - bad.length} of ${results.length} checks passed`)
 if (bad.length > 0) process.exitCode = 1

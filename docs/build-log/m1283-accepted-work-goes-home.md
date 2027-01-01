@@ -11,7 +11,7 @@ in the room that says "Accepted", or on the room's card if you go out to the flo
 - **The camera is never held up.** The fold is drawn over the flight. Into a room, and onto a floor that fits the window, it is known ahead where the
   spot will be, so the slip lands about when the camera does. A floor that scrolls is waited for.
 - **Pinched out, there is no paper.** The sheet has shrunk and faded under the hand by then, so only the slip is drawn, from where it was let go.
-- **The sheet is hidden and not changed**, by an animation that gives it back. Going anywhere else, or a hand that takes the camera on the way, puts the fold away at once. If nobody
+- **The sheet is hidden and not changed**, by an animation that gives it back. Going anywhere else, or a wheel or a press while the camera is on its way, puts the fold away at once. If nobody
   had been told of the accept yet, it is then told as anything else is.
 - **It says who accepted it.** The room has a line only for your own accept. If the room's rule did it, or it was merged outside, the slip lands on the talk and
   the words say so. It is found by which step of the record it is (`acceptedLine`), and not by its words.
@@ -25,7 +25,7 @@ in the room that says "Accepted", or on the room's card if you go out to the flo
 
 ## Checks
 
-`one.feel.page.12` to `.16`, and `one.feel.home.1`.
+`one.feel.page.12` to `.16`, and `one.feel.home.1` and `.2`.
 
 ## Not done
 

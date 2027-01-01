@@ -22,8 +22,8 @@ const FOLD_MS = 300, SHRINK_MS = 200, DROP_MS = 380
 const FAR_MS = 160
 /** A camera that has not come to rest by then has been taken somewhere else. */
 const HOME_PATIENCE_MS = 1_500
-/** What the floor keeps clear at the bottom (`CLEAR` in OneZoom), and a little more. */
-const PROMPT_PX = 140
+/** What the floor keeps clear at the bottom (`CLEAR` in OneZoom). Cards that fill a floor end exactly there, and one that goes lower scrolls. */
+const PROMPT_PX = 132
 
 interface Box { x: number; y: number; w: number; h: number }
 const make = (className: string, tone?: Mark): HTMLElement => { const el = document.createElement('div'); el.className = className; if (tone !== undefined) el.dataset.mark = tone; return el }
@@ -273,7 +273,8 @@ export class FeelStage {
       go(sheet, [{ opacity: 0 }, { opacity: 0 }], HOME_PATIENCE_MS + 1_000)
       go(paper.lastElementChild as HTMLElement, [{ transform: 'none' }, { transform: 'rotateX(180deg)' }], FOLD_MS, 0, 'cubic-bezier(0.5, 0, 0.3, 1)')
       go(paper, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `scale(${small.x.toFixed(4)}, ${small.y.toFixed(4)})`, opacity: 0 }], SHRINK_MS, FOLD_MS - 40)
-    }
+    // A short pinch leaves it readable, and the work would be on the page twice.
+    } else go(sheet, [{ opacity: 1 }, { opacity: 0 }], SHRINK_MS)
     const at = (x: number, y: number, size: number): string => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${size.toFixed(3)})`
     go(slip, [{ transform: at(x0, y0, 1.5), opacity: 0 }, { transform: at(x0, y0, 1), opacity: 1 }], SHRINK_MS, whole ? FOLD_MS - 40 : 0).onfinish = () => {
       const drop = (delay = 0): void => {
@@ -302,9 +303,9 @@ export class FeelStage {
     if (to.level === 'floor') {
       const el = layer.querySelector(`[data-room-card="${CSS.escape(roomId)}"]`), box = rest(el)
       if (el === null || box === null) return null
-      // At rest it is where it is. Before that, only a floor that cannot scroll is known: one whose cards end well above the prompt bar.
+      // At rest it is where it is. Before that, only a floor that cannot scroll is known: one whose cards all end above the prompt bar.
       if (!this.moving) { box.y += a.top - size.top; return box.y + box.h < 0 || box.y > size.height ? null : { el, box, said: false, ahead: false } }
-      return { el, box, said: false, ahead: [...layer.querySelectorAll('[data-room-card]')].every((c) => { const r = rest(c); return r === null || r.y + r.h <= size.height - PROMPT_PX }) }
+      return { el, box, said: false, ahead: [...layer.querySelectorAll('[data-room-card]')].every((c) => { const r = rest(c); return r === null || r.y + r.h <= size.height - PROMPT_PX + 1 }) }
     }
     const feed = layer.querySelector('.room__feed'), list = rest(feed), panel = rest(feed?.closest('.room__talk'))
     if (feed === null || list === null) return null

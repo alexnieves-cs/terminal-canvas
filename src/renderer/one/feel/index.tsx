@@ -107,7 +107,8 @@ export default function FeelPart(props: PartProps): JSX.Element {
     if (camera !== null) set.observe(camera, { attributes: true, attributeFilter: ['data-moving'] })
     // The floor and a room's lists are scrolled without the camera setting off, and what was drawn stands still.
     const gone = (): void => stage.leave(), scrolled = (e: Event): void => { if (e.target instanceof Node) stage.leave(e.target) }
-    const hand = (): void => stage.unfold()
+    // With the camera at rest nothing is being taken, and the slip may land.
+    const hand = (): void => { if (stage.moving) stage.unfold() }
     const wheel = (): void => { hand(); if (now.current.place.level === 'floor') stage.leave() }
     root.addEventListener('wheel', wheel, { passive: true, capture: true })
     root.addEventListener('scroll', scrolled, { passive: true, capture: true })
