@@ -678,6 +678,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1292 | With no agent installed, one press opens a practice room with scripted agents. [Log](build-log/m1292-a-practice-room-in-the-app.md). | ✅ done |
 | M1293 | The first room says one line at each new thing, and draws your name with the change you accepted. [Log](build-log/m1293-one-line-at-each-first-meeting.md). | ✅ done |
 | M1294 | The first change, timed with a real agent: under three minutes in the middle of five runs. [Log](build-log/m1294-the-first-change-timed.md). | ✅ done |
+| M1295 | In the practice room, a question for the lead gets an honest answer. [Log](build-log/m1295-the-practice-lead-says-it-cannot-think.md). | ✅ done |
+| M1296 | The first card fits a wide, low window. [Log](build-log/m1296-the-first-card-fits-a-low-wide-window.md). | ✅ done |
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
 | M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1302 | Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. [Log](build-log/m1302-bringing-your-work-along.md). | ✅ done |
