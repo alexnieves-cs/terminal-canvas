@@ -11,8 +11,6 @@ Lane YF, the first ten minutes. Only this lane writes here.
 - M1295: the practice room answers a question to the lead, and a check finds the next door it lacks.
 - M1296: the first card fits a wide, low window (the nightly Mac run was red for it).
 
-**Resumed** by Alex, 2027-01-01. Pull request 348 (M1295 and M1296) is in its last review.
-
 **Next**
 - A real Mac: the practice window, and the first change with a person at the keys.
 
