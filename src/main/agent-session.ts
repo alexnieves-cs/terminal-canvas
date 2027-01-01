@@ -32,6 +32,7 @@ import type {
   AgentSessionEvent,
   FolderChange,
   HandedBack,
+  InterruptWhy,
   WithYou,
   QueuedMessage,
   SendResult,
@@ -164,6 +165,10 @@ export interface AgentSessionDeps {
    * claim. Absent means `env` for every session (every pre-M102 check).
    */
   envFor?: (id: string) => Record<string, string>
+  /** M1201. This agent's turn is being stopped, and why: said at once, before the CLI has answered. */
+  onInterrupt?: (id: string, why: InterruptWhy) => void
+  /** M1201. Where this agent's browser puts its pictures, when it has a browser. Asked at every spawn. */
+  browserDir?: (id: string, cwd: string, order: string | undefined) => string | undefined
   newSessionId: () => string
   /**
    * M73. Whether the CLI already holds a transcript for this session id
@@ -260,7 +265,7 @@ interface Session {
   turnStem: string
   pending: Map<string, PendingPermission>
   /** M102. Resolvers for the questions that are ours (the broker's), by request id. */
-  external: Map<string, (allow: boolean) => void>
+  external: Map<string, (allow: boolean, dropped?: boolean) => void>
   usage: TokenTotals
   costUsd?: number
   /**
@@ -535,7 +540,7 @@ export class AgentSessionManager {
     session.queue.splice(at < 0 ? session.queue.length : at, 0, { ...entry, correction: true })
     this.emitQueue(session)
     // M1122. Already being stopped, at a place where that breaks nothing.
-    return { result, interrupted: session.withYou === undefined && this.cut(id) }
+    return { result, interrupted: session.withYou === undefined && this.cut(id, 'correction') }
   }
 
   /**
@@ -681,9 +686,9 @@ export class AgentSessionManager {
    * A person stops it. M1243: one that is only waiting for another agent to finish has no turn to cut, and stopping that
    * other one would start it. So its message is kept in the conversation, marked as never sent.
    */
-  interrupt(id: string): boolean {
+  interrupt(id: string, why: InterruptWhy = 'stop'): boolean {
     const session = this.sessions.get(id)
-    if (session === undefined || session.inFlight || session.withYou !== undefined || !waitsForRoom(session)) return this.cut(id)
+    if (session === undefined || session.inFlight || session.withYou !== undefined || !waitsForRoom(session)) return this.cut(id, why)
     // M97. An automatic run that waited is over, as it is when its turn is stopped.
     this.resolveAuto(session, 'stopped')
     // M1122. What a person changed in its folder stays true, and is heard when it next runs.
@@ -696,7 +701,7 @@ export class AgentSessionManager {
   }
 
   /** True when a request was written; false with no turn in flight. */
-  private cut(id: string): boolean {
+  private cut(id: string, why: InterruptWhy): boolean {
     const session = this.sessions.get(id)
     if (!session || !session.inFlight || !session.proc) return false
     // M90. codex has no interrupt door: the only stop is a kill, which the
@@ -709,6 +714,7 @@ export class AgentSessionManager {
     const requestId = `tc-int-${++this.requestSeq}`
     session.proc.write(BACKEND_ADAPTERS[session.backend].encodeInterrupt?.(session, requestId) ?? interruptLine(requestId))
     session.interrupting = true
+    this.deps.onInterrupt?.(id, why)
     this.clearInterruptTimer(session)
     const proc = session.proc
     session.interruptTimer = setTimeout(() => {
@@ -797,7 +803,7 @@ export class AgentSessionManager {
     if (session.interrupting) { this.cutting(session, taken); return }
     const asking = [...session.pending.values()].filter((p) => !session.external.has(p.requestId))
     const busy = session.awaitingHandshake ? undefined : busyWith(session.turns, asking)
-    if (row.interrupts && (now || busy === undefined) && this.cut(session.id)) {
+    if (row.interrupts && (now || busy === undefined) && this.cut(session.id, 'taken')) {
       taken.stopped = true
       session.stoppedForYou = true
       this.cutting(session, taken)
@@ -912,18 +918,21 @@ export class AgentSessionManager {
    * resolves the answer; the process is never written to for it, and the
    * question dies with the session (dispose, exit) as `false`.
    */
-  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string): Promise<boolean> {
+  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string, signal?: AbortSignal, onDropped?: () => void): Promise<boolean> {
     const session = this.sessions.get(id)
-    if (!session) return Promise.resolve(false)
+    if (!session || signal?.aborted === true) return Promise.resolve(false)
     if (this.deps.preAnswer?.(id, toolName, input) === true) {
       this.emit({ id, type: 'permission-auto-allowed', requestId: `tc-ext-${++this.requestSeq}`, toolName })
       return Promise.resolve(true)
     }
     const requestId = `tc-ext-${++this.requestSeq}`
     return new Promise<boolean>((resolve) => {
-      session.external.set(requestId, resolve)
+      // M1201. Taken off the screen because the turn was cut short: a no to the asker, but nobody said it.
+      session.external.set(requestId, (allow, dropped) => { if (dropped === true) onDropped?.(); resolve(allow) })
       session.pending.set(requestId, { requestId, toolName, input, description })
       this.emit({ id, type: 'permission-request', requestId, toolName, input, description })
+      // M1201. The asker gave up: the question leaves the screen as a no, by the door a person's no goes through.
+      signal?.addEventListener('abort', () => { if (this.sessions.get(id) === session) this.answerPermission(id, requestId, { allow: false, message: 'it is no longer needed' }) }, { once: true })
     })
   }
 
@@ -982,7 +991,7 @@ export class AgentSessionManager {
     const session = this.sessions.get(id)
     if (!session || session.auto === undefined) return false
     this.resolveAuto(session, 'stopped')
-    if (session.inFlight) this.cut(id)
+    if (session.inFlight) this.cut(id, 'stop')
     return true
   }
 
@@ -1117,7 +1126,7 @@ export class AgentSessionManager {
     session.queue.length = 0
     session.heldPrompt = undefined
     session.awaitingHandshake = false
-    for (const resolve of session.external.values()) resolve(false)
+    for (const resolve of session.external.values()) resolve(false, true)
     session.external.clear()
     session.pending.clear()
     session.inFlight = false
@@ -1243,6 +1252,7 @@ export class AgentSessionManager {
     if (binary === undefined) return undefined
     const row: BackendDef = BACKENDS[session.backend]
     const adapter = BACKEND_ADAPTERS[session.backend]
+    const browserDir = this.deps.browserDir?.(session.id, session.cwd, session.appendSystemPrompt)
     const args = adapter.args({
       cwd: session.cwd,
       text: turn.text,
@@ -1250,12 +1260,14 @@ export class AgentSessionManager {
       sessionId: session.sessionId,
       agentOptions: session.agentOptions,
       ...(session.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: session.appendSystemPrompt }),
+      ...(browserDir === undefined ? {} : { browserDir }),
       ...(session.sandbox ? { sandbox: true as const } : {}),
       ...(turn.attachments === undefined ? {} : { attachments: turn.attachments })
     })
     // `closeStdin` is written only when true: the fake runner records the
     // spawn as handed, and M71's checks compare the claude spawn by shape.
-    const proc = this.deps.runner({ command: binary, args, cwd: session.cwd, env: this.deps.envFor?.(session.id) ?? this.deps.env, ...(row.closeStdin ? { closeStdin: true } : {}) })
+    const env = this.deps.envFor?.(session.id) ?? this.deps.env
+    const proc = this.deps.runner({ command: binary, args, cwd: session.cwd, env: browserDir === undefined ? env : { ...env, TC_BROWSER: '1' }, ...(row.closeStdin ? { closeStdin: true } : {}) })
     session.proc = proc
     session.carry = ''
     session.exitCode = undefined
@@ -1599,7 +1611,7 @@ export class AgentSessionManager {
   private dropAsks(session: Session): void {
     for (const requestId of [...session.pending.keys()]) {
       session.pending.delete(requestId)
-      session.external.get(requestId)?.(false)
+      session.external.get(requestId)?.(false, true)
       session.external.delete(requestId)
       this.emit({ id: session.id, type: 'permission-dropped', requestId })
     }
@@ -1769,7 +1781,7 @@ export class AgentSessionManager {
     if (session.inFlight) {
       if (!BACKENDS[session.backend].interrupts) {
         if (session.proc) { session.abortReason = 'cap'; session.proc.kill() }
-      } else this.cut(session.id)
+      } else this.cut(session.id, 'limit')
     }
     if (session.auto !== undefined) this.resolveAuto(session, 'stuck', 'cap')
     this.meterChanged(session)
@@ -1825,7 +1837,7 @@ export class AgentSessionManager {
         if (s.proc) { s.abortReason = 'budget'; s.proc.kill(); interrupted += 1 }
         continue
       }
-      if (this.cut(s.id)) interrupted += 1
+      if (this.cut(s.id, 'limit')) interrupted += 1
     }
     for (const s of this.sessions.values()) {
       this.emit({ id: s.id, type: 'budget', spent: crossing.spent, limit: crossing.limit, interrupted, unit: crossing.unit })

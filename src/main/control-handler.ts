@@ -25,6 +25,7 @@ import type { AccountService } from './account-session'
 import type { ShareControl } from './share-control'
 import type { LaneMergeRequest, LaneMergeResult } from '../shared/lane-merge'
 import type { EventRow } from '../shared/run-ledger'
+import type { BrowserAnswer, BrowserCommand } from '../shared/browser-agent'
 
 /** M488. Said by every refused MCP write, so the fix is in the refusal. */
 export const REMOTE_WRITES_OFF = 'MCP writes are off; a person turns on "Let MCP clients answer approvals and accept work" in Settings ▸ Privacy & export first'
@@ -118,6 +119,8 @@ export interface ControlHandlerDeps {
    * on (board's reason). null: no canvas answered.
    */
   wires?: { ask(req: WireAsk): Promise<WireAnswer | null> }
+  /** M1201. The browser of the agent in this panel. Absent: refused by name. */
+  browser?: (panelId: string, ask: BrowserCommand) => Promise<BrowserAnswer>
   /** M83. The project memory store: the only thing a control verb may write. */
   memory?: {
     list(root: string, limit: number): Promise<{ root: string; entries: unknown[]; skipped: number }>
@@ -214,6 +217,13 @@ export function createControlHandler(deps: ControlHandlerDeps): (req: ControlReq
         const answer = await deps.board(req.op === 'add' ? { op: 'add', title: req.title } : { op: 'done', id: req.id }).catch(() => null)
         if (answer === null) return { ok: false, error: 'no canvas is open to add to; open the app first' }
         return answer.kind === 'ok' ? { ok: true, id: answer.id } : { ok: false, error: answer.reason }
+      }
+      case 'browser': {
+        const owner = deps.panelOfToken?.(req.token)
+        if (owner === undefined) return { ok: false, error: 'the panel token is not one this window minted; run tc from inside a panel this app opened' }
+        if (deps.browser === undefined) return { ok: false, error: 'there is no browser for agents in this window' }
+        const answer = await deps.browser(owner, req.ask)
+        return answer.ok ? { ...answer } : { ok: false, error: answer.why, ...(answer.waiting === undefined ? {} : { waiting: true }) }
       }
       case 'wire': {
         if (deps.wires === undefined) return { ok: false, error: 'wires are not available here' }

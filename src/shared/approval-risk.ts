@@ -59,8 +59,11 @@ const HIGH_COMMANDS: readonly RegExp[] = [
   /\bgh\s+(repo\s+delete|release\s+delete|pr\s+merge)\b/
 ]
 
-/** A tool NAME that says what it does: an MCP tool that deletes, deploys or pays is high whatever its input. */
-const HIGH_TOOL_NAME = /(delete|destroy|drop|remove|purge|wipe|deploy|publish|release|transfer|payment|charge|refund|merge)/i
+/**
+ * A tool NAME that says what it does: an MCP tool that deletes, deploys or pays is high whatever its input.
+ * M1201: so is every question an agent's browser puts to a person (`BROWSER_ASK`), which no grant and no rule answers.
+ */
+const HIGH_TOOL_NAME = /(delete|destroy|drop|remove|purge|wipe|deploy|publish|release|transfer|payment|charge|refund|merge|^browser asks\b)/i
 
 function commandOf(input: Record<string, unknown> | undefined): string | undefined {
   if (input === undefined) return undefined

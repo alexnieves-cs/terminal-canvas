@@ -2003,6 +2003,35 @@ const isResult = (l) => l.includes('"type":"result"')
     }
   }
 
+  /* M1201 — external.2, external.3. What an agent's browser leans on. */
+  {
+    const heard = []
+    const { manager, events, last } = makeManager({ onInterrupt: (id, why) => heard.push(`${id} ${why}`) })
+    manager.create({ id: 'x2', cwd: '/repo' })
+    manager.send('x2', 'hello')
+    const enough = new AbortController()
+    let answer = 'none'
+    void manager.askExternal('x2', 'Browser asks', {}, 'May it?', enough.signal).then((a) => { answer = a })
+    await tick(5)
+    const before = manager.get('x2').pending.length
+    enough.abort()
+    await tick(5)
+    ok('external.2 a question whose asker gave up leaves the card and counts as a no', before === 1 && answer === false && manager.get('x2').pending.length === 0 && events.some((e) => e.type === 'permission-answered' && e.allow === false), JSON.stringify({ before, answer, after: manager.get('x2').pending.length }))
+    manager.interrupt('x2')
+    ok('external.3 Stop is told to whoever else works for this agent, at once', JSON.stringify(heard) === '["x2 stop"]', JSON.stringify(heard))
+    for (const [id, go] of [['x3', (m) => m.sendCorrection('x3', 'no, this way')], ['x4', (m) => m.takeOver('x4', true)]]) { manager.create({ id, cwd: '/repo' }); manager.send(id, 'hello'); await tick(5); go(manager) }
+    let lost = 0, said = 'none'
+    manager.create({ id: 'x5', cwd: '/repo' }); manager.send('x5', 'hello'); await tick(5)
+    void manager.askExternal('x5', 'Browser asks', {}, 'May it?', undefined, () => { lost += 1 }).then((a) => { said = a })
+    manager.takeOver('x5', true); await tick(5)
+    last().proc.emitLines([JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, usage: { input_tokens: 1, output_tokens: 1 } })]); await tick(5)
+    const open = manager.get('x5').pending.length
+    ok('external.5 a question that left the screen with nobody answering says so to its asker', lost === 1 && said === false && open === 0, JSON.stringify({ lost, said, open }))
+    ok('external.4 a correction and a take over say that they are not Stop', JSON.stringify(heard.slice(1)) === '["x3 correction","x4 taken","x5 taken"]', JSON.stringify(heard))
+    for (const id of ['x3', 'x4', 'x5']) manager.dispose(id)
+    manager.dispose('x2')
+  }
+
 /* ------------------------------------------------------------------------ */
 /* M118. The third headless backend: copilot -p --output-format json         */
 /* ------------------------------------------------------------------------ */
