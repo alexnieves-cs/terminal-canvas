@@ -201,3 +201,89 @@ export function sinceStartWords(at: number, start: number): string {
   const h = Math.floor(m / 60), rm = m % 60
   return `${h}h ${String(rm).padStart(2, '0')}m in`
 }
+
+/* ── M1211. What git knows about how a change was made (`main/replay-git.ts`) ── */
+
+/** A file's content at one moment, or why it cannot be shown as text. */
+export type ReplayBlob = { text: string } | { not: 'binary' | 'large' | 'link' | 'unread' }
+
+export interface ReplayCommit {
+  sha: string
+  /** The start of the second it was made in: git keeps no more. */
+  at: number
+  /** The folder as it is, after the last commit: what nobody has committed yet. Only ever the last one. */
+  now?: true
+  /** With `now`: written after the conversations were read. What they are is not known, not even that they are as they were. */
+  later?: string[]
+  /** With `now`: how many new files lie there that are not listed, when it is a heap of them. */
+  more?: number
+  /** The change's files that this commit wrote, by path: the blob, or null where it took the file away. */
+  files: Record<string, string | null>
+  /** Only where the other branch came in with it: the change's files as that branch has them. The change is counted from there on. */
+  base?: Record<string, string | null>
+}
+
+export interface ReplayGit {
+  /** Where the work began. */
+  base: string
+  /** The last commit of the work itself. */
+  tip: string
+  /** It landed without a merge, often as one commit, so the ones on the way may not be in the repository's history. */
+  squashed: boolean
+  /** The folder the edits were made in, by each of its names. */
+  folders: string[]
+  /** Every file of the change where it began. Null: there was none. */
+  files: Record<string, string | null>
+  /** Edited, and not git's to keep: what `.gitignore` names, and what is in `.git`. Git says nothing about these, not even that they are gone. */
+  apart: string[]
+  /** Oldest first. */
+  commits: ReplayCommit[]
+  blobs: Record<string, ReplayBlob>
+}
+
+export interface ReplayGitRequest {
+  /** The commit the first recorded change was counted from. */
+  base: string
+  /** The commit the last recorded change was counted from. Everything up to there on the way is the other branch's. */
+  from?: string
+  /** When the conversations were read. What was written to the folder after that is not in them. */
+  read?: number
+  /** The work's folder, while it is there. */
+  lane?: string
+  /** The merge that accepted it. Absent: it is still open, and ends where its folder does. */
+  merged?: string
+  /** The paths of the recorded edits, as the agents gave them. */
+  edited: string[]
+}
+
+/** What came over the bridge, field by field, or null when it is not a request. */
+export function replayRequestFrom(raw: unknown): ReplayGitRequest | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const r = raw as Record<string, unknown>
+  const texts = ['from', 'lane', 'merged'] as const
+  if (typeof r.base !== 'string' || !Array.isArray(r.edited) || texts.some((k) => r[k] !== undefined && typeof r[k] !== 'string') || (r.read !== undefined && !Number.isFinite(r.read))) return null
+  return { base: r.base, edited: r.edited.filter((p): p is string => typeof p === 'string'), ...Object.fromEntries([...texts, 'read'].filter((k) => r[k] !== undefined).map((k) => [k, r[k]])) }
+}
+
+export type ReplayGitResult = ({ kind: 'read' } & ReplayGit) | { kind: 'gone'; reason: string }
+
+/** One spelling of a path: `a//b`, `./a`, `a/x/../b`. Null when it leads out of where it starts. */
+export function tidyPath(path: string): string | null {
+  if (!/(^|\/)\.{0,2}(\/|$)/.test(path.replace(/^\//, ''))) return path
+  const out: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') { if (out.pop() === undefined) return null; continue }
+    out.push(part)
+  }
+  return `${path.startsWith('/') ? '/' : ''}${out.join('/')}`
+}
+
+/** A path as the change has it, or null when it is not in the folder the work was done in. */
+export const underFolder = (path: string, folders: readonly string[]): string | null => {
+  const p = tidyPath(path)
+  if (p === null) return null
+  const at = folders.find((f) => p.startsWith(`${f}/`))
+  const rel = at === undefined ? p.startsWith('/') ? null : p : p.slice(at.length + 1)
+  return rel === '' ? null : rel
+}

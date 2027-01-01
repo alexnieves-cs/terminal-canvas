@@ -8,9 +8,10 @@
 - M1243: an agent that waits for its turn gets it, the limits in Settings are shown to hold for a room, a clashed file renamed with git's marks in it is still a clash, and a room holds what you opened yourself (`yours`). `docs/build-log/m1243-room-holds.md`.
 - M1244: the keyboard after Stop, four screens in a small window, limits by the names Settings shows. `docs/build-log/m1244-room-corners.md`.
 - M1246: a clash where only git's middle line is left is still a clash. `docs/build-log/m1246-middle-line.md`.
+- M1245: a run with real agents, where the next task kept the rule the first one taught. `docs/build-log/m1245-room-live.md`.
 
 **Now**
-- M1245, owed: the room in the built app with real agents, from a task sent back to an accepted one, with the next task keeping the rule: `scripts/one-room-live-screen.cjs`. It needs a machine where `claude` is signed in. The lane's container was, until it was restarted on 2027-01-01; what ran before that built the first task and stopped there.
+- Nothing. The lane is finished but for what other lanes ask.
 
 **Next**
 - Left from review: a clashed file renamed over one git already tracks reads as clean; an agent's own queue goes ahead of others who waited longer; a usage window that starts anew is heard of from the next agent that works. If another odd answer about a rule turns up, make a table of examples of it in `words.ts`, not a longer pattern.
