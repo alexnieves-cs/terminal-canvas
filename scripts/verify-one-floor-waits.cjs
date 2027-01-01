@@ -1,8 +1,8 @@
 // suite: electron
 /* M1278. What the floor says waits for you and what the lead's line above the prompt bar says are the same things.
    In a live run the bar said a task waited for an answer while the floor said "Nothing needs you." Both are right by
-   themselves there, so only reading them together shows it. The floor is the real hook, mounted once and told of each
-   change only by the stores: a floor that is made again for the question would always be right. */
+   themselves there, so only reading them together shows it. Both are the real hooks, mounted once and told of each
+   change only by the stores: one that is made again for the question would always be right. */
 'use strict'
 const { app, BrowserWindow } = require('electron')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
   await js(`window.canvas = { settings: { list: async () => [], onChanged: () => () => {} } }; 0`)
   const count = (r) => r.bar.reduce((n, w) => n + w.n, 0)
   const words = (n) => (n === 0 ? 'Nothing needs you.' : `${n} ${n === 1 ? 'thing needs' : 'things need'} you.`)
-  /** Started quiet, then changed, so what is read is a floor that heard of it. */
+  /** Started quiet, then changed, so what is read are two that heard of it. */
   const same = async (id, kind, n, { events = { w1: building }, over = {}, then = '', also = () => true }) => {
     await js(`page.noteRoom('w1', null); page.start(${say(events)}, ${say(over)}); 0`)
     await sleep(350)

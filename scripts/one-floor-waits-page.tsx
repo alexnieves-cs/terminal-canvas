@@ -1,4 +1,4 @@
-/* M1278. The floor's own hook on a page, beside what the lead's line above the prompt bar is made from.
+/* M1278. The floor's own hook on a page, beside the hook the lead's line above the prompt bar is made from.
    `scripts/verify-one-floor-waits.cjs` builds and drives it. */
 import { createRoot } from 'react-dom/client'
 import { newRoom, recordHandover, type HandoverEvent, type Room } from '@shared/rooms'
@@ -6,7 +6,7 @@ import { waitsNow } from '@shared/answers'
 import { markAnswered, seedChat } from '@renderer/chat/chat-store'
 import { applyAgentState } from '@renderer/session/agent-state-store'
 import { noteRoom } from '@renderer/rules/ask-room'
-import { factsNow, NO_RUNS } from '@renderer/one/answers/facts'
+import { useStanding } from '@renderer/one/answers/use-facts'
 import { headline } from '@renderer/one/floor'
 import { useFloor } from '@renderer/one/floor/use-floor'
 import type { OneEngine } from '@renderer/one/contract'
@@ -15,9 +15,11 @@ const CWD = '/work/shop'
 const must = <T,>(r: { ok: true; value: T } | { ok: false; reason: string }): T => { if (!r.ok) throw new Error(r.reason); return r.value }
 type Chat = { status: string; pending?: { requestId: string; toolName: string; input: Record<string, unknown> }[] }
 
+let bar: { text: string; n: number }[] | null = null
 let engine: OneEngine, root: ReturnType<typeof createRoot>, listeners = new Set<() => void>(), rooms: Room[] = []
 function Page() {
-  const { rooms: floor, outside } = useFloor(engine)
+  const { rooms: floor, outside } = useFloor(engine), facts = useStanding(engine)
+  bar = facts === undefined ? null : waitsNow(facts).map((w) => ({ text: w.text, n: w.keys.length }))
   return <p id="about">{headline(floor ?? [], 12, outside).about}</p>
 }
 
@@ -46,5 +48,5 @@ Object.assign(window, { page: {
     root = createRoot(document.getElementById('root') as HTMLElement)
     root.render(<Page />)
   },
-  read: () => { const f = factsNow(engine, NO_RUNS); return { floor: document.getElementById('about')?.textContent, bar: f === undefined ? null : waitsNow(f).map((w) => ({ text: w.text, n: w.keys.length })) } }
+  read: () => ({ floor: document.getElementById('about')?.textContent, bar })
 } })
