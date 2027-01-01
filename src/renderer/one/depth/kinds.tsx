@@ -106,7 +106,7 @@ const OneRow = memo(function OneRow({ row, files, much }: { row: Row; files: rea
   return <code className="zd-diff" data-sign={sign}><i data-n={sign === '+' ? now : was} /><u>{sign}</u>{part === null ? text : <>{text.slice(0, part[0])}<mark>{text.slice(...part)}</mark>{text.slice(part[1])}</>}{row.line.bare === true && <em> no newline at the end</em>}</code>
 })
 
-const MARK: Record<PlanStep['is'], string> = { done: '✓', 'needs you': '!', 'under way': '◐', 'to come': '○', dropped: '–' }
+const MARK: Record<PlanStep['is'], string> = { done: '✓', waiting: '!', 'under way': '◐', 'to come': '○', dropped: '–' }
 /** A plan: how far it is and what needs you, then what is left, then every task. */
 export const PlanDepth = memo(function PlanDepth({ steps, name = 'The plan', start, ...of }: Of & { steps: readonly PlanStep[]; name?: string }): JSX.Element {
   const f = useMemo(() => planForms(steps), [steps])

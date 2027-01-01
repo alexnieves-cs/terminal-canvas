@@ -63,7 +63,7 @@
 [data-eight] .zd-plan { display: grid; gap: var(--z-2); margin: 0; padding: var(--z-1) var(--z-3) var(--z-2); list-style: none; font-size: var(--z-fs-small); }
 [data-eight] .zd-plan li { display: flex; gap: var(--z-2); }
 [data-eight] .zd-plan li i { flex: none; width: 16px; font-style: normal; text-align: center; color: var(--z-ink-3); }
-[data-eight] .zd-plan li[data-is="needs you"] :is(i, small) { color: var(--z-need-ink); font-weight: 600; }
+[data-eight] .zd-plan li[data-is="waiting"] :is(i, small) { color: var(--z-need-ink); font-weight: 600; }
 [data-eight] .zd-plan li[data-is="done"] i { color: var(--z-done-ink); }
 [data-eight] .zd-plan b { font-weight: 500; color: var(--z-ink); }
 [data-eight] .zd-plan small { display: block; font-size: inherit; color: var(--z-ink-2); }

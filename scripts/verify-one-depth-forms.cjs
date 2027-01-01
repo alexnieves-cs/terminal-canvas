@@ -7,7 +7,7 @@ const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const out = join(ROOT, 'out/verify/one-depth-forms.cjs')
-buildSync({ stdin: { resolveDir: ROOT, loader: 'ts', contents: `export * from './src/renderer/one/depth/forms'; export * from './src/renderer/one/depth/change'` }, outfile: out, bundle: true, platform: 'node', format: 'cjs' })
+buildSync({ stdin: { resolveDir: ROOT, loader: 'ts', contents: ['src/renderer/one/depth/forms.ts', 'src/renderer/one/depth/change.ts'].map((f) => `export * from './${f.replace('.ts', '')}'`).join('\n') }, outfile: out, bundle: true, platform: 'node', format: 'cjs' })
 const F = require(out)
 const say = (x) => JSON.stringify(x)
 const same = (a, b) => say(a) === say(b)
@@ -49,7 +49,7 @@ table('forms.run.1', 'the line is the tool\'s own last word, where it has one', 
   [[...many, '# pass 12', '# fail 1'], '# fail 1'], [[...many, 'Found 3 errors in 2 files.'], 'Found 3 errors in 2 files.'], [many, 'Printed 30 lines'], [['wrote 41 recipes'], 'wrote 41 recipes'],
   [['\x1b[32m  12 passed\x1b[39m (3s)', '', ''], '12 passed (3s)'], [['10%\r50%\r100%'], '100%'], ['', 'It printed nothing']
 ], (l) => run(l).line)
-ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nothing came back yet')
+ok('forms.run.2 without a result, one that failed shows its first trouble, and never says it passed', run([...many, 'error: Cannot find module x', ...many], 'error').line === 'error: Cannot find module x' && run(['12 passed', 'coverage is under 80%'], 'error').line === 'coverage is under 80%' && run(['boom', 'bang'], 'error').line === 'bang' && run('', 'running').line === 'Nothing printed yet' && run('', 'no result').line === 'Nothing came back')
 table('forms.run.6', 'of a command that failed, never what passed', [
   [['running 4 tests', 'test result: FAILED. 4 passed; 1 failed; 0 ignored', 'Doc-tests', 'test result: ok. 0 passed; 0 failed; 0 ignored'], 'test result: FAILED. 4 passed; 1 failed; 0 ignored'],
   [['  3 passed'], 'Printed 1 line'], [['Tests  5 passed (5)', 'bye', ''], 'bye'],
@@ -137,8 +137,8 @@ ok('forms.change.7 fifty thousand lines are read in well under a second', Date.n
 const step = (id, is, says = 'x') => ({ id, title: id, says, is })
 const plan = F.planForms([step('a', 'done'), step('b', 'under way', 'Bram is breaking it.'), step('c', 'needs you', 'asks which browsers'), step('d', 'to come'), step('e', 'to come'), step('f', 'to come'), step('g', 'dropped')])
 ok('forms.plan.1 how far it is and what needs you, first; the rest is counted by what it is', plan.line === '1 of 6 done. c: asks which browsers' && same(plan.short.map((s) => s.id), ['c', 'b', 'd', 'e']) && plan.more === '1 to come, 1 done, 1 dropped', say(plan))
-table('forms.plan.2', 'the plain cases', [[[], 'Nothing is planned'], [[step('a', 'done'), step('b', 'done')], 'All 2 done'], [[step('a', 'done')], 'Done'], [[step('a', 'needs you'), step('b', 'needs you')], '0 of 2 done. 2 wait for you'], [[step('a', 'dropped')], 'All of it was dropped']], (s) => F.planForms(s).line)
-const waits = F.planForms(Array.from({ length: 7 }, (_, i) => step(`n${i}`, 'needs you')))
+table('forms.plan.2', 'the plain cases', [[[], 'Nothing is planned'], [[step('a', 'done'), step('b', 'done')], 'All 2 done'], [[step('a', 'done')], 'Done'], [[step('a', 'waiting'), step('b', 'waiting')], '0 of 2 done. 2 wait for you'], [[step('a', 'dropped')], 'All of it was dropped']], (s) => F.planForms(s).line)
+const waits = F.planForms(Array.from({ length: 7 }, (_, i) => step(`n${i}`, 'waiting')))
 ok('forms.plan.3 nothing that waits for you is ever left out', waits.short.length === 7 && waits.more === '', say(waits.more))
 
 const failed = results.filter((r) => !r.pass).length

@@ -47,7 +47,7 @@ const SMALL = readPatch('--- a/src/config.ts\n+++ b/src/config.ts\n@@ -8,3 +8,3 
 
 const PLAN: PlanStep[] = [
   { id: 'a', title: 'Export recipes to CSV', says: 'accepted by you', is: 'done' }, { id: 'b', title: 'Search that forgives typos', says: 'Bram is trying to break it', is: 'under way' },
-  { id: 'c', title: 'Faster first load', says: 'asks which browsers count', is: 'needs you' }, { id: 'd', title: 'Print view for recipes', says: 'next', is: 'to come' }, { id: 'e', title: 'Share a recipe by link', says: 'after the print view', is: 'to come' }
+  { id: 'c', title: 'Faster first load', says: 'asks which browsers count', is: 'waiting' }, { id: 'd', title: 'Print view for recipes', says: 'next', is: 'to come' }, { id: 'e', title: 'Share a recipe by link', says: 'after the print view', is: 'to come' }
 ]
 
 type Swapped = 'a' | 'b' | 'less' | 'empty' | 'gone'

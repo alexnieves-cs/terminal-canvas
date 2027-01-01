@@ -134,7 +134,7 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
   const lines = output.replace(ANSI, '').replace(/\r\n/g, '\n').split('\n').map((l) => l.slice(l.lastIndexOf('\r', l.length - 2) + 1).trimEnd())
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
   const n = lines.length
-  if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nothing came back yet' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
+  if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nothing came back' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
   const results = lines.flatMap((l, i) => (RESULT.some((r) => r.test(l.trim())) ? [i] : []))
   // Its tests passed and it failed all the same: what passed is not the news.
   const result = results.filter((i) => isBad(lines[i] ?? '')).pop() ?? (state === 'error' ? undefined : results[results.length - 1])
@@ -164,13 +164,13 @@ export function runForms(output: string, state: 'running' | 'done' | 'error' | '
 
 /* ── A plan ──────────────────────────────────────────────────────────────── */
 
-export interface PlanStep { id: string; title: string; /** What is happening to it now, as a sentence of its own. */ says: string; is: 'done' | 'needs you' | 'under way' | 'to come' | 'dropped' }
+export interface PlanStep { id: string; title: string; /** What is happening to it now, as a sentence of its own. */ says: string; is: 'done' | 'waiting' | 'under way' | 'to come' | 'dropped' }
 export interface PlanForms<T> { line: string; short: T[]; more: string }
 const PLAN_SHORT = 4
 /** What needs you comes first, then what is under way. */
 export function planForms<T extends PlanStep>(steps: readonly T[]): PlanForms<T> {
   const of = (is: PlanStep['is']): T[] => steps.filter((s) => s.is === is)
-  const done = of('done'), need = of('needs you'), going = of('under way'), next = of('to come'), dropped = of('dropped')
+  const done = of('done'), need = of('waiting'), going = of('under way'), next = of('to come'), dropped = of('dropped')
   const all = steps.length - dropped.length
   if (all === 0) return { line: steps.length === 0 ? 'Nothing is planned' : 'All of it was dropped', short: [], more: steps.length === 0 ? '' : some(dropped.length, 'dropped task') }
   const now = need[0] ?? going[0] ?? next[0]
