@@ -21,12 +21,12 @@ puts it to the person. It has a new name each time, so no earlier yes answers it
 words. When the browser is closed or stopped, the question leaves the card. One that is open when the agent's turn ends
 stays, and a yes to it counts in the next turn. It counts for what was asked:
 the words on a paying button and the nearest words before and after it, the name of a field, and the site. Main reads
-them again after the yes, and asks again when one has changed. Enter in a field presses its form's button, so the words
-are the ones beside that button. A clock that ticks beside it is not a change.
+them again after the yes, and asks again when one has changed. Enter in a field, or on a box to tick, presses its form's
+button, so the words are the ones beside that button. A clock that ticks beside it is not a change.
 
 After a yes to a payment many pages ask once more in a box. That box is answered OK only when every number, coin and
 number word in it was on the card. Any other is answered Cancel, and the agent hears why; nobody is asked. So is a box
-that names money before any yes.
+that names money before any yes, as far as it is spelled in a way main knows.
 
 **What this does not see.** A price that is not near the button, one drawn by the page's style, a number in another
 field (how many), a heading above a password field, and a sum spelled out in another language. The card says what
@@ -45,7 +45,8 @@ name and the task it was for.
 - A no holds until the agent's turn is over. Whoever sends it on may have changed their mind. It is a no to that
   question: the same button with other words beside it is asked about again, three open questions at most.
 - Stop, and a limit the agent runs into, close the page. Taking the agent over or correcting it does not: the page stays
-  as it is, and the agent may not touch it until it is handed back or hears the correction.
+  as it is, and the agent may not touch it until it is handed back or hears the correction. A question that was open
+  leaves the screen then. That is nobody's no: it is asked again when the agent comes back to it.
 - When main has not kept a room's end (its last agent leaves, its plan is all done), the page closes and with it
   everything the browser held.
 

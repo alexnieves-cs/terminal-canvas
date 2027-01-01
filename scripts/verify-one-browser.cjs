@@ -48,7 +48,7 @@ const P = {
  '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $9,000?\\')?\\'PAID9\\':\\'UNPAID\\'">Pay $7</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
  '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
  '/swaps': page('Swaps', '<p id="w">Blue mug, $5</p><button onclick="document.title=\\'BOUGHT\\'">Buy now</button><p>Then</p><label><span id="n">Wifi password</span><input id="i"></label>'),
- '/order': page('Order', '<form onsubmit="event.preventDefault();document.title=\\'BOUGHT\\'"><label>Your name <input></label><p id="w">Blue mug, $5</p><button>Buy now</button><p>Ends in <b id="c">09:59</b></p></form><button contenteditable onclick="document.title=\\'WRITTEN\\'">Buy it</button>'),
+ '/order': page('Order', '<form onsubmit="event.preventDefault();document.title=\\'BOUGHT\\'"><label>Your name <input></label><label><input type="checkbox">I agree</label><p id="w">Blue mug, $5</p><button>Buy now</button><p>Ends in <b id="c">09:59</b></p></form><button contenteditable onclick="document.title=\\'WRITTEN\\'">Buy it</button>'),
  '/longform': page('Long', '<form onsubmit="event.preventDefault();document.title=\\'BOUGHT\\'"><input aria-label="Note">' + '<input type="hidden">'.repeat(310) + '<input autocomplete="cc-number" aria-label="c"><button>Go</button></form>'),
  '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
  '/huge': page('Huge', '<button onclick="history.pushState(0,0,\\'/x?\\'+\\'a.\\'.repeat(5e5)+\\'eyJaaaaaaaa-\\'.repeat(2e4))">Grow</button>'),
@@ -371,6 +371,16 @@ app.whenReady().then(async () => {
   const sent = titleNow()
   later.splice(0).forEach((r) => r(false))
   ok('one-browser.late.4 Enter in a field shows the words beside the button it presses, asks again when they change, and not because a clock beside it ticks', o1.waiting && o2.waiting && o3.waiting && ticked === 1 && asked.length === 2 && /mug, \$5/.test(asked[0].q.near) && /90,000/.test(asked[1].q.near) && sent === 'Order', JSON.stringify({ o1, o2, o3, ticked, sent, asked: asked.map((a) => a.q) }))
+  // A take over clears the card. That is nobody's no.
+  asked.length = 0
+  answer = () => 'dropped'
+  await open('/order', p)
+  const box = ref('checkbox "I agree"')
+  const b0 = await go({ do: 'click', ref: box }, p)
+  const b1 = await go({ do: 'press', key: 'Enter' }, p)
+  answer = () => false
+  const b2 = await go({ do: 'press', key: 'Enter' }, p)
+  ok('one-browser.late.5 a question that left the screen unanswered is asked again, and Enter on a box to tick names the button it presses', b0.ok && b1.waiting === true && no(b2, /said no/) && asked.length === 2 && asked.every((a) => a.q.button === 'Buy now' && /mug, \$5/.test(a.q.near)), JSON.stringify({ b0, b1, b2, asked: asked.map((a) => a.q) }))
   answer = () => false
   await open('/order', p)
   const written = await go({ do: 'click', ref: ref('"Buy it"') }, p)

@@ -265,7 +265,7 @@ interface Session {
   turnStem: string
   pending: Map<string, PendingPermission>
   /** M102. Resolvers for the questions that are ours (the broker's), by request id. */
-  external: Map<string, (allow: boolean) => void>
+  external: Map<string, (allow: boolean, dropped?: boolean) => void>
   usage: TokenTotals
   costUsd?: number
   /**
@@ -868,7 +868,7 @@ export class AgentSessionManager {
    * resolves the answer; the process is never written to for it, and the
    * question dies with the session (dispose, exit) as `false`.
    */
-  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string, signal?: AbortSignal): Promise<boolean> {
+  askExternal(id: string, toolName: string, input: Record<string, unknown>, description: string, signal?: AbortSignal, onDropped?: () => void): Promise<boolean> {
     const session = this.sessions.get(id)
     if (!session || signal?.aborted === true) return Promise.resolve(false)
     if (this.deps.preAnswer?.(id, toolName, input) === true) {
@@ -877,7 +877,8 @@ export class AgentSessionManager {
     }
     const requestId = `tc-ext-${++this.requestSeq}`
     return new Promise<boolean>((resolve) => {
-      session.external.set(requestId, resolve)
+      // M1201. Taken off the screen because the turn was cut short: a no to the asker, but nobody said it.
+      session.external.set(requestId, (allow, dropped) => { if (dropped === true) onDropped?.(); resolve(allow) })
       session.pending.set(requestId, { requestId, toolName, input, description })
       this.emit({ id, type: 'permission-request', requestId, toolName, input, description })
       // M1201. The asker gave up: the question leaves the screen as a no, by the door a person's no goes through.
@@ -1075,7 +1076,7 @@ export class AgentSessionManager {
     session.queue.length = 0
     session.heldPrompt = undefined
     session.awaitingHandshake = false
-    for (const resolve of session.external.values()) resolve(false)
+    for (const resolve of session.external.values()) resolve(false, true)
     session.external.clear()
     session.pending.clear()
     session.inFlight = false
@@ -1539,7 +1540,7 @@ export class AgentSessionManager {
   private dropAsks(session: Session): void {
     for (const requestId of [...session.pending.keys()]) {
       session.pending.delete(requestId)
-      session.external.get(requestId)?.(false)
+      session.external.get(requestId)?.(false, true)
       session.external.delete(requestId)
       this.emit({ id: session.id, type: 'permission-dropped', requestId })
     }

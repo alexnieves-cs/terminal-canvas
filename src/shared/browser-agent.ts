@@ -155,12 +155,16 @@ export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
 /** The words of something that is pressed to do it: a button, or a box that asks for a yes. */
 export const paysByWords = (label: string): boolean => saysPay(label) || PAYS_SUM.test(plain(label))
 
-const COINS = '(?:usd|eur|gbp|chf|cad|aud|jpy|kr|sek|nok|dkk|dollars?|euros?|pounds?|francs?|yen|yuan|rupees?|btc|eth|bitcoins?|ether|coins?|credits?|cents?)'
-const MONEY = new RegExp(`\\p{Sc} ?\\p{N}|\\p{N}[\\p{N}.,]* ?(?:\\p{Sc}|${COINS}\\b)|\\b${COINS} ?\\p{N}`, 'iu')
+const COINS = '(?:usd|eur|gbp|chf|cad|aud|jpy|kr|sek|nok|dkk|dollars?|euros?|pounds?|francs?|yen|yuan|rupees?|btc|eth|zł|bitcoins?|ether|coins?|credits?|cents?)'
+const MONEY = new RegExp(`\\p{Sc} ?\\p{N}|\\p{N}[\\p{N}.,]* ?(?:\\p{Sc}|${COINS}(?!\\p{L}))|(?<!\\p{L})${COINS} ?\\p{N}`, 'iu')
 /** Does a box a page shows speak of paying? Nobody pressed anything that says so, and "Your card will be charged $9" does. */
-export const boxPays = (message: string): boolean => paysByWords(message) || MONEY.test(plain(message.normalize('NFKC')))
+export const boxPays = (message: string): boolean => {
+  const flat = plain(message.normalize('NFKC'))
+  return paysByWords(message) || MONEY.test(flat) || /\b[A-Z]{3} ?\d|\d ?[A-Z]{3}\b/.test(flat) ||
+    (/\p{N}/u.test(flat) && /\b(?:charged?|costs?|prices?|total|amount|fees?|billed|debited|owe)\b/i.test(flat))
+}
 
-const NUMBER_WORD = new RegExp(`\\p{Sc}|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|${COINS})\\b`, 'giu')
+const NUMBER_WORD = new RegExp(`\\p{Sc}|(?<!\\p{L})(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|lakhs?|crores?|[km]|bn|tn|every|per|daily|weekly|monthly|yearly|annually|days?|weeks?|months?|years?|${COINS})(?!\\p{L})`, 'giu')
 const amounts = (text: string): string[] => {
   const flat = plain(text.normalize('NFKC')).toLowerCase()
   // Letters that hang on a number belong to it: 5k is not 5.
@@ -176,8 +180,8 @@ export const asksForMore = (message: string, shown: string): boolean => {
   return amounts(message).some((a) => !seen.has(a))
 }
 
-/** The same words with a clock in them: an offer that counts down is one offer. */
-export const steady = (words: string): string => words.replace(/\b\d{1,3}(?::\d{2}){1,2}\b/g, '0:00')
+/** The same words with a clock in them: an offer that counts down is one offer. A coin beside it makes it a price. */
+export const steady = (words: string): string => words.replace(/(?<!\p{Sc} ?)\b\d{1,3}(?::\d{2}){1,2}\b(?! ?\p{Sc})/gu, '0:00')
 
 /** Would pressing this pay for something, as far as the page lets it be known? */
 export function wouldPay(f: ElementFacts): boolean {

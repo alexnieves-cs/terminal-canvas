@@ -2020,6 +2020,11 @@ const isResult = (l) => l.includes('"type":"result"')
     manager.interrupt('x2')
     ok('external.3 Stop is told to whoever else works for this agent, at once', JSON.stringify(heard) === '["x2 stop"]', JSON.stringify(heard))
     for (const [id, go] of [['x3', (m) => m.sendCorrection('x3', 'no, this way')], ['x4', (m) => m.takeOver('x4', true)]]) { manager.create({ id, cwd: '/repo' }); manager.send(id, 'hello'); await tick(5); go(manager) }
+    let lost = 0, said = 'none'
+    manager.create({ id: 'x5', cwd: '/repo' }); manager.send('x5', 'hello'); await tick(5)
+    void manager.askExternal('x5', 'Browser asks', {}, 'May it?', undefined, () => { lost += 1 }).then((a) => { said = a })
+    manager.dispose('x5'); await tick(5)
+    ok('external.5 a question that left the screen with nobody answering says so to its asker', lost === 1 && said === false, JSON.stringify({ lost, said }))
     ok('external.4 a correction and a take over say that they are not Stop', JSON.stringify(heard.slice(1)) === '["x3 correction","x4 taken"]', JSON.stringify(heard))
     for (const id of ['x3', 'x4']) manager.dispose(id)
     manager.dispose('x2')

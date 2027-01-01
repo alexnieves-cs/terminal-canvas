@@ -57,8 +57,9 @@ const J = JSON.stringify
   const file = join(TMP, 'sites.json')
   const forgiven = []
   const make = () => {
+  let drops = false
     const d = M.createBrowserDoors({ on: () => on, rooms: () => rooms, agent: (p) => agents[p], sitesFile: file, warn: () => {}, every: (_ms, look) => { tick = look; return () => { tick = null } },
-      askExternal: async (...a) => { asks.push(a); return true } })
+      askExternal: async (...a) => { asks.push(a); if (drops) { a[5](); return false } return true } })
     d.start({ run: async (who, c) => { ran.push([who.panelId, who.roomId, c.do]); browsers = [{ ...who, url: '' }]; return { ok: true, text: '', url: '', title: '' } }, stop: async (p, why) => { stops.push([p, why]); browsers = browsers.filter((b) => b.panelId !== p) }, stopRoom: async () => {}, stopAll: async () => {}, limitsChanged: (r) => cut.push(r), forgive: (p) => forgiven.push(p), open: () => browsers })
     return d
   }
@@ -105,9 +106,13 @@ const J = JSON.stringify
   ok('one-browser.when.4 a room\'s Stop everybody closes its browsers without the agent asking for anything, and so does moving to another room; with none open nothing keeps looking', quiet === 0 && stops.length === 2 && /stopped this room/.test(stops[0][1]) && /another room/.test(stops[1][1]) && tick === null, J({ quiet, stops }))
 
   // ---- asking, and the list of sites ----
+  drops = true
+  const unanswered = await D.rules.ask({ panelId: 'p1', roomId: 'r1' }, { kind: 'site', site: 'https://a.test' }, new AbortController().signal)
+  drops = false
+  ok('one-browser.ask.4 a question that left the card unanswered is not a no', unanswered === 'dropped', J(unanswered))
   await D.rules.ask({ panelId: 'p1', roomId: 'r1' }, { kind: 'site', site: 'https://a.test' }, new AbortController().signal)
   await D.rules.ask({ panelId: 'p1', roomId: 'r1' }, { kind: 'pay', button: 'Pay', on: 'https://a.test' }, new AbortController().signal)
-  ok('one-browser.ask.3 the card is given the question in words, and no field of it to read as code', asks.at(-1).length === 5 && J(Object.keys(asks.at(-1)[2])) === '["description"]' && /^Press "Pay" on https:\/\/a\.test\?/.test(asks.at(-1)[2].description), J(asks.at(-1)))
+  ok('one-browser.ask.3 the card is given the question in words, and no field of it to read as code', asks.at(-1).length === 6 && J(Object.keys(asks.at(-1)[2])) === '["description"]' && /^Press "Pay" on https:\/\/a\.test\?/.test(asks.at(-1)[2].description), J(asks.at(-1)))
   const [q1, q2] = asks
   ok('one-browser.ask.2 every question has a name of its own and counts as high risk, so neither an earlier yes nor a room on Go ahead answers it', q1[0] === 'p1' && q1[1] !== q2[1] && asks.every((a) => M.approvalRisk(a[1], a[2]) === 'high' && ['ask', 'ask-risky', 'go'].every((rule) => M.answerRequest(rule, { tool: a[1], input: a[2] }).who === 'you')) && /a\.test/.test(q1[3]), J(asks))
   D.rules.allowSite('r1', 'https://a.test'); D.rules.allowSite('r1', 'https://b.test'); D.rules.allowSite('r1', 'https://b.test/path')

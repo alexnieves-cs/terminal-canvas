@@ -40,8 +40,8 @@ export interface BrowserEngineDeps {
   allowSite: (roomId: string, site: string) => Promise<void> | void
   /** Why this agent may not touch its browser now: its room is stopped, or the person has taken it over. */
   heldBack: (panelId: string) => string | null
-  /** Ask the person. Only their own yes is `true`; a throw is "could not be asked"; `signal` takes the question away. */
-  ask: (from: { panelId: string; roomId: string }, question: BrowserQuestion, signal: AbortSignal) => Promise<boolean>
+  /** Ask the person. Only their own yes is `true`, and `dropped` is a question that left the screen unanswered; a throw is "could not be asked"; `signal` takes the question away. */
+  ask: (from: { panelId: string; roomId: string }, question: BrowserQuestion, signal: AbortSignal) => Promise<boolean | 'dropped'>
   record: (act: BrowserAct) => void
   now: () => number
   /** How long a command waits for the person before it goes back to the agent. The question stays. */
@@ -149,15 +149,17 @@ const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim
 const LATE = 'the page is not answering. Close it and open it again'
 const FAR = 'the keyboard is in a frame this browser cannot read, so nothing was pressed'
 const OFF = 'it is switched off on the page'
+/** In a field, a box to tick or a choice, Enter presses the form's button and not the thing it is in. */
+const sendsForm = (f: ElementFacts): boolean => f.editable || (f.tag === 'input' && !/^(?:submit|image|button|reset)$/.test(f.type))
+/** What stands beside the button that would be pressed. */
+const BESIDE = (f: ElementFacts, sends: boolean): { near: string; after: string } => sends && sendsForm(f) ? { near: f.sendNear ?? '', after: f.sendAfter ?? '' } : { near: f.near ?? '', after: f.after ?? '' }
 /** What Enter would press, for a person to read. */
-/** What stands beside the button that would be pressed: in a field, Enter presses its form's. */
-const BESIDE = (f: ElementFacts, sends: boolean): { near: string; after: string } => sends && f.editable ? { near: f.sendNear ?? '', after: f.sendAfter ?? '' } : { near: f.near ?? '', after: f.after ?? '' }
-const SENDS = (f: ElementFacts): string => (f.editable ? f.formSend : f.label) || 'a button'
+const SENDS = (f: ElementFacts): string => (sendsForm(f) ? f.formSend : f.label) || 'a button'
 
 interface Described { backendNodeId: number; localName: string; frameId?: string; shadowRootType?: string; shadowRoots?: Described[]; children?: Described[] }
 const framed = (n: Described): boolean => /^(?:iframe|frame|object|embed)$/.test(n.localName) || [...(n.children ?? []), ...(n.shadowRoots ?? [])].some(framed)
 
-interface Asked { question: BrowserQuestion; about: string; answer: Promise<boolean | 'fault'>; settled?: boolean }
+interface Asked { question: BrowserQuestion; about: string; answer: Promise<boolean | 'dropped' | 'fault'>; settled?: boolean; dropped?: boolean }
 interface Ref { node: number; role: string; name: string }
 
 class AgentBrowser {
@@ -323,11 +325,13 @@ class AgentBrowser {
   private async person(key: string, question: BrowserQuestion, again = 'Send the same command again to wait for the answer', about = key): Promise<void> {
     if (this.said.no.has(about)) throw new No(`the person said no to this: ${questionShort(question)}. Do not ask for it again`)
     let asked = this.asks.get(key)
+    // The person took the agent over with this question open. They said nothing to it, so it is asked afresh.
+    if (asked?.dropped === true) { this.asks.delete(key); asked = undefined }
     if (asked === undefined && (this.said.back.get(about) ?? 0) >= MOST_TAKEN_BACK) throw new No(`the person was asked this ${MOST_TAKEN_BACK} times and the question was taken back each time: ${questionShort(question)}. Go on without it`)
     if (asked === undefined) {
       if ([...this.asks.values()].filter((a) => a.settled !== true).length >= MOST_ASKS) throw new No('the person has questions from this browser to answer first', true)
       this.questions += 1
-      const mine: Asked = { question, about, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; return yes }) }
+      const mine: Asked = { question, about, answer: (async () => this.deps.ask(this.who, question, this.over.signal))().catch(() => 'fault' as const).then((yes) => { mine.settled = true; mine.dropped = yes === 'dropped'; return yes }) }
       asked = mine
       this.asks.set(key, asked)
     }
@@ -336,6 +340,7 @@ class AgentBrowser {
     if (answer === 'late') throw new No(`the person has been asked and has not answered yet: ${questionShort(question)}. ${again}`, true)
     // A yes is for one thing, once. A site is remembered by the room instead.
     this.asks.delete(key)
+    if (answer === 'dropped') throw new No(`the question left the screen before the person answered: ${questionShort(question)}. ${again}`, true)
     if (answer === 'fault') throw new No(`the person could not be asked: ${questionShort(question)}`)
     this.said.back.delete(about)
     if (!answer) {

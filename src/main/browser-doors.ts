@@ -22,7 +22,7 @@ export interface BrowserDoorsDeps {
   /** Every room of every workspace. */
   rooms: () => readonly Room[]
   agent: (panelId: string) => Pick<AgentSessionSnapshot, 'status' | 'withYou'> | undefined
-  askExternal: (panelId: string, toolName: string, input: Record<string, unknown>, description: string, signal: AbortSignal) => Promise<boolean>
+  askExternal: (panelId: string, toolName: string, input: Record<string, unknown>, description: string, signal: AbortSignal, onDropped: () => void) => Promise<boolean>
   sitesFile: string
   every?: (ms: number, look: () => void) => () => void
   warn: (why: string) => void
@@ -142,7 +142,11 @@ export function createBrowserDoors(deps: BrowserDoorsDeps): BrowserDoors {
       heldBack,
       // A name of its own each time, so nothing that was allowed before can answer it (`brokerCardTool`'s rule).
       // The whole question is the input, in words: every card shows that in full, and draws fields as code.
-      ask: (from, question: BrowserQuestion, signal) => deps.askExternal(from.panelId, `${BROWSER_ASK} (request ${++asked})`, { description: questionText(question) }, questionText(question), signal)
+      ask: async (from, question: BrowserQuestion, signal) => {
+        let dropped = false
+        const yes = await deps.askExternal(from.panelId, `${BROWSER_ASK} (request ${++asked})`, { description: questionText(question) }, questionText(question), signal, () => { dropped = true })
+        return dropped ? 'dropped' : yes
+      }
     },
     start: (e) => { engine = e },
     run: async (panelId, command) => {

@@ -66,9 +66,9 @@ export function createBrowserWiring(state: MainState, stores: Stores, tokens: Pa
   const doors = createBrowserDoors({
     on, rooms,
     agent: (panelId) => state.agents?.get(panelId),
-    askExternal: (panelId, tool, input, description, signal) => {
+    askExternal: (panelId, tool, input, description, signal, onDropped) => {
       if (state.agents === null) throw new Error('the app is still starting')
-      return state.agents.askExternal(panelId, tool, input, description, signal)
+      return state.agents.askExternal(panelId, tool, input, description, signal, onDropped)
     },
     sitesFile: join(app.getPath('userData'), 'browser-sites.json'),
     warn: (why) => console.warn(`[browser] ${why}`)
