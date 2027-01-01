@@ -144,7 +144,7 @@ async function run(v) {
     ok('one-voice.stay.10 an ask made with the panel away is still carried', carried.ok && Date.now() - t < 8000 && await until(() => shown('app')), say({ carried, ms: Date.now() - t }))
   } else {
     await v.main.js(`require('electron').app.hide()`); await sleep(1000)
-    ok('one-voice.hid.2 hidden by ⌘H it goes on at full speed too', (await v.inApp('(w) => w.webContents.getBackgroundThrottling()')) === false && await v.js('document.hidden'), say(await v.windows()))
+    ok('one-voice.hid.2 hidden by ⌘H it goes on at full speed too', (await v.inApp('(w) => w.webContents.getBackgroundThrottling()')) === false && await v.inApp(`(w) => w.webContents.executeJavaScript('document.hidden')`), say(await v.windows()))
     await v.tray(); await sleep(800)
     ok('one-voice.hid.1 with the app hidden by ⌘H the panel still opens', (await shown('panel')) && await p.js(`document.visibilityState === 'visible'`), say(await v.windows()))
     await p.js(`window.quick.close()`); await v.main.js(`require('electron').app.show()`); await sleep(500)
