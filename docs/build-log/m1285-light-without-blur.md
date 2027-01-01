@@ -9,7 +9,10 @@ the direction that counts). The drop shadows made no clear difference and stay.
 - The edges keep their two sharp 1 px lines, which cost nothing.
 - Paper asks for it: `background: var(--z-glow), var(--z-sheet)`. The cards, sheets, the prompt bar, the floor's cards, a room's two
   panels and the lead's answer do. Small pills, the two cards seen once (first
-  run, moving in) and the phone page no longer carry it: on a pill it was an even tint.
+  run, moving in), the amber bar for rooms that could not be read, the folding proof and the phone page no longer carry it. In the dark
+  the pill above the prompt bar is a little flatter for it, which shows only side by side.
+- When a card on the floor starts to need you, its paper and edge still turn amber slowly, but this light is there at once: a gradient does
+  not fade. The slow ring and the light over the ground are what you notice.
 - With Increase contrast there is none, as before.
 
 Checks: `eight.glow.1`, and `eight.contrast.2` measures text on the new light.
