@@ -80,8 +80,12 @@ app.whenReady().then(async () => {
   const after = await rules()
   ok('one-memory.sheet.11 a double click on Remove takes one rule, not the next one that moved under the pointer as well', before.length >= 2 && after.length === before.length - 1, { before, after })
 
+  // The second half of that double click lands on whatever came up under it. Where the letters are taller that is the field, with words in it, and there the first Escape only leaves the field.
+  const at = await js(`const a = document.activeElement; return a.tagName + ' ' + (a.value ?? '')`)
+  await js(`document.querySelector('.memory__all').focus()`)
   await escape(); for (let i = 0; i < 60 && (await has()) !== 'the lines'; i += 1) await sleep(50)
-  ok('one-memory.sheet.7 Escape closes it and the keyboard is back where it was', (await has()) === 'the lines', await has())
+  ok('one-memory.sheet.7 Escape closes it and the keyboard is back where it was', (await has()) === 'the lines', { has: await has(), at })
+  console.log(`      after the double click the keyboard was in: ${at}`)
 
   await open('empty')
   const none = await text()

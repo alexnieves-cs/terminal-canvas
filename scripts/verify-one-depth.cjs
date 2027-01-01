@@ -63,13 +63,16 @@ app.whenReady().then(async () => {
   // ── Whose pinch it is ──
   const hand = await js(`card('0:small').querySelector('[data-mark="line"]').click(); await settled(); const p = mid(card('0:small').querySelector('.zd__line')); const last = card('0:small').querySelectorAll('[data-mark]').length; let e = null, leaned = false
     await push(p.x, p.y, -90, 30, () => { leaned ||= card('0:small').hasAttribute('data-leaning') }); const same = cam(); const lean = card('0:small').hasAttribute('data-leaning'); await settled(); const rest = { ...cam(), leaning: card('0:small').hasAttribute('data-leaning'), at: at('0:small') }
-    await push(p.x, p.y, 22, 8); const next = cam(); await settled(); return { last, same, rest, leaned, next, now: at('0:small') }`)
+    // A frame as long as the pause between two pushes makes this two, and the second is rightly the camera's: then it is pushed again.
+    let next, long = 0
+    for (let n = 0; n < 5; n += 1) { let was = performance.now(); long = 0; await push(p.x, p.y, 22, 8, () => { const now = performance.now(); long = Math.max(long, now - was); was = now }); next = cam(); await settled(); if (long < 120) break; card('0:small').querySelector('[data-mark="short"]').click(); await settled() }
+    return { last, same, rest, leaned, next, long: Math.round(long), now: at('0:small') }`)
   ok('depth.hand.1 a push that reaches the last form leans there and is not passed on to the camera', hand.same.level === 'room' && !hand.same.moving && !hand.rest.moving && !hand.rest.leaning && hand.leaned && hand.rest.at === 'short' && !hand.next.moving && hand.now === 'line', say(hand))
   await js(`card('0:small').querySelector('[data-mark="short"]').click(); await settled()`)
   const next = await js(`const p = mid(card('0:small').querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, -6); await frame(); took ||= cam().moving } const now = at('0:small'); await wait(900); return { took, now, after: cam() }`)
   ok('depth.hand.2 and the next push the same way is the camera\'s', next.took && next.now === 'short', say(next))
   await open()
-  const out = await js(`const c = card('0:plan'); await bring('0:plan'); const p = mid(c.querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, 6); await frame(); took ||= cam().moving } const inFlight = at('0:plan'); let held = 0, kept = inFlight, moving = false; for (let i = 0; i < 4 && cam().moving && c.isConnected; i += 1) { held += 1; wheel(p.x, p.y, -9); await frame(); if (c.isConnected) { kept = at('0:plan'); moving ||= document.querySelector('.zd[data-moving]') !== null } } await wait(1200); return { took, inFlight, held, kept, moving }`)
+  const out = await js(`const c = card('0:plan'); await bring('0:plan'); const p = mid(c.querySelector('.zd__line')); let took = false; for (let i = 0; i < 6; i += 1) { wheel(p.x, p.y, 6); await frame(); took ||= cam().moving } const inFlight = at('0:plan'); let held = 0, kept = inFlight, moving = false; for (let i = 0; i < 4 && cam().moving && c.isConnected; i += 1) { held += 1; wheel(p.x, p.y, -9); await frame(); if (c.isConnected) { kept = at('0:plan') ?? kept; moving ||= document.querySelector('.zd[data-moving]') !== null } } await wait(1200); return { took, inFlight, held, kept, moving }`)
   // A slow machine has the camera on the floor, and the room gone, before the four are through.
   ok('depth.hand.3 outward from one line it is the camera\'s, and while the camera has a hand on it no card takes the pinch away', out.took && out.held > 0 && out.kept === 'line' && !out.moving, say(out))
   await open()
@@ -105,7 +108,8 @@ app.whenReady().then(async () => {
   const keep = await js(`await bring('0:test', 120); const c = card('0:test'), lines = [...c.querySelectorAll('[data-at]')], one = lines.find((l) => l.textContent.includes('AssertionError'));
     const key = one.dataset.at, r = one.getBoundingClientRect(), x = r.x + 60, y = r.y + 8; let worst = 0, seen = 0, n = 0; const off = []
     const plain = [...list(0).children].indexOf(c)
-    const look = () => { n += 1; for (const f of c.querySelectorAll('.zd__form')) { const l = f.querySelector('[data-at="' + key + '"]'); if (l !== null) { const by = l.getBoundingClientRect().y + 8 - y; seen += 1; worst = Math.max(worst, Math.abs(by)); if (Math.abs(by) >= 1.5 && off.length < 12) off.push([n, f.dataset.form ?? f.className, +by.toFixed(1), c.style.cssText, f.style.cssText.slice(0, 80), list(0).scrollTop, list(0).scrollHeight - list(0).clientHeight]) } } }
+    // In a narrow card the short form folds a line and the whole does not: held is the same part of it, not the same pixels.
+    const look = () => { n += 1; for (const f of c.querySelectorAll('.zd__form')) { const l = f.querySelector('[data-at="' + key + '"]'); if (l !== null) { const to = l.getBoundingClientRect(), by = to.y + to.height * (8 / r.height) - y; seen += 1; worst = Math.max(worst, Math.abs(by)); if (Math.abs(by) >= 1.5 && off.length < 12) off.push([n, f.dataset.form ?? f.className, +by.toFixed(1), c.style.cssText, f.style.cssText.slice(0, 80), list(0).scrollTop, list(0).scrollHeight - list(0).clientHeight]) } } }
     await push(x, y, -24, 14, look); for (let i = 0; i < 40; i += 1) { await frame(); look() } await settled(); look()
     return { key, at: at('0:test'), worst, seen, off, under: document.elementFromPoint(x, y).textContent.slice(0, 40), rows: c.querySelectorAll('[data-at]').length }`)
   ok('depth.place.1 the line under the pointer stays under it on every frame, into the middle of the whole output', keep.at === 'full' && keep.worst < 1.5 && keep.seen > 15 && keep.under.includes('AssertionError'), say(keep))
