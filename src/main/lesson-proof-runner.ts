@@ -5,6 +5,7 @@ import type { Lesson } from '../shared/lessons'
 import type { RuleDraft } from '../shared/lesson-proposal'
 import { PROOF_TAIL_MAX, applyRule, changedFromNameStatus, failedProof, judgeProof, replayBaseline, ruleFilePath, ruleFileSteps, type ProofRecord } from '../shared/lesson-proof'
 import { CONTENT_DIFF_CONFIG } from './git-args'
+import { outward } from '../shared/outward'
 
 /**
  * M573–M575 (lane O). The replay: the earlier task, run again by an agent in
@@ -206,7 +207,7 @@ export function createProofRunner(deps: ProofRunnerDeps): ProofRunner {
       const command = req.check.trim()
       if (controller.signal.aborted) return failedProof(req.rule, base.sha, 'the replay was stopped when the app quit', deps.now(), took())
       const check = command === '' ? null : await deps.runCheck({ command, cwd: path, timeoutMs: checkTimeout, signal: controller.signal })
-        .then((r) => ({ command, exitCode: r.exitCode, tail: r.output.slice(-PROOF_TAIL_MAX) }))
+        .then((r) => ({ command, exitCode: r.exitCode, tail: outward(r.output.slice(-PROOF_TAIL_MAX * 4), 'a check', { start: r.output.length > PROOF_TAIL_MAX * 4 ? 'word' : false }).text.slice(-PROOF_TAIL_MAX) }))
       return judgeProof({ lessons: req.lessons, rule: req.rule, baseline: base.sha, diff: diff.stdout, changed: changedFromNameStatus(names.stdout), check, at: deps.now(), durationMs: took() })
     } catch (error) {
       return failedProof(req.rule, base.sha, `the replay stopped on an error: ${error instanceof Error ? error.message : String(error)}`, deps.now(), took())

@@ -106,12 +106,15 @@ var RULES = [
   // leave the user name on the phone (verify:mcp push.1).
   { pattern: /(?<=[a-z0-9+.-]):\/\/([^\s:/@]+|(?<!https?:\/\/)):(?!\[redacted\]@)[^\s/@]+@/gi, placeholder: "://$1:[redacted]@" }
 ];
+var PRIVATE = "[redacted private key]";
+var HEADER = /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/;
+var FOOTER = /-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/;
 function envelopes(text) {
-  const cuts = [], begin = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g, end = /-----END [A-Z ]*PRIVATE KEY-----/g;
+  const cuts = [], begin = new RegExp(HEADER, "g"), end = new RegExp(FOOTER, "g");
   for (let b = begin.exec(text); b !== null; b = begin.exec(text)) {
     end.lastIndex = begin.lastIndex;
     if (end.exec(text) === null) break;
-    cuts.push({ from: b.index, to: end.lastIndex, put: "[redacted private key]" });
+    cuts.push({ from: b.index, to: end.lastIndex, put: PRIVATE });
     begin.lastIndex = end.lastIndex;
   }
   return cuts;
@@ -184,10 +187,163 @@ function redactSecrets(text) {
   const second = scrub(parts.join(""), []);
   return { text: second.text, count: first.count + second.count };
 }
+function runAtEnd(text, is) {
+  let i = text.length;
+  while (i > 0 && is.test(text[i - 1])) i--;
+  return i;
+}
+var KEY_BEGINS = new RegExp([
+  ...["gh[pousr]_", "sk-", "[sr]k_(?:live|test)_", "npm_", "hf_", "eyJ"].map((begins) => `${begins}(?<=${APART}${begins})`),
+  "gh[pousr]_(?=[a-z0-9]*[A-Z])(?=[A-Za-z]*[0-9])",
+  "github_pat_",
+  "xox[abpors]-",
+  "AKIA",
+  "AIza",
+  "glpat-"
+].join("|"), "g");
+function withoutHalfAtEnd(out) {
+  KEY_BEGINS.lastIndex = runAtEnd(out, /[\w.-]/);
+  const key = KEY_BEGINS.exec(out);
+  if (key !== null) return out.slice(0, key.index);
+  const token = runAtEnd(out, /[\w.~+/=-]/), before = runAtEnd(out.slice(0, token), /\s/);
+  if (before < token && out.slice(0, before).endsWith("Bearer")) return out.slice(0, token);
+  const user = runAtEnd(out, /[^\s/@]/), colon = out.indexOf(":", user);
+  if (colon === -1 || out.slice(Math.max(0, user - 3), user) !== "://") return out;
+  return /^(?:localhost|[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}):\d{1,5}$/.test(out.slice(user, user + 400)) ? out : out.slice(0, colon);
+}
+function withoutHalfAtStart(text) {
+  const out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, "");
+  return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, "");
+}
+var WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/;
+function isPath(run) {
+  const words = run.split("/").filter((x) => WORD.test(x));
+  return words.length >= 3 && words.join("").length * 3 > run.replace(/\//g, "").length * 2;
+}
+var isRow = (run) => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run) && !isPath(run);
+var isPart = (x) => /^[A-Za-z0-9+/]{1,76}={0,2}$|^=[A-Za-z0-9+/]{4}$/.test(x) && /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}[a-z]/.test(x);
+function rowsIn(line) {
+  let from = -1, to = -1;
+  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (!/(?:\bsha(?:1|256|384|512)[-:]|\b(?:ssh|ecdsa|sk)-[\w@.-]{1,40} )$/i.test(line.slice(Math.max(0, m.index - 60), m.index)) && isRow(m[0])) {
+    if (from === -1) from = m.index;
+    to = m.index + m[0].length;
+  }
+  if (from === -1) return null;
+  const short = /^\s+([A-Za-z0-9+/]{1,76}={0,2})(?![\w+/=])/.exec(line.slice(to, to + 100));
+  if (short !== null && isPart(short[1])) to += short[0].length;
+  return { from, to };
+}
+function withoutRows(text) {
+  const parts = text.split(/(\r?\n|\r|(?:\\r)?\\n)/), lines = [];
+  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
+  const gone = rowsOf(lines);
+  if (gone.size === 0) return text;
+  let out = "";
+  for (let i = 0; i < lines.length; i++) {
+    const between = i === 0 ? "" : parts[i * 2 - 1], g = gone.get(i), line = lines[i];
+    if (g === void 0) {
+      out += between + line;
+      continue;
+    }
+    if (!gone.has(i - 1)) out += `${between}${line.slice(0, g.from)}${PRIVATE}`;
+    if (!gone.has(i + 1)) out += line.slice(g.to);
+  }
+  return out;
+}
+function rowsOf(lines) {
+  const last = lines.length - 1, gone = /* @__PURE__ */ new Map();
+  const at = (i) => lines[i] ?? "";
+  const all = (i, from = 0) => {
+    gone.set(i, { from, to: at(i).length });
+  };
+  const headerIn = (i) => at(i).search(/-----BEGIN [A-Z ]{0,40}PRIVATE KEY/);
+  const endsBare = (i) => /-----[^\w]*$/.test(at(i).slice(-200));
+  const isFooter = (i) => /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.test(at(i));
+  const bare = (i, width) => {
+    if (at(i).length > 400) return "";
+    const cut = unjoined(at(i).slice(width)).replace(/["'\\\s│|]+$/, "");
+    return isPart(cut) ? cut : unjoined(at(i)).replace(/^[\s"'>|+-]+|["'\\\s]+$/g, "");
+  };
+  const unjoined = (x) => x.replace(/["'`]\s{0,8}[+,.&]\s{0,8}$/, "");
+  const tail = (i) => {
+    const m = /[A-Za-z0-9+/]{1,76}={0,2}(?=["'`\\\s│|]{0,40}$)/.exec(unjoined(at(i).slice(-120)));
+    return m !== null && isPart(m[0]) ? Math.max(0, at(i).length - 120) + m.index : -1;
+  };
+  const isSeam = (i) => i >= 0 && i <= last && /^[^\w]{0,8}$/.test(at(i));
+  const isNote = (i, width) => [at(i), at(i).length < width ? at(i) : at(i).slice(width)].some((x) => /^[^\w]*$|^\W{0,8}[A-Za-z][A-Za-z-]{0,30}: /.test(x));
+  const headerOver = (i, width) => {
+    let up = i - 1;
+    while (up >= 0 && i - up <= 10 && headerIn(up) === -1 && isNote(up, width)) up--;
+    return up >= 0 && i - up <= 10 && endsBare(up) ? headerIn(up) === -1 ? -1 : up : -1;
+  };
+  for (let i = 0; i <= last; i++) {
+    const rows = rowsIn(at(i));
+    if (rows === null) continue;
+    const header = headerIn(i), width = rows.from;
+    gone.set(i, header !== -1 && header < rows.from ? { from: header, to: rows.to } : rows);
+    const over = headerOver(i, width);
+    if (over !== -1) {
+      all(over, headerIn(over));
+      for (let k = over + 1; k < i; k++) all(k);
+    } else if (i === 1 && !gone.has(0) && tail(0) !== -1) all(0, tail(0));
+    const next = isSeam(i + 1) && (at(i + 1) !== "" || i + 2 === last) ? i + 2 : i + 1;
+    if (next <= last && rowsIn(at(next)) === null && isPart(bare(next, width))) {
+      all(next);
+      if (next === i + 2) all(i + 1);
+      if (/^=/.test(bare(next + 1, width)) && isPart(bare(next + 1, width))) all(next + 1);
+    } else if (next === last && tail(last) !== -1) {
+      all(last, tail(last));
+      if (next === i + 2) all(i + 1);
+    }
+  }
+  for (let i = 0; i <= last; i++) {
+    if (gone.has(i)) continue;
+    const cipher = at(i).search(/DEK-Info: [\w-]+,/), width = headerIn(i) === -1 ? cipher : headerIn(i);
+    if (width !== -1 && (width === cipher || endsBare(i))) {
+      let k = i + 1;
+      while (k <= last && k - i <= 10 && isNote(k, width)) k++;
+      const body = k;
+      while (k <= last && (isSeam(k) || isPart(bare(k, width)))) k++;
+      if (k > last && body <= last) {
+        all(i, width);
+        for (let j = i + 1; j <= last; j++) all(j);
+      }
+    } else if (i === last && /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:\s+[A-Za-z-]{1,30}: \S{1,60})*\s*[A-Za-z0-9+/]{1,76}={0,2}$/.test(at(i)) && tail(i) !== -1) {
+      all(i, headerIn(i));
+    } else if (isFooter(i) && !gone.has(i - 1)) {
+      const foot = at(i).indexOf("-----END");
+      let k = i - 1;
+      while (k > 0 && (isSeam(k) || isPart(bare(k, foot)))) k--;
+      if (k === 0 && (isSeam(0) || tail(0) !== -1)) k--;
+      const over = bare(i - 1, foot);
+      if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j);
+      else if (isPart(over) && (over.endsWith("=") || over.length >= 12 && isRow(over))) all(i - 1);
+      else if (/^=[A-Za-z0-9+/]{4}$/.test(over) && /PGP/.test(at(i))) {
+        all(i - 1);
+        if (isPart(bare(i - 2, foot))) all(i - 2);
+      }
+    }
+  }
+  for (let i = 1; i <= last; i++) if (gone.has(i - 1) && !gone.has(i) && isFooter(i)) {
+    const m = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/.exec(at(i));
+    gone.set(i, { from: 0, to: m.index + m[0].length });
+  }
+  return gone;
+}
+function redactCut(text, cut) {
+  let plain2 = text.replace(CODE, "");
+  if (cut.end === true) plain2 = plain2.replace(/(?:[\x1b\x9b][[()?0-9;:]{0,60}|\x1b\][^\x07\x1b]{0,400})$/, "");
+  if (cut.start === "word") plain2 = plain2.replace(/^(?:\[?[0-9;:]{0,60}[mK]|\([A-Z0-9])/, "");
+  const { text: whole, count } = redactSecrets(plain2);
+  let out = cut.start || cut.end === true ? withoutRows(whole) : whole;
+  if (cut.start === "word" && !out.startsWith("[redacted")) out = withoutHalfAtStart(out);
+  if (cut.end === true) out = withoutHalfAtEnd(out);
+  return { text: out, count: count + (out === whole ? 0 : 1) };
+}
 
 // src/shared/outward.ts
-function outward(text, source) {
-  const { text: scrubbed, count } = redactSecrets(text);
+function outward(text, source, cut) {
+  const { text: scrubbed, count } = cut === void 0 ? redactSecrets(text) : redactCut(text, cut);
   const note = count === 0 ? `from ${source}` : `from ${source} \xB7 ${count} secret${count === 1 ? "" : "s"} redacted`;
   return { text: scrubbed, redacted: count, note };
 }

@@ -168,17 +168,22 @@
       "src/shared/practice.ts",
       "src/shared/onboarding.ts",
       "src/main/practice-repo.ts",
+      "src/main/practice-window.ts",
+      "src/renderer/practice.html",
+      "src/renderer/practice.ts",
       "src/web/try/**",
       "scripts/verify-practice-room.cjs",
       "scripts/verify-one-first*.cjs"
     ],
     "YO": [
       "src/renderer/one/moving/**",
+      "src/renderer/one/yours/**",
       "src/shared/moving/**",
       "src/main/moving*.ts",
       "src/shared/layout-schema.ts",
       "src/shared/layout-schema/**",
-      "scripts/verify-one-moving*.cjs"
+      "scripts/verify-one-moving*.cjs",
+      "scripts/verify-one-yours*.cjs"
     ],
     "YP": [
       "src/phone/**",

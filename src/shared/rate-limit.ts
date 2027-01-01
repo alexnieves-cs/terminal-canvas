@@ -96,10 +96,10 @@ export function parseRateLimitInfo(raw: unknown): Omit<RateLimitEvent, 'type'> |
   }
 }
 
-/** Fold the latest event into canvas-wide state. `allowed` vs anything else. */
+/** Fold the latest event into canvas-wide state. `allowed`, or `allowed_warning` near the end, which still lets work through; anything else is a no. */
 export function foldRateLimit(prev: RateLimitState, event: RateLimitEvent, nowMs: number = Date.now()): RateLimitState {
   const windows = event.windows
-  if (event.status === 'allowed') {
+  if (/^allowed(_|$)/.test(event.status)) {
     return { kind: 'allowed', overage: event.overage, windows, at: nowMs }
   }
   const until =

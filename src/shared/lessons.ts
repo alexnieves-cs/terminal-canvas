@@ -1,5 +1,6 @@
 import type { DiffLine } from './review'
 import { isRecord } from './guards'
+import { outwardClip } from './outward'
 
 /**
  * M570 (lane O). THE SIGNAL A HARNESS LEARNS FROM — a lesson is one moment a
@@ -215,7 +216,7 @@ export function lessonFromComment(f: CommentFacts): Lesson | null {
   const c = f.comment
   if (c.proposedBy !== undefined || c.sentAt === undefined) return null
   if (!isStr(c.body.trim()) || !isStr(c.path)) return null
-  const checks = (f.checks ?? []).filter((x) => typeof x === 'string' && x.trim() !== '').slice(0, LESSON_CHECKS_MAX).map((x) => x.slice(0, LESSON_TEXT_MAX))
+  const checks = (f.checks ?? []).filter((x) => typeof x === 'string' && x.trim() !== '').slice(0, LESSON_CHECKS_MAX).map((x) => outwardClip(x, LESSON_TEXT_MAX, ''))
   return {
     id: `comment:${f.taskId}:${c.id}`,
     source: 'comment',

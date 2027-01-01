@@ -1,4 +1,5 @@
-import { redactSecrets } from '@shared/redact'
+import { redactCut, redactSecrets } from '@shared/redact'
+import { watchCut } from '@shared/watch-trigger'
 import { RULE_TEXT_MAX, ruleCode, ruleText, type HandoverState, type RoomNote, type RuleInForce, type SaidOfRule } from '@shared/rooms'
 import { dispatchMessage } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
@@ -252,7 +253,7 @@ export function saying(text: string): string {
 
 /** The end of what a check printed. Scrubbed first, and from the start of a line, for the same reason. */
 export function endOf(printed: string, max: number): string {
-  const all = redactSecrets(printed).text.trim()
+  const all = redactCut(printed, watchCut(printed)).text.trim()
   if (all.length <= max) return all
   const cut = all.slice(-max), line = cut.indexOf('\n')
   return line === -1 ? '' : cut.slice(line + 1)

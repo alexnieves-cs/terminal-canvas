@@ -11,9 +11,9 @@
  */
 
 import { backendAvailable, claudeAvailable, codexAvailable } from '@renderer/palette/commands'
-import { BACKEND_IDS } from '@shared/agent-backends'
+import { BACKEND_IDS, backendOf } from '@shared/agent-backends'
 import { WORK_ITEM_STATES, carryWorkItem, removeWorkItem, upsertWorkItem, workItemRefusal, type PersistedWorkItem } from '@shared/work-items'
-import type { IssueChoice } from '@renderer/palette/StartWorkSheet'
+import type { IssueChoice, StartWorkSheetModel } from '@renderer/palette/StartWorkSheet'
 import { repoOfKey } from '@shared/work-items'
 import { startAgentName, startWorkNeeds, type StartWorkOutcome, type StartWorkRepo } from '@renderer/palette/start-work'
 import { getChat } from '@renderer/chat/chat-store'
@@ -237,6 +237,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       let recipes = allRecipes([])
       // M400. The launcher's recent folders, offered beside the granted repositories.
       let recents: readonly string[] = []
+      const standingOf = (panelId: string | undefined): Pick<StartWorkSheetModel, 'standing'> => {
+        const p = panelId === undefined ? undefined : panelsRef.current.find((x) => x.rect.id === panelId)
+        return p === undefined || !isChatPanel(p) ? {} : { standing: { backend: backendOf(p.chat), ...(p.chat.agentOptions?.model === undefined ? {} : { model: p.chat.agentOptions.model }) } }
+      }
       const openSheet = (title: string, titleFixed: boolean, wanted: string | null, itemId: string | undefined, teammateId: string | undefined, preferTeammateId?: string): void => {
         const item = itemId === undefined ? undefined : (workItemsRef.current ?? []).find((i) => i.id === itemId)
         setInputMode({
@@ -266,6 +270,7 @@ export function boardActions(ctx: ActionCtx): BoardActions {
             // it), and the ceilings a backend with no cost cannot report to.
             available: Object.fromEntries(BACKEND_IDS.map((id) => [id, backendAvailable(presetRows, id)])),
             ...(item?.backend === undefined ? {} : { backend: item.backend }),
+            ...standingOf(item?.panelId),
             budgetUsd: Number(settingRows.find((r) => r.id === 'agents.budgetUsd')?.value ?? 0),
             windowPercent: Number(settingRows.find((r) => r.id === 'agents.budgetWindowPercent')?.value ?? 0),
             ceiling: {

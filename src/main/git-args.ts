@@ -290,7 +290,9 @@ export function parseDiffLines(
   patch: string,
   maxLines: number = DIFF_MAX_LINES
 ): { lines: DiffLine[]; truncated: number } {
-  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, DIFF_MAX_BYTES) : patch
+  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, patch.lastIndexOf('\n', DIFF_MAX_BYTES) + 1 || DIFF_MAX_BYTES) : patch
+  // M1401. What the limit left out is counted: in a minified file the line that goes IS the change.
+  const rest = patch.slice(source.length), beyond = rest === '' ? 0 : rest.split('\n').length - (rest.endsWith('\n') ? 1 : 0)
   // A trailing newline produces one empty final entry, which is not a line.
   const raw = source.split('\n')
   if (raw.length > 0 && raw[raw.length - 1] === '') raw.pop()
@@ -327,7 +329,7 @@ export function parseDiffLines(
       lines.push({ kind, text })
     }
   }
-  return { lines, truncated: Math.max(0, raw.length - lines.length) }
+  return { lines, truncated: Math.max(0, raw.length - lines.length) + beyond }
 }
 
 export function parseRepoRoot(stdout: string): string | null {
