@@ -27,6 +27,8 @@
 }
 /* Short and narrow, the words come before the picture. */
 @media (max-width: 860px) and (max-height: 720px) { [data-eight] .one-first__picture:not(:has(button)) { display: none; } [data-eight] .one-first__picture:has(button) { min-height: 72px; } }
+/* Wide and low (a small Mac's whole screen), closer together: the words fitted only until a scrollbar came, which wrapped one more line and so stayed. */
+@media (min-width: 861px) and (max-height: 720px) { [data-eight] .one-first__words { --z-fs-hero: min(3.9vw, 40px); } [data-eight] .one-first__words { padding-block: var(--z-2); } [data-eight] .one-first__do { margin-top: var(--z-4); } [data-eight] .one-first__words p { margin-top: var(--z-2); } }
 /* M1293. A line about something you meet for the first time, inside the thing it is about. */
 [data-eight] .one-hint { box-sizing: border-box; margin: 0; padding: 9px 12px; border-radius: var(--z-r-s); background: var(--z-sel); color: var(--z-on-sel); font-size: var(--z-fs-ui); line-height: 1.4; text-align: start; text-wrap: pretty; animation: lead-in var(--z-t-3) var(--z-ease); }
 [data-eight] .one-hint .z8-btn { margin-top: var(--z-2); }
