@@ -75,10 +75,13 @@ async function main() {
   const g = one((name, _n, init) => (hang ? new Response(new ReadableStream({ start(s) { s.enqueue(of(name).subarray(0, 100)); init.signal.addEventListener('abort', () => setTimeout(() => s.error(new Error('aborted')), 30)) } })) : new Response(new ReadableStream({ async start(s) { s.enqueue(of(name).subarray(0, 100)); await new Promise((r) => setTimeout(r, 60)); s.enqueue(of(name).subarray(100)); s.close() } }))))
   const first = g.model.get(); await until(() => g.left().length > 0); hang = false; g.model.stop(); await Promise.all([first, g.model.get()])
   ok('one-voice.model.12 stopped and asked for again at once, the first takes nothing from the second', g.model.state().state === 'ready' && Object.values(g.asked).reduce((a, b) => a + b) === 4, say([g.model.state(), g.asked]))
+  writeFileSync(join(g.model.dir, 'left.part'), 'x')
+  M.createVoiceModel({ root: join(g.model.dir, '..'), fetch: () => Promise.reject(new Error('no')), changed: () => {} })
+  ok('one-voice.model.13 half a file that a crash left goes at the next start, and the model stays', !g.left().includes('left.part') && g.left().length === 3, say(g.left()))
   const f = one((name) => new Response(of(name)))
   mkdirSync(f.model.dir, { recursive: true }); writeFileSync(join(f.model.dir, `${names[0]}.part`), 'x'); writeFileSync(join(f.model.dir, M.SPEECH_MODEL.files[0].name), other(M.SPEECH_MODEL.files[0].name))
   await Promise.all([f.model.get(), f.model.get()])
-  ok('one-voice.model.10 what a crash left is not taken for the model, and asking twice fetches once', f.model.state().state === 'ready' && readFileSync(join(f.model.dir, M.SPEECH_MODEL.files[0].name)).equals(bytes[0]) && Object.values(f.asked).every((x) => x === 1), say([f.asked, f.left()]))
+  ok('one-voice.model.10 what a crash left is not taken for the model, and asking twice fetches once', f.model.state().state === 'ready' && readFileSync(join(f.model.dir, M.SPEECH_MODEL.files[0].name)).equals(bytes[0]) && Object.values(f.asked).every((x) => x === 1) && !f.left().some((x) => x.endsWith('.part')), say([f.asked, f.left()]))
   rmSync(scratch, { recursive: true, force: true })
 
   // ── Is there anything to hear ──

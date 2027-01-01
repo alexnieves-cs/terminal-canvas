@@ -46,7 +46,8 @@ async function inTheApp() {
   await new Promise((r) => server.on('listening', r))
   const voice = join(ROOT, 'out/verify/said.wav')
   padded(join(ROOT, 'scripts/fixtures/voice/export-recipes.wav'), voice, 0.4, 30)
-  const v = await openVoiceApp({ env: { TC_VOICE_FROM: `http://127.0.0.1:${server.address().port}` }, args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voice}%noloop`] })
+  // On a Mac Chromium's sound process may not read the recording, and then there is only silence.
+  const v = await openVoiceApp({ env: { TC_VOICE_FROM: `http://127.0.0.1:${server.address().port}` }, args: ['--disable-features=AudioServiceSandbox', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voice}%noloop`] })
   try {
     // The runner's own answer about the microphone is not what is checked here, except where a check sets it.
     const mac = process.platform === 'darwin'
@@ -119,7 +120,7 @@ async function inTheApp() {
     await v.main.js(`(() => { const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => real(f, ms === 45000 || ms === 180000 ? 700 : ms, ...a); return true })()`)
     await p.js(typed('')); await sleep(100)
     await p.js(`${MIC}.click()`); await until(async () => await p.js(LIVE) === 1); const stuck = (await speech())[0]; process.kill(stuck, 'SIGSTOP'); await p.js(`${MIC}.click()`)
-    ok('one-voice.talk.12 if the last words never come it says so, and the process is ended', stuck > 0 && await has('took too long', 6000) && await until(async () => !(await speech()).includes(stuck), 4000), say([stuck, await speech(), await words()]))
+    ok('one-voice.talk.12 if the last words never come it says so, and the process is ended', stuck > 0 && await has('The last words did not come', 6000) && await until(async () => !(await speech()).includes(stuck), 4000), say([stuck, await speech(), await words()]))
     await p.js(`${MIC}.click()`); await until(async () => await p.js(LIVE) === 1); const before3 = (await speech()).length
     await v.main.js(`(() => { require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('panel.html')).webContents.forcefullyCrashRenderer(); return true })()`)
     ok('one-voice.talk.13 unused for three minutes it ends, also when the panel broke while it listened', before3 === 1 && await until(async () => (await speech()).length === 0, 5000), say([before3, await speech()]))
@@ -235,8 +236,8 @@ async function byItself() {
   await js(`${inLook}.click()`); await open(); await heard('and more'); await js(press('Not now')); await sleep(200)
   const quit = [await live(), await js(`document.querySelector('.quick').dataset.listening ?? ''`)]; await js(press('Send back')); await sleep(150)
   ok('one-voice.back.7 Not now closes the microphone, and what was being said is not kept', say(quit) === say([0, '']) && await js(`document.querySelector('#quick-back').value`) === 'Yes, accept it', say([quit, await js(`document.querySelector('#quick-back').value`)]))
-  await js(`${inLook}.click()`); const listens = await open(); await tell(state({}, { waits: [] })); const late = await until(async () => await live() === 0, 2000); await heard('', { done: true })
-  ok('one-voice.back.8 when it stops waiting the microphone closes, since its button no longer answers', listens === true && late === true && (await words()).includes('It has changed since you read it'), say([listens, late, await words()]))
+  await js(`${inLook}.click()`); const listens = await open(); await tell(state({}, { waits: [] })); const late = await until(async () => await live() === 0, 2000); await heard('once more', { done: true })
+  ok('one-voice.back.8 when it stops waiting the microphone closes, since its button no longer answers, and it does not say to send it', (await words()).includes('read that again first') && listens === true && late === true && (await words()).includes('It has changed since you read it'), say([listens, late, await words()]))
   await tell(state()); await js(press('Close')); await sleep(150)
   await js(press('Read it')); await until(() => js(`[...document.querySelectorAll('.quick__look button')].some((b) => b.textContent === 'Send back' || b.textContent === 'Not now')`)); await js(`[...document.querySelectorAll('.quick__look button')].find((b) => b.textContent === 'Send back')?.click()`); await sleep(150)
   await js(`${inLook}.click()`); await open(); await js(press('Close')); await sleep(200)
@@ -250,9 +251,9 @@ async function byItself() {
   await js('t.on.gone()'); await sleep(50)
   ok('one-voice.aloud.1 an answer is read aloud only where that is turned on, by a voice of this Mac, and stops when the panel goes', quiet.length === 0 && say(loud) === say([['npm test failed twice.', 'Near']]) && (await js('window.spoken')).at(-1) === null, say([quiet, loud]))
   await tell(state({ aloud: true })); await js(`window.spoken = []; t.hold = new Promise((r) => { window.reply = r }); window.quick.ask = async (a) => { await t.hold; return structuredClone(t.answer) }; 0`)
-  await js(typed('What failed today?')); await sleep(80); await js(press('Ask')); await sleep(80); await js(`${MIC}.click()`); await open(); await heard('and then'); await js('window.reply(); 0'); await sleep(200); await heard('and then')
-  ok('one-voice.aloud.3 an answer that comes while you talk is not read into your microphone, and only what you say now is left to send', (await js('window.spoken')).filter(Boolean).length === 0 && await field() === 'and then', say([await js('window.spoken'), await field()]))
-  await heard('and then', { done: true }); await js(typed(''))
+  await js(typed('What failed today?')); await sleep(80); await js(press('Ask')); await sleep(80); await js(`${MIC}.click()`); await open(); await heard('and then', { done: true }); await js(`${MIC}.click()`); await open(); await heard('what now'); await js('window.reply(); 0'); await sleep(200)
+  ok('one-voice.aloud.3 an answer that comes while you talk is not read into your microphone, and only what you say now is left to send', (await js('window.spoken')).filter(Boolean).length === 0 && await field() === 'and then what now', say([await js('window.spoken'), await field()]))
+  await heard('what now', { done: true }); await js(typed(''))
   await js('window.voices.pop(); window.spoken = []'); await ask()
   ok('one-voice.aloud.2 with no voice of its own nothing is said: the others are a service somewhere', (await js('window.spoken')).filter(Boolean).length === 0)
   w.destroy()

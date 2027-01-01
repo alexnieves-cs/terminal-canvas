@@ -7,7 +7,7 @@
 - M1260: the panel, by typing: `src/main/voice-panel.ts`, `src/renderer/one/voice/`, `src/quick/preload.ts`. Closing the window hides it while work goes on.
 - M1261: a question is answered in the panel (`sayToLead`), and what waits is read and answered in it (`state.decide`): `src/renderer/one/voice/panel/Look.tsx`.
 - M1262: hold to talk. `src/main/voice-ear.ts` (the process and the permission), `voice-model.ts` (the download), `voice-worker.ts` (sound to text), `panel/use-talk.ts` and `mic.ts` (the page), `voice/Settings.tsx`.
-  Files nobody owns that it touches: `build/builder-config.cjs`, `electron.vite.config.ts`, `src/host/electron-shim.ts`. Lent by YL: `src/renderer/eight/PromptBar.tsx` (a microphone that is held) and one entry in `src/shared/settings-schema.ts`.
+  Files nobody owns that it touches: `build/builder-config.cjs`, `electron.vite.config.ts`, `src/host/electron-shim.ts`. Lent by YL: `src/renderer/eight/PromptBar.tsx` (a microphone that is held). And one entry in `src/shared/settings-schema.ts`.
 
 **Next**
 - The microphone in the app's own prompt bar, if it is wanted there. Other languages.

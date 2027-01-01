@@ -34,7 +34,7 @@ a Google service, Apple's needs a native helper and is unproven in an unsigned a
 - **Chromium lists voices that are a service elsewhere.** Only a voice marked as this Mac's own reads an answer. With none, nothing is said.
 - **macOS's own question takes the keyboard** and would have put the panel away. It stays, and asks you to hold again.
 
-- **With the microphone open, a screen reader is given one word,** because through a speaker it would be written down. What was written, and what sends it, is read out when the microphone is closed.
+- **With the microphone open, a screen reader is meant to hear one word,** because through a speaker it would be written down. What was written, and what sends it, is read out when the microphone is closed.
 - **An answer that comes while you talk is not read aloud,** for the same reason.
 
 ## What it does not do
@@ -42,7 +42,9 @@ a Google service, Apple's needs a native helper and is unproven in an unsigned a
 - Understand anything but English.
 - Listen from another app before the panel is open: Electron hears that a shortcut was pressed, and not that it was let go. Press the shortcut, then hold Space.
 - Work in the app's own prompt bar yet. Only in the menu bar panel.
-- Take letters typed in the moment while the last words are written down.
+- Take typed letters from the press until the last words are there.
+- Hear a second press that comes before the microphone is open. It asks to hold it.
+- Close the panel when the new design is switched off while it listens. Losing the keyboard closes it, and a minute does.
 - Check the sums again at each start. They are checked once, when the files come; after that only their sizes are.
 - Know that the speech process cannot reach a network. Nothing in our part of it asks for one, and one reviewer watched a hold with `strace` and saw no connection; nothing outside the process forbids it.
 - The checks use a recorded voice made by a speech program (Piper, libritts_r, CC BY 4.0) in place of a microphone. A person's voice, a real microphone and macOS's question are still to be tried by hand: `docs/eight/state/YV.md`.

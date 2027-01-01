@@ -102,7 +102,7 @@ export function installVoiceEar(deps: VoiceEarDeps): VoiceEar {
     done: (id) => {
       if (id !== now) return
       tell({ kind: 'done', id })
-      last = setTimeout(() => { end(); fail('That took too long, so nothing was written down. Try again, or type it') }, LAST_MS)
+      last = setTimeout(() => { end(); fail('The last words did not come. Try again, or type it') }, LAST_MS)
     },
     drop: (id) => { if (id !== now) return; tell({ kind: 'drop', id }); over() },
     gone: () => { if (now !== null) { tell({ kind: 'drop', id: now }); over() } },

@@ -53,6 +53,8 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   /* M1262. Talking. `base` is what stood in the field when it began, and what is heard goes after it. */
   const [setup, setSetup] = useState(false)
   const base = useRef('')
+  /** They began to talk while what stands in the prompt was on its way: what they say goes after it, and stays when it goes. */
+  const after = useRef(false)
   const space = useRef<ReturnType<typeof setTimeout> | 'held' | null>(null)
   const into = (where: string, whole: string): void => { if (where === SAY) setText(whole); else setWords((now) => ({ ...now, [where]: whole })) }
   const talk = useTalk(bridge, {
@@ -64,6 +66,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       if (trouble !== undefined) setSaid({ words: trouble, trouble: true, mic: fix === 'mic' || undefined })
       else if (short === true) setSaid({ words: 'Hold it for as long as you talk' })
       else if (said === '') setSaid({ words: 'I heard nothing. Look whether the right microphone is chosen in the sound settings' })
+      else if (where !== SAY && latest.current.open?.stale === true) setSaid({ heard: said, words: 'It is written down. What it is about has changed, so read that again first' })
       else setSaid({ heard: said, words: `${long === true ? 'One minute is the most at once, so it stopped there. ' : ''}${where === SAY ? 'Read it, then press Enter' : 'Read it, then press Send it back'}` })
       // Enter sends it, once it has been seen.
       if (where === SAY) bar.current?.focus()
@@ -102,6 +105,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     if (state?.voice.model.state !== 'ready') { explain(); return }
     setSaid(null)
     base.current = before
+    if (where === SAY && pending.current.has('say')) after.current = true
     talk.start(where)
   }
   /* Held, it listens while it is down. Pressed for a moment, it goes on until it is pressed again, for whoever cannot hold. */
@@ -211,13 +215,13 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : `Your rooms are still opening. Press ${asks ? 'Ask' : 'Start'} again in a moment` }); return }
     // Sent words stay until it is known that they arrived.
     const went = text
+    after.current = false
     const a = await ask({ kind: 'say', text: went, ...(folder === undefined ? {} : { folder: folder.path }), ...(asks ? { question: true as const } : {}) }, 'say')
     if (a?.ok === false && a.work) setWork(went)
     if (a?.ok !== true) return
-    // Somebody went on talking after it: what was sent goes, and what came after it stays.
-    const on = base.current === went
-    if (on) base.current = ''
-    setText((now) => (now === went ? '' : on && now.startsWith(went) ? now.slice(went.length).trimStart() : now))
+    const rest = (now: string): string => (now === went ? '' : after.current && now.startsWith(went) ? now.slice(went.length).trimStart() : now)
+    base.current = rest(base.current)
+    setText(rest)
     // It was asked for, so it is not left under something else. Under a sentence that has been begun it waits, and is not seen yet.
     const under = latest.current.open !== null && latest.current.words[latest.current.open.door] !== undefined
     setTold(a.told === undefined ? null : { ...a.told, missed: document.hidden || under || undefined })
@@ -284,7 +288,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.heard !== undefined && <span className="quick__heard">{`${line.heard} `}</span>}{line?.words}{line?.hint !== undefined && <span aria-hidden="true">{line.hint}</span>}{line?.mic === true && <Button look="quiet" onClick={() => bridge.voice('mic')}>Open System Settings</Button>}</p>
 
-      {setup && state !== null && <Setup model={state.voice.model} onAct={(act) => bridge.voice(act)} onClose={() => { setSetup(false); setSaid(null); bar.current?.focus() }} />}
+      {setup && state !== null && <Setup model={state.voice.model} onAct={(act) => { setSaid(null); bridge.voice(act) }} onClose={() => { setSetup(false); setSaid(null); bar.current?.focus() }} />}
 
       {/* Both at once would not fit, and a command is read before it is allowed. */}
       <p className="quick__wait" role="status">{told !== null && only !== undefined ? 'The lead’s answer is here when you close this' : null}</p>
