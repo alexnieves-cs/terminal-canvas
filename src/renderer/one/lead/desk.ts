@@ -1,4 +1,4 @@
-import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, whoGoesOn } from '@shared/lead'
+import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, tasksOf, withTypedCheck, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, takesWork, whoGoesOn } from '@shared/lead'
 import { type AgentId, handoverState, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
@@ -423,8 +423,9 @@ export function createDesk(doors: DeskDoors): Desk {
       const room = roomOf(roomId)
       // It has it already: the first press was done before the button went.
       if (handoverState(room?.handovers.find((h) => h.itemId === itemId)).agent === agent) return null
+      const mates = new Set((await doors.teammates.list()).map((t) => t.id))
       // Somebody else would get it now than the one the button named.
-      return room === undefined || whoGoesOn(room, itemId) !== agent ? 'The room has moved on. Look again' : doors.giveTo(roomId, itemId, agent)
+      return room === undefined || whoGoesOn(room, itemId, (a) => takesWork(a, (id) => mates.has(id))) !== agent ? 'The room has moved on. Look again' : doors.giveTo(roomId, itemId, agent)
     }),
     unblock: (roomId, itemId) => press(itemId, `${itemId}/`, () => doors.unblock(roomId, itemId)),
     back: () => { returned = true },
