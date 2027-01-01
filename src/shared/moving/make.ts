@@ -40,7 +40,8 @@ function makeOne(p: PlannedRoom, id: string, ticket: MoveTicket): RoomResult<Roo
   let room = arrived.room
   const acts: RoomAct[] = [
     ...p.agents.map((a): RoomAct => ({ kind: 'hire', roomId: id, agentId: a.agentId, ...(a.panelId === undefined ? {} : { panelId: a.panelId }) })),
-    ...(p.tasks.length === 0 ? [] : [{ kind: 'plan', roomId: id, work: p.tasks.map((t) => ({ itemId: t.itemId })) } satisfies RoomAct])
+    ...(p.tasks.length === 0 ? [] : [{ kind: 'plan', roomId: id, work: p.tasks.map((t) => ({ itemId: t.itemId })) } satisfies RoomAct]),
+    ...(p.yours.length === 0 ? [] : [{ kind: 'bring', roomId: id, panelIds: p.yours.map((y) => y.panelId) } satisfies RoomAct])
   ]
   for (const [n, act] of acts.entries()) {
     const next = makeMove([room], act, { id: `${id}-${n + 1}`, at: ticket.at, by: 'you', why: `Moved from the canvas. ${p.why}` })

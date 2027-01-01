@@ -2,6 +2,7 @@ import { useId, useState, type JSX } from 'react'
 import { Button, Sheet, Switch } from '@renderer/eight'
 import { comesOf, leadBrings, lookOver, startedOf, startsIn, type Comes } from '@shared/moving'
 import { takesWork } from '@shared/lead'
+import { cloudLanesNow, laneForItem, useCloudLanes } from '@renderer/work/cloud-lanes-store'
 import type { Room } from '@shared/rooms'
 import type { OneEngine } from '../contract'
 import { factsFor } from '../lead/desk-for'
@@ -34,7 +35,8 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const id = useId()
-  const items = engine.workItems.map(startedOf)
+  const lanes = useCloudLanes()
+  const items = engine.workItems.map((i) => startedOf(i, laneForItem(lanes, i.id) !== undefined))
   const { begun } = startsIn(room, items)
   const title = (itemId: string): string => engine.workItems.find((i) => i.id === itemId)?.title ?? itemId
   const notes = room.memory.filter((n) => n.by === 'import')
@@ -50,7 +52,7 @@ export function LookOver({ engine, room, onClose }: { engine: OneEngine; room: R
         const now = rooms.find((x) => x.id === room.id)
         if (now === undefined) return { ok: false, reason: 'That room is not here' }
         // Its state as it is now: an agent may have finished it while this was read.
-        const next = lookOver(now, engine.workItemsRef.current.map(startedOf), { start, stop, at: Date.now() })
+        const next = lookOver(now, engine.workItemsRef.current.map((i) => startedOf(i, laneForItem(cloudLanesNow(), i.id) !== undefined)), { start, stop, at: Date.now() })
         return next.ok ? { ok: true, value: rooms.map((x) => (x === now ? next.value : x)) } : next
       })
       if (r.ok) onClose()

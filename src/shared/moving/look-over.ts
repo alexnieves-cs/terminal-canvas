@@ -30,12 +30,14 @@ export interface Started {
 
 /**
  * A task as the board has it, except that a team plan of the current app never
- * moves its card: the card says `todo` while the plan is at it, after it ended
- * and after it was stopped. All of those are work that had begun.
+ * moves its card: the card says `todo` while the plan is at it, after it ended,
+ * and after it was stopped if a step of it had begun. Nor does a cloud agent
+ * (`inCloud`). All of those are work that had begun. A card the person put back
+ * to "to do" is taken at its word.
  */
-export function startedOf(i: Pick<PersistedWorkItem, 'id' | 'state' | 'plan' | 'merged'>): Started {
+export function startedOf(i: Pick<PersistedWorkItem, 'id' | 'state' | 'plan' | 'merged'>, inCloud = false): Started {
   const run = i.plan?.run, running = run !== undefined && run.doneAt === undefined
-  const begun = i.plan?.steps.some((s) => s.owner !== undefined || s.startedAt !== undefined) === true
+  const begun = inCloud || i.plan?.steps.some((s) => s.owner !== undefined || s.startedAt !== undefined) === true
   const state = running ? 'working' : i.state !== 'todo' ? i.state : run !== undefined ? 'review' : begun ? 'working' : 'todo'
   return { itemId: i.id, state, merged: i.merged !== undefined, running }
 }

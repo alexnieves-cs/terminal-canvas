@@ -30,6 +30,7 @@
 [data-eight] .one-move__things li { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 112px); align-items: center; gap: var(--z-2); min-height: 36px; }
 [data-eight] .one-move__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--z-ink); font-size: var(--z-fs-ui); }
 [data-eight] :is(.one-move, .one-look) small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--z-ink-3); font-size: var(--z-fs-small); }
+[data-eight] .one-move__yours { justify-self: center; color: var(--z-ink-3); }
 [data-eight] .one-move__done { justify-self: center; color: var(--z-done-ink); }
 [data-eight] .one-move__dot { justify-self: center; width: 8px; height: 8px; border: 2px solid var(--z-ink-3); border-radius: 50%; }
 [data-eight] .one-move select { width: 100%; min-height: 28px; padding: 2px 4px; border: 0; border-radius: var(--z-r-s); background: none; color: var(--z-ink-2); font: inherit; font-size: var(--z-fs-small); text-overflow: ellipsis; cursor: pointer; }
