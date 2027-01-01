@@ -26,10 +26,15 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const running = session?.status.kind === 'running', asleep = session?.dormant === true
   const rect = panel?.rect
 
+  /** Opened by something else than a press here, and nobody has touched it since. */
+  const outside = useRef(false)
+  useEffect(() => { if (shown) outside.current = place.outside === true }, [shown])
+  const touched = (): void => { outside.current = false }
+
   const due = shown && session !== undefined && !session.spawned && !asleep
   useEffect(() => { if (due && rect !== undefined) registry.start(rect.id, { width: rect.w, height: rect.h }) }, [due, registry, rect])
-  /** Somebody at a field or a button elsewhere stays there, whatever this terminal does meanwhile. The camera leaves the keyboard on the level itself, and that is nobody's. */
-  const free = (): boolean => { const at = document.activeElement; return at === null || at.closest('.yours-full') !== null || !at.matches('input, textarea, select, button, a[href], [contenteditable]') }
+  /** Somebody at a field or a button elsewhere stays there, whatever this terminal does meanwhile. The camera leaves the keyboard on the level itself, and that is nobody's. Opened from outside, what somebody is typing at that moment would run here. */
+  const free = (): boolean => { if (outside.current) return false; const at = document.activeElement; return at === null || at.closest('.yours-full') !== null || !at.matches('input, textarea, select, button, a[href], [contenteditable]') }
   // Shown in another place than its panel it can only be watched, until somebody holds it.
   useEffect(() => {
     if (!shown || !running || !registry.hold(panelId)) return undefined
@@ -51,6 +56,7 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   }
   // The Return that opened this, held down, would go on into the program.
   const onRepeat = (e: KeyboardEvent): void => {
+    touched()
     if (!e.repeat) pressedAt.current = e.target
     else if (pressedAt.current !== e.target) { e.preventDefault(); e.stopPropagation() }
   }
@@ -66,7 +72,7 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   )
   const name = nameOf(panel)
   return (
-    <section className="zv-full yours-full" aria-label={`${name}, your terminal`} onKeyDownCapture={onRepeat} onKeyDown={onKey}>
+    <section className="zv-full yours-full" aria-label={`${name}, your terminal`} onPointerDownCapture={touched} onKeyDownCapture={onRepeat} onKeyDown={onKey}>
       <div className="yours-screen" data-full>
         <header className="zv-head"><b>{placeOf(panel)}</b></header>
         {asleep
