@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useCallback, type RefObject, type Dispatch, type SetStateAction } from 'react'
 import type { PersistedTemplate, TemplateEdge } from '@shared/templates'
 import type { AgentPlanCaller } from '@shared/plan'
@@ -13,6 +14,9 @@ import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
 import type { RunNode } from './useLateRefs'
 import type { RunsApi } from './useRuns'
 import type { Viewport } from './viewport'
+
+/** The steps that open another workspace themselves: what follows one is meant for there. */
+const GOES = /(?:^|[;&|\n])\s*(?:workspace|workspace-from-template|import-canvas)(?:\s|$)/
 
 /**
  * A workflow template made into panels, links and a run.
@@ -159,7 +163,8 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       madePanels.push({ ...(node.title === undefined ? panel : { ...panel, title: node.title }), templateBinding: { templateId: template.id, key: node.key } })
       minted.set(node.key, id)
     }
-    setPanels((current) => {
+    // M1409. Drawn before the first step: one that opens another workspace saved this one without them, and their chats were lost.
+    flushSync(() => setPanels((current) => {
       let next: Panel[] = [...current]
       let z = nextZ(current)
       for (const panel of madePanels) next = [...next, { ...panel, z: z++ }]
@@ -172,7 +177,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       }
       commitHistory(next)
       return next
-    })
+    }))
     // M133. THE ONE PLACE a run learns its template. The recorder opens runs
     // from the handoff hook's events and knows nothing about templates, so
     // the origin is handed to it here, at the only moment anything knows that
@@ -196,7 +201,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // events use, so the Runs tab says why in main's words.
     poolTargetsRef.current.set(template.id, { edges: filled.edges.map((e) => ({ ...e })), minted })
     // M1409. What is left are steps, and a step makes its note or its workers in whichever workspace is open.
-    let stopped = false
+    let stopped = false, goes = false
     for (const node of poolNodes) {
       if (!same()) { stopped = true; break }
       const joined = filled.edges.some((e) => e.from === node.key)
@@ -208,10 +213,11 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // and the `node-test` verb take — one executor, so a node cannot behave
     // one way when a person tests it and another when the workflow runs it.
     for (const node of runNodes) {
-      if (!same()) { stopped = true; break }
+      if (!goes && !same()) { stopped = true; break }
       // The run's caller, never a hard-coded `undefined`: an agent-started run's
       // nodes must be refused and routed exactly as that agent's own line would be.
       const outcome = await runNodeRef.current?.(node, caller, template.reviewed !== false)
+      if (node.kind === 'action' && GOES.test(node.line)) goes = true
       if (outcome !== undefined && outcome.kind === 'failed') sayRef.current(`${node.key}: ${outcome.reason}`)
     }
     for (const { id, text } of messages) void deliverToComposer(id, text)

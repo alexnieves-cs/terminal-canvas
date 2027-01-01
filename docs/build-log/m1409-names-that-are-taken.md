@@ -11,9 +11,12 @@ as it loads, and it did not know of all of them.
 Both are asked for at the start with everything else (`main.tsx`), and one that cannot be read does not hold the window back.
 
 - **A workflow's last steps** run after its panels are placed. Switch workspace meanwhile and its note landed in the other one. It
-  stops there now, and says so.
+  stops there now, and says so. One that opens another workspace by a step of its own goes on there, and the chats
+  it opened first are no longer lost.
 - **Decisions** put a task whose folder was still being made under what is being worked on. It is under what waits.
 
-Held to by `one-behind.ids.1` and `.2`, in the built app. The workflow's steps were tried by hand in it.
+Held to by `one-behind.ids.1`, `.2`, `flow.1` and `.2` in the built app, and `decisions.rows.6`.
 
-**Not done:** a tournament, "open as chat" and a chat that main asks for do not ask whether the workspace is still the same.
+**Not done:** a tournament, "open as chat" and a chat that main asks for do not ask whether the workspace is still the same, and neither do the
+workers of a pool that is already running. A step that is under way as you switch still lands where you went.
+"New workspace from template" that is refused because you left takes you back to where you began.

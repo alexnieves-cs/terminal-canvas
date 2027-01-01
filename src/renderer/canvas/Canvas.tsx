@@ -307,6 +307,7 @@ export function Canvas({
   // below, and moving this call would break that order silently.
   useCanvasTestHooks({
     instantiateCountRef,
+    instantiateTemplateRef,
     setSelectedIds,
     registry,
     viewportRef,
