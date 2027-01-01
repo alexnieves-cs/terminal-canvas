@@ -4,6 +4,7 @@ import { checkOutputShown } from '@shared/check-output'
 import { AgentShape, Button, IconButton, type Mark } from '@renderer/eight'
 import { endedWords, useCheckOutput } from '@renderer/checks/CheckRunOutput'
 import type { OneEngine, Place } from '../contract'
+import { Depth } from '../depth'
 import { ago, money } from '../lead/words'
 import { linked, openWords, placeOf, samePlace, sourceWords } from './words'
 import './answers.css'
@@ -29,7 +30,7 @@ const FIRST = 2
 
 export function AnswerView({ answer: a, engine, now, place, go }: AnswerViewProps): JSX.Element {
   const [output, setOutput] = useState<Output>()
-  const came = useRef<HTMLElement | null>(null)
+  const came = useRef<HTMLElement | null>(null), all = useRef<HTMLDivElement>(null)
   const open = (s: Source): void => {
     const to = placeOf(s)
     if (to !== undefined) { go(to); return }
@@ -40,12 +41,12 @@ export function AnswerView({ answer: a, engine, now, place, go }: AnswerViewProp
   // One card is the thing the sentence is about: its name is on it already. And a cost's rows are its sources.
   const only = a.cards.length === 1 ? [keyOf((a.cards[0] as Card).from)] : [], rows = a.cards.flatMap((c) => (c.kind === 'cost' ? c.parts.map((p) => keyOf(p.from)) : []))
   return (
-    <div className="answer">
+    <div ref={all} tabIndex={-1} className="answer">
       {a.say.map((c, i) => <Said key={i} claim={c} {...shared} told={[...only, ...a.say.slice(0, i).flatMap((x) => x.from.map(keyOf))]} rows={rows} />)}
       {a.asOf !== undefined && <p className="answer__asof">The lead wrote this {ago(a.asOf, now)}. The cards show how things are now.</p>}
       {a.unknown !== undefined && <div className="answer__unknown"><p>{a.unknown.say}</p><p><b>What would tell you: </b>{a.unknown.tells}</p></div>}
-      {a.cards.length > 0 && <ul className="answer__cards" data-one={a.cards.length === 1 || undefined}>{a.cards.map((c) => <li key={c.id}><CardView card={c} {...shared} /></li>)}</ul>}
-      {output !== undefined && <Printed key={keyOf(output)} source={output} onClose={() => { setOutput(undefined); came.current?.focus({ preventScroll: true }) }} />}
+      {a.cards.length > 0 && <ul className="answer__cards">{a.cards.map((c) => <li key={c.id}><CardView card={c} {...shared} /></li>)}</ul>}
+      {output !== undefined && <Printed key={keyOf(output)} source={output} onClose={() => { setOutput(undefined); /* A card that is at another depth by now has no such button any more. */ (came.current?.isConnected ? came.current : all.current)?.focus({ preventScroll: true }) }} />}
     </div>
   )
 }
@@ -94,29 +95,33 @@ const Arrow = ({ down = false }: { down?: boolean }): JSX.Element => <svg viewBo
 
 const MORE: Record<Card['kind'], string> = { work: 'What happened', run: 'About this run', cost: 'What is not counted', agent: 'More about it' }
 
+/**
+ * M1236. At three depths: what it is and how it is, then what shows that and the way to it, then all the record says.
+ * What the line said is over the other two, so they do not say it again.
+ */
 function CardView({ card: c, ...rest }: { card: Card } & Shared): JSX.Element {
-  const [more, setMore] = useState(false)
   // The bars say what each cost already.
   const claims = c.kind === 'cost' ? c.more.slice(c.parts.length) : c.more
   const to = placeOf(c.from), here = to !== undefined && samePlace(to, rest.place)
+  const most = c.kind === 'cost' && c.parts.length > 4 ? c.parts.length - 3 : 0
+  const shows = (whole: boolean): JSX.Element | null => c.kind === 'work' && c.changed !== undefined ? <Changed {...c.changed} />
+    : c.kind === 'cost' && c.parts.length > 0 ? <Parts card={c} cut={whole ? 0 : most} {...rest} /> : null
+  const way = here ? null : <Button look="quiet" aria-label={`${openWords(c)}: ${c.title}`} onClick={() => rest.open(c.from)}>{openWords(c)}</Button>
+  const body = (whole: boolean): JSX.Element => { const s = shows(whole); return <>{s !== null && <div className="answer-card__shows" data-at="shows">{s}</div>}{way !== null && <div className="answer-card__way" data-at="way">{way}</div>}</> }
+  const more = [most > 0 ? `${most} more` : '', claims.length > 0 ? MORE[c.kind] : ''].filter((x) => x !== '').join(' and ').replace('and What', 'and what')
   return (
-    <article className="answer-card" data-kind={c.kind} data-mark={c.mark}>
-      <header>
+    <Depth id={c.id} name={c.title} className="answer-card" state={c.mark} start="short"
+      line={<div className="answer-card__line">
         {c.kind === 'agent' ? <AgentShape id={c.agentId} name={c.title} mark={c.mark as Mark} size={34} /> : c.kind !== 'cost' && <i className="answer-card__dot" aria-hidden="true" />}
-        <h4>{c.title}</h4>
-      </header>
-      {c.kind === 'cost' && <p className="answer-card__sum">{c.usd === undefined ? 'Not reported' : <>{c.partial && c.usd >= 0.01 && <small>at least </small>}{money(c.usd)}</>}</p>}
-      {c.kind === 'run' && <p className="answer-card__run"><code>{c.command}</code><b>exit {c.exitCode}</b></p>}
-      {!(c.kind === 'cost' && c.usd !== undefined) && <p className="answer-card__line">{c.line}</p>}
-      {c.kind === 'work' && c.changed !== undefined && <Changed {...c.changed} />}
-      {c.kind === 'cost' && c.parts.length > 0 && <Parts card={c} {...rest} />}
-      <footer>
-        {!here && <Button look="quiet" aria-label={`${openWords(c)}: ${c.title}`} onClick={() => rest.open(c.from)}>{openWords(c)}</Button>}
-        {claims.length > 0 && <Button look="quiet" aria-expanded={more} aria-label={`${more ? 'Less' : MORE[c.kind]}: ${c.title}`} onClick={() => setMore(!more)}>{more ? 'Less' : MORE[c.kind]}</Button>}
-      </footer>
-      {/* What rests on the thing the card itself opens says so no more: that is the button above it. */}
-      {more && <ul className="answer-card__more">{claims.map((m, i) => <li key={i}><Told claim={{ ...m, from: m.from.filter((s) => keyOf(s) !== keyOf(c.from)) as unknown as Claim['from'] }} {...rest} /></li>)}</ul>}
-    </article>
+        <div>
+          <h4>{c.kind === 'run' ? <code>{c.title}</code> : c.title}</h4>
+          {c.kind === 'cost' && c.usd !== undefined ? <p className="answer-card__sum">{c.partial && c.usd >= 0.01 && <small>at least </small>}{money(c.usd)}</p> : <p>{c.line}</p>}
+        </div>
+      </div>}
+      short={shows(false) === null && way === null && more === '' ? undefined : body(false)} more={more}
+      full={more === '' ? undefined : <>{body(true)}
+        {/* What rests on the thing the card itself opens says so no more: that is the button above it. */}
+        {claims.length > 0 && <ul className="answer-card__more">{claims.map((m, i) => <li key={i}><Told claim={{ ...m, from: m.from.filter((s) => keyOf(s) !== keyOf(c.from)) as unknown as Claim['from'] }} {...rest} /></li>)}</ul>}</>} />
   )
 }
 
@@ -130,17 +135,15 @@ function Changed({ files, added, removed }: { files: number; added: number; remo
   )
 }
 
-/** Who the money went to, each a way to its screen. */
-function Parts({ card, open, place }: { card: Extract<Card, { kind: 'cost' }> } & Shared): JSX.Element {
-  const [all, setAll] = useState(false)
-  const most = card.parts[0]?.usd ?? 0, shown = all || card.parts.length <= 4 ? card.parts : card.parts.slice(0, 3)
+/** Who the money went to, each a way to its screen, without the last few of a long list. */
+function Parts({ card, cut, open, place }: { card: Extract<Card, { kind: 'cost' }>; cut: number } & Shared): JSX.Element {
+  const most = card.parts[0]?.usd ?? 0, shown = card.parts.slice(0, card.parts.length - cut)
   return (
     <ul className="answer-card__parts">
       {shown.map((p, i) => {
         const to = placeOf(p.from), inside = <><span>{p.name}</span><i aria-hidden="true"><b style={{ width: `${most > 0 ? Math.max(2, (p.usd / most) * 100) : 0}%` }} /></i><em>{money(p.usd)}</em></>
         return <li key={i}>{to === undefined || samePlace(to, place) ? <div>{inside}</div> : <button type="button" title={`Go to ${p.name}`} onClick={() => open(p.from)}>{inside}</button>}</li>
       })}
-      {shown.length < card.parts.length && <li><Button look="quiet" onClick={() => setAll(true)}>{card.parts.length - shown.length} more</Button></li>}
     </ul>
   )
 }
