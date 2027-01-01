@@ -161,7 +161,7 @@ const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not fou
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b(?! (?:to|by|into|as|through|via|for|from|on|is|are|was|were|must|should|have|has|in (?!\d)))(?!.*\b(?:but|errors?|fail\w*)\b)|\.\.\. ok$|^\s*=== /
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b(?! (?:to|by|into|as|through|via|for|from|on|is|are|was|were|must|should|have|has|in (?!\d)))(?!.*\b(?:but|(?<!\b(?:0|no|zero) )(?:errors?|fail\w*))\b)|\.\.\. ok$|^\s*=== /
 /** Its command ended well all the same: it was piped, or another came after it. Only what no tool prints when all is well. */
 const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0(?![\w.%-]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
 /** And "0 errors" is none. */

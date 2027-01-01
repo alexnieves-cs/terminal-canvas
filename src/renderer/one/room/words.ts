@@ -271,14 +271,14 @@ const ORDERS: readonly (readonly [RegExp, string])[] = [
 /** An order the app wrote, by how it opens and how it ends, and what it asks for in a few words. Null for anything else: a person's words are never folded away. */
 export const orderIn = (text: string): string | null => /\n\nHandover \S+\/\d+\.$/.test(text) ? ORDERS.find(([opens]) => opens.test(text))?.[1] ?? null : null
 
+/** Stands in the record for a reader that said it would keep the work and not one word more. */
+export const READ_CLEAN = 'It read the change and found nothing wrong'
+
 /**
  * What a report says to a person: its words, then its findings, and the form it is filled in on left out. The verdict
  * is what the agent SAYS: the app has not looked yet. A form that holds more than that is shown as it is, and so is
  * one that was never finished, once the agent has stopped (`live`): nothing it said may be lost.
  */
-/** Stands in the record for a reader that said it would keep the work and not one word more. */
-export const READ_CLEAN = 'It read the change and found nothing wrong'
-
 export function reportOf(text: string, live: boolean): { text: string; verdict?: string } {
   const before = (at: number): string => beforeForm(text, at)
   const idea = suggestedIn(text)

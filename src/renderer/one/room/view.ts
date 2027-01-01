@@ -30,7 +30,7 @@ export function plainly(text: string, max = LINE_MAX): string {
 
 /* The record trims after it cuts, so one that was cut can be a few letters under the limit. */
 /** A form at the end that nobody asked this one for. Between words it stays: what follows it was said too. */
-const FORM = /\s*(?:```\w*\s*)?\{\s*"verdict"[^{}]*\}?\s*(?:```)?\s*$/
+const FORM = /\s*(?:```\w*\s*)?\{\s*"verdict"[^{}]*\}\s*(?:```)?\s*$/
 /** All of it, where the line leaves something out. What the machine reads is not something it said. */
 function wholeOf(said: readonly string[], shown: string): readonly string[] | undefined {
   const all = said.map((s) => reportOf(s, false).text.replace(FORM, '').trim()).filter((s) => s !== '')
