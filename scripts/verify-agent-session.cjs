@@ -1500,8 +1500,8 @@ const isResult = (l) => l.includes('"type":"result"')
     const S2 = M.sharedSession
     const words = [S2.capSentence({ unit: 'usd', spent: 1.25, limit: 1 }), S2.capSentence({ unit: 'context', spent: 53500, limit: 50000 })]
     ok('cap.words.1 a hold is refused in its own figures and names the setting that releases it, and the bare word has a sentence too',
-      words[0].includes('$1.00 spend cap') && words[0].includes('$1.25') && words[0].includes('agents.nodeCapUsd') &&
-        words[1].includes('50k-token cap') && words[1].includes('54k') && words[1].includes('agents.nodeCapContextK') &&
+      words[0].includes('$1.00 spend cap') && words[0].includes('$1.25') && words[0].includes('“Spend cap for each agent” in Settings') &&
+        words[1].includes('50k-token cap') && words[1].includes('54k') && words[1].includes('“Context cap for each agent” in Settings') &&
         typeof S2.sendRefusalSentence('refused-cap') === 'string',
       JSON.stringify(words))
   }
