@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import { checkWords, type CheckRecord } from '@shared/check-evidence'
 import { latestChecks, type Receipt } from '@shared/receipt'
-import { outwardLines } from '@shared/outward'
+import { outward, outwardLines } from '@shared/outward'
 import type { ReviewDiff, ReviewFile } from '@shared/review'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
