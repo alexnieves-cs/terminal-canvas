@@ -142,9 +142,8 @@ function jwts(text) {
 }
 var HEADS = /authorization\W{0,12}(?:value\W{0,6}|b["'])?$/i;
 var LEADS = /(basic|auth)(?:[\s"'`:=+\\]|%20){1,20}/gi;
-var LETTERS = String.raw`(?:[A-Za-z0-9+/_-]|\\/)`;
-var TOKEN = `${LETTERS}{4,65536}={0,2}`;
-var ON = String.raw`(?:\r?\n|(?:\\r)?\\n)[ \t]{0,20}(${LETTERS}{2,65536}={0,2})(?![\w/+=-])`;
+var TOKEN = String.raw`(?:[A-Za-z0-9+/_-]|\\/){4,65536}={0,2}`;
+var BREAK = String.raw`(?:\r?\n|(?:\\r)?\\n)[ \t]{0,20}`;
 var MIXED = /[0-9+/=]|[a-z][A-Z]|[A-Z]{2}/;
 function signIn(token, half) {
   const letters = token.replace(/\\[rn]|[\\=\s]/g, "").replace(/-/g, "+").replace(/_/g, "/");
@@ -152,35 +151,79 @@ function signIn(token, half) {
   try {
     const bytes = Uint8Array.from(atob(letters.slice(0, letters.length - (letters.length % 4 === 1 ? 1 : 0))), (c) => c.charCodeAt(0));
     const plain2 = new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
-    return /^[^\x00-\x1f\x7f-\x9f]+$/.test(plain2) && (half || plain2.includes(":"));
+    return /^[^\x00-\x08\x0b-\x1f\x7f-\x9f]+$/.test(plain2) && (half || plain2.includes(":"));
   } catch {
     return false;
   }
 }
+var SIX = new Int8Array(128).fill(-1);
+for (const [i, c] of [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"].entries()) SIX[c.charCodeAt(0)] = i;
+SIX[45] = 62;
+SIX[95] = 63;
+function signInEnd(text, from) {
+  const on = new RegExp(BREAK, "y");
+  let end = -1, letters = 0, bits = 0, have = 0, more = 0, colon = false;
+  for (let at = from, line = 0; line <= 12; line++) {
+    const begun = at;
+    let here = 0, good = true;
+    for (; at < text.length; at++) {
+      let c = text.charCodeAt(at);
+      if (c === 92 && text.charCodeAt(at + 1) === 47) {
+        at++;
+        c = 47;
+      }
+      const six = c < 128 ? SIX[c] : -1;
+      if (six === -1) break;
+      if (letters + here++ > 1200) continue;
+      bits = (bits << 6 | six) & 4095;
+      have += 6;
+      if (have < 8) continue;
+      have -= 8;
+      const byte = bits >> have & 255;
+      if (more > 0) {
+        if (byte >> 6 !== 2) {
+          good = false;
+          break;
+        }
+        more--;
+      } else if (byte < 32 && byte !== 9 && byte !== 10 || byte > 126 && byte < 194 || byte > 244) {
+        good = false;
+        break;
+      } else if (byte === 58) colon = true;
+      else if (byte > 127) more = byte < 224 ? 1 : byte < 240 ? 2 : 3;
+    }
+    if (!good || here < 2) break;
+    letters += here;
+    const pads = text.startsWith("==", at) ? 2 : text[at] === "=" ? 1 : 0;
+    at += pads;
+    if (line > 0 && (/[\w/+=-]/.test(text.charAt(at)) || pads === 0 && here < 4)) break;
+    if (colon && (letters >= 8 || pads > 0)) end = at;
+    if (pads > 0 || letters > 1200 || line > 0 && here < 20) break;
+    on.lastIndex = at;
+    if (!on.test(text) || on.lastIndex === begun) break;
+    at = on.lastIndex;
+  }
+  return end;
+}
 function basics(text) {
-  const cuts = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, "y"), on = new RegExp(ON, "y");
+  const cuts = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, "y"), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=-])`, "y");
   for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
-    const from = token.lastIndex = leads.lastIndex, first = token.exec(text)?.[0];
-    if (first === void 0) {
+    const from = leads.lastIndex;
+    let to = signInEnd(text, from);
+    if (to === -1 && m[1].length === 5 && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index))) {
+      token.lastIndex = from;
+      let last = token.exec(text)?.[0];
+      if (last !== void 0 && MIXED.test(last)) to = from + last.length;
+      while (to !== -1 && last !== void 0 && last.length >= 40 && !last.endsWith("=")) {
+        on.lastIndex = to;
+        last = on.exec(text)?.[1];
+        if (last !== void 0 && MIXED.test(last)) to = on.lastIndex;
+        else break;
+      }
+    }
+    if (to === -1) {
       leads.lastIndex = m.index + m[1].length;
       continue;
-    }
-    const headed = m[1].length === 5 && MIXED.test(first) && HEADS.test(text.slice(Math.max(0, m.index - 40), m.index));
-    let all = first, to = from + first.length, last = first;
-    while (!last.endsWith("=") && all.length < 8e3) {
-      on.lastIndex = to;
-      const next = on.exec(text);
-      if (next === null || !(signIn(all + next[1], true) || headed && last.length >= 40 && MIXED.test(next[1]))) break;
-      last = next[1];
-      all += last;
-      to += next[0].length;
-    }
-    if (!headed && !signIn(all, false)) {
-      if (!signIn(first, false)) {
-        leads.lastIndex = m.index + m[1].length;
-        continue;
-      }
-      to = from + first.length;
     }
     cuts.push({ from, to, put: "[redacted password]" });
     leads.lastIndex = to;
@@ -265,7 +308,7 @@ function withoutHalfAtEnd(out) {
 }
 function withoutHalfAtStart(text) {
   let out = text.replace(/^:?\/{0,2}[^\s/@]{0,200}@/, "");
-  const login = new RegExp(`^\\w{0,5}[\\s"'\`:=+\\\\]{1,20}(${TOKEN})`).exec(out);
+  const login = new RegExp(`^\\w{0,5}(?:[\\s"'\`:=+\\\\]|%?20){1,20}(${TOKEN})`).exec(out);
   if (login !== null && signIn(login[1], false)) out = out.slice(login[0].length);
   return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^(?:a?s?ic|c)\s+(?=[\w+/-]{0,200}(?:[0-9=]|[a-z][A-Z]))[\w+/=-]{8,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, "");
 }

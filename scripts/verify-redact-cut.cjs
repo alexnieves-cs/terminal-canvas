@@ -40,8 +40,8 @@ ok('redact-cut.end.1 a key cut anywhere, with colours in it or not, does not sho
 ok('redact-cut.start.1 nor at the start, where it has lost what says that it is a key', starts.length === 0, say(starts))
 
 const C = ['?25l', '[?25l', '[?2004h', ')0', '*B'].map((half) => redactCut(`${half}${S.github.slice(20)} and then stopped`, { start: 'word' }).text).filter((t) => t !== ' and then stopped')
-const basicCuts = ['asic', 'sic', 'ic', 'c'].map((half) => redactCut(`${half} ${LOGIN} went`, { start: 'word' }).text).filter((t) => shows(t, LOGIN)), word = redactCut('c programming language notes', { start: 'word' }).text
-ok('redact-cut.start.2 nor when the cut fell in a code inside it or in the word Basic, and an ordinary word after such a half stays', C.length === 0 && basicCuts.length === 0 && word.includes('programming'), say([C, basicCuts, word]))
+const brief = Buffer.from('amy:hunter2-too').toString('base64'), shut = ['uth": "', 'h": "', '": "', '"', 'asic ', 'asic%20', '20'].map((half) => redactCut(`${half}${brief}" went`, { start: 'word' }).text).filter((t) => shows(t, brief)), basicCuts = ['asic', 'sic', 'ic', 'c'].map((half) => redactCut(`${half} ${LOGIN} went`, { start: 'word' }).text).filter((t) => shows(t, LOGIN)), halfWord = ['sic', 'c'].map((half) => redactCut(`${half} ${LOGIN.slice(3, 27)}`, { start: 'word', end: true }).text).filter((t) => shows(t, LOGIN)), word = redactCut('c programming language notes', { start: 'word' }).text
+ok('redact-cut.start.2 nor when the cut fell in a code inside it or in the word Basic, and an ordinary word after such a half stays', C.length === 0 && basicCuts.length === 0 && halfWord.length === 0 && shut.length === 0 && word.includes('programming'), say([C, basicCuts, halfWord, shut, word]))
 
 const wrong = []
 for (const name of ['RSA PRIVATE KEY', 'PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PGP PRIVATE KEY BLOCK']) {
