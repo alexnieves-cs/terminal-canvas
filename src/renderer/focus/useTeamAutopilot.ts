@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useChatsVersion } from '@renderer/chat/chat-store'
+import { useShellChatsVersion } from '@renderer/chat/chat-store'
 import { isChatPanel, type Panel } from '@renderer/panels/panels'
 import { planFactsOf } from './plan-facts'
 import { autopilotMoves, noteDone, noteStart, pauseRun, runBriefSuffix } from '@shared/goal-team'
@@ -43,7 +43,7 @@ export interface TeamAutopilotDeps {
 
 export function useTeamAutopilot(deps: TeamAutopilotDeps): void {
   const { workItems, itemOf, panels, runsOf, contextOf, patchPlan, startOf, spawnChat } = deps
-  const version = useChatsVersion()
+  const version = useShellChatsVersion()
   // itemId → when its action counts as landed IN THE RENDERED RECORD. Settling
   // the promise is not enough: the patch reaches `workItems` a render later,
   // and a chat streaming in between re-runs this effect over the old record.

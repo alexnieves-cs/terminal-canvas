@@ -118,7 +118,8 @@ async function boot(): Promise<void> {
   // awaited where its own failure is handled below, and one that fails before that is not an unhandled rejection.
   const ask = <T,>(read: () => Promise<T>): Promise<T> => { const answer = (async () => read())(); answer.catch(() => undefined); return answer }
   const asked = { layout: ask(() => window.canvas.layout.load()), sessions: ask(() => window.canvas.pty.list()), workspaces: ask(() => window.canvas.workspace.list()), settings: ask(() => window.canvas.settings.list()) }
-  void asked.settings.then((rows) => { if (rows.some((r) => r.id === 'labs.oneZoom' && r.value === true)) openToFloor() }, () => undefined)
+  // Without a workspace to show, the new window never comes.
+  void Promise.all([asked.settings, asked.workspaces]).then(([rows, spaces]) => { if (rows.some((r) => r.id === 'labs.oneZoom' && r.value === true) && spaces.some((w) => w.active)) openToFloor() }, () => undefined)
 
   // A failed load must still open a WORKING canvas. parseLayout never throws
   // and the store's initial() is built not to throw, precisely so a corrupt

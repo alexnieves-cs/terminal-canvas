@@ -34,6 +34,8 @@ app.whenReady().then(async () => {
   const js = (code) => win.webContents.executeJavaScript(`(async () => { ${code} })()`, true)
   await js(`window.canvas = { settings: { list: async () => [], onChanged: () => () => {} } }; 0`)
   const count = (r) => r.bar.reduce((n, w) => n + w.n, 0)
+  /** One thing, or one agent, is said in its own words; more are a number, and it is the floor's. */
+  const lineSays = (r, n) => (r.bar.length > 1 ? r.line === `${n} things wait for you.` : (r.line === undefined) === (n === 0))
   const words = (n) => (n === 0 ? 'Nothing needs you.' : `${n} ${n === 1 ? 'thing needs' : 'things need'} you.`)
   /** Started quiet, then changed, so what is read are two that heard of it. */
   const same = async (id, kind, n, { events = { w1: building }, over = {}, then = '', also = () => true }) => {
@@ -42,7 +44,7 @@ app.whenReady().then(async () => {
     const before = await js('return page.read()')
     if (then !== '') { await js(`${then}; 0`); await sleep(350) }
     const now = await js('return page.read()')
-    ok(`one.waits.${id} ${kind}: the floor counts what the lead's line says`, count(now) === n && now.floor === words(n) && (then === '' || say(before) !== say(now)) && also(now), say({ before, now }))
+    ok(`one.waits.${id} ${kind}: the floor counts what the lead's line says`, count(now) === n && now.floor === words(n) && lineSays(now, n) && (then === '' || say(before) !== say(now)) && also(now), say({ before, now }))
   }
   const chat = (id, pending, status = 'busy') => `page.chat('${id}', ${say({ status, pending })})`
 

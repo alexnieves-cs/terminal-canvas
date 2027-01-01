@@ -179,7 +179,7 @@ export function floorRoom(room: Room, from: FloorSource): FloorRoom {
   const line = first !== undefined ? waitingLine(first, name, from.titleOf) : asking[0] !== undefined ? { who: asking[0].name, text: asking[0].word } : lastLine(room, name, from.titleOf)
   return {
     id: room.id, name: room.name, goal: room.goal, agents, waiting, asking, needs: waiting.length + asking.length,
-    paused: roomPaused(all),
+    paused: roomPaused(waiting),
     line: sentence(line),
     tasks: {
       accepted: room.plan.filter((w) => handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'accepted').length,

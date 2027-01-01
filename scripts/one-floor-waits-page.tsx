@@ -2,7 +2,7 @@
    `scripts/verify-one-floor-waits.cjs` builds and drives it. */
 import { createRoot } from 'react-dom/client'
 import { newRoom, recordHandover, type HandoverEvent, type Room } from '@shared/rooms'
-import { waitsNow } from '@shared/answers'
+import { newsFor, waitsNow } from '@shared/answers'
 import { markAnswered, seedChat } from '@renderer/chat/chat-store'
 import { applyAgentState } from '@renderer/session/agent-state-store'
 import { noteRoom } from '@renderer/rules/ask-room'
@@ -15,10 +15,12 @@ const CWD = '/work/shop'
 const must = <T,>(r: { ok: true; value: T } | { ok: false; reason: string }): T => { if (!r.ok) throw new Error(r.reason); return r.value }
 type Chat = { status: string; pending?: { requestId: string; toolName: string; input: Record<string, unknown> }[] }
 
-let bar: { text: string; n: number }[] | null = null
+let bar: { text: string; n: number }[] | null = null, line: string | undefined
 let engine: OneEngine, root: ReturnType<typeof createRoot>, listeners = new Set<() => void>(), rooms: Room[] = []
 function Page() {
   const { rooms: floor, outside } = useFloor(engine), facts = useStanding(engine)
+  // What the line says of it, to somebody who has been told of nothing yet.
+  line = facts === undefined ? undefined : newsFor(waitsNow(facts), new Set(), () => false).news?.text
   bar = facts === undefined ? null : waitsNow(facts).map((w) => ({ text: w.text, n: w.keys.length }))
   return <p id="about">{headline(floor ?? [], 12, outside).about}</p>
 }
@@ -48,5 +50,5 @@ Object.assign(window, { page: {
     root = createRoot(document.getElementById('root') as HTMLElement)
     root.render(<Page />)
   },
-  read: () => ({ floor: document.getElementById('about')?.textContent, bar })
+  read: () => ({ floor: document.getElementById('about')?.textContent, bar, line })
 } })

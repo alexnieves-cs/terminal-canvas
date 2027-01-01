@@ -123,7 +123,8 @@ export function useChatsVersion(): number {
 }
 
 /**
- * M1274. The same for the 7.x app itself. Covered, all of it hears once a second and together, because each
+ * M1274. The same for the 7.x app itself. Covered, it hears once a second and together (and
+ * later still while the new window's camera moves: `whileCovered`), because each
  * notice renders the canvas, twice; the new window's own readers keep `useChatsVersion`.
  */
 const shellListeners = new Set<() => void>()
@@ -311,7 +312,7 @@ const actsAlike = (a: ChatState, b: ChatState): boolean =>
   a.snapshot?.status === b.snapshot?.status && a.snapshot?.pending === b.snapshot?.pending && a.insert === b.insert && a.scrollTo === b.scrollTo && a.refusal === b.refusal
 
 /**
- * For the 7.x app: a chat the One zoom window covers hears of what it must act on within a second, and of the rest
+ * For the 7.x app: a chat the One zoom window covers hears of what it must act on within a second (at most four, while the camera moves), and of the rest
  * when it is seen again. The new window takes `subscribeChat`.
  */
 export function subscribeShellChat(id: string, cb: () => void): () => void {

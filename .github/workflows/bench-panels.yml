@@ -127,7 +127,7 @@ jobs:
           bad=0
           for i in 1 2 3 4 5 6 7 8 9 10; do
             TC_COST=1 caffeinate -dims node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-one-speed-cost.cjs > "$RUNNER_TEMP/cost.txt" 2>&1 || bad=$((bad + 1))
-            echo "TIME $i"; grep -E '^(COST|FAIL|PASS  one-speed.cost.moves|PASS  headroom)' "$RUNNER_TEMP/cost.txt" | cut -c1-500
+            echo "TIME $i"; grep -E '^(COST|FAIL|PASS  one-speed.cost.moves|PASS  headroom)' "$RUNNER_TEMP/cost.txt" | cut -c1-500 || true
           done
           echo "RED IN $bad OF 10"
           [ "$bad" = 0 ]

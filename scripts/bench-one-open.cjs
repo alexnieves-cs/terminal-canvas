@@ -5,7 +5,8 @@
    One launch of the built app makes ten rooms and thirty panels and is quit the way a person quits it. Then it is
    opened again and again. `window` is the page's first paint, which is when main shows the window; `floor` is the
    frame after the cards were first put in (the mark `one:floor`, floor/index.tsx). The number that counts is the time
-   between them, and the brief says under a second. Terminals start again as they do for anybody who reopens the app. */
+   between them, and the brief says under a second. After a normal
+   quit the terminals are asleep, as they are for a person, so nothing here says what starting them costs. */
 'use strict'
 const { buildSync } = require('esbuild')
 const { existsSync } = require('node:fs')

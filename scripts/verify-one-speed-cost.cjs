@@ -1,7 +1,7 @@
 // suite: electron
 /* M1276. What each part of the One zoom window COSTS, as work and not as time, so that the answer is the same on
-   every machine and in every run. Ten rooms; in the first stand twelve agents who write without a pause: each
-   beat is one word in each chat and one line in each terminal.
+   every machine and in every run. Ten rooms; in the first stand twelve agents, ten of whom write without a pause: each
+   beat is one word in each of six chats and one line in each of four terminals.
 
      writes      how often a part changes the page while the agents write and nobody touches anything, in a second
      calls       how often the new window's own functions are called in that second, and how often anything is rendered
@@ -157,8 +157,10 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
     await js(`window.__cost.to(${say(to)}, ${say(id ?? null)})`)
     if (where === 'floor again') {
       const rooms = () => js(`document.querySelectorAll('.one-layer:not([data-one-level="floor"])').length`)
-      const gone = await waitUntil(async () => (await rooms()) === 0, 9000)
-      ok('one-speed.cost.ready a room that was only made ready is let go of, and nobody in it is drawn any more', gone === true, `${await rooms()} levels besides the floor`)
+      // It is made ready a moment after you are back, so first it has to be seen there.
+      const there = await waitUntil(async () => (await rooms()) > 0, 3000).catch(() => false)
+      const gone = await waitUntil(async () => (await rooms()) === 0, 9000).catch(() => false)
+      ok('one-speed.cost.ready a room that was only made ready is let go of, and nobody in it is drawn any more', there === true && gone === true, `it was there: ${there}, and now ${await rooms()} levels besides the floor`)
     }
     for (let i = 0; i < 20; i += 1) { beat(); await sleep(BEAT_MS) }
     const r = all[where] = await counted(BEATS)
