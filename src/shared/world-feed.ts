@@ -1,6 +1,6 @@
 import type { AgentSessionEvent } from './agent-session'
 import type { AgentKind } from './cost'
-import { redactSecrets } from './redact'
+import { redactCut, redactSecrets } from './redact'
 import type { ContentBlock } from './transcript'
 import type { AgentState } from './types'
 import { statusAfter, type AgentEvent, type AgentEventPayloads, type AgentEventType, type AgentStatus, type ToolCallPayload } from './world-events'
@@ -96,16 +96,22 @@ const REMEMBER = 64
 /** What is scrubbed is at most this long, so a pasted file in a result is not run through every pattern. */
 const SCRUB_WINDOW = 2000
 
-/** Scrub, then collapse whitespace, then clip — in that order (see (1)). Empty in, empty out. */
+/**
+ * Scrub, then collapse whitespace, then clip — in that order (see (1)). Empty in, empty out.
+ *
+ * M1400. The window cuts too, before the scrubber looks, so the scrubber is told that it did.
+ */
 export function worldText(raw: unknown, max: number): string {
   if (typeof raw !== 'string') return ''
-  const scrubbed = redactSecrets(raw.slice(0, SCRUB_WINDOW)).text.replace(/\s+/g, ' ').trim()
+  const seen = raw.slice(0, SCRUB_WINDOW)
+  const scrubbed = (seen.length < raw.length ? redactCut(seen, { end: true }) : redactSecrets(seen)).text.replace(/\s+/g, ' ').trim()
   return scrubbed.length > max ? `${scrubbed.slice(0, max - 1).trimEnd()}…` : scrubbed
 }
 
 /** The last two segments of a path — enough to know the file, short enough to read. */
 function shortPath(path: string): string {
-  const parts = path.split('/').filter((p) => p !== '')
+  // Scrubbed here and not only by the caller: an address loses its `://`, by which its password is known.
+  const parts = redactSecrets(path).text.split('/').filter((p) => p !== '')
   return parts.length <= 2 ? path : `…/${parts.slice(-2).join('/')}`
 }
 
@@ -132,6 +138,17 @@ export function toolPath(name: string, input: Record<string, unknown>, cwd?: str
   return worldText(path, WORLD_PATH_MAX)
 }
 
+/** Where an address points: no scheme, and nothing of who signs in, since without the scheme its password is not known for one. */
+function hostOf(url: string): string {
+  const rest = url.replace(/^\s*[a-z][a-z0-9+.-]*:\/\//i, ''), first = (s: string): string => s.split(/[/?#]/)[0] ?? ''
+  // A `#` or `/` inside a password ends the host too early, and what is left is a name and half the password.
+  const host = first(rest), port = /^(?:\[[^\]]*\]|[^:]*):\d{0,5}$/.test(host)
+  const whole = host.includes('@') || !host.includes(':') || /^\[[^\]]*\]$/.test(host) || (port && (/[.[]|^localhost:/.test(host) || !rest.includes('@')))
+  const said = whole ? host : rest
+  const at = first(said.slice(said.lastIndexOf('@') + 1))
+  return /^\[[^\]]*\](?::\d{0,5})?$/.test(at) ? at : at.replace(/:(?!\d{0,5}$).*$/, '')
+}
+
 /**
  * One line a person can read at a glance: `Edit …/auth/session.ts`, not the
  * arguments. A tool this does not know is its bare name — never a guess at its
@@ -153,7 +170,7 @@ export function toolSummary(name: string, input: Record<string, unknown>): strin
     if (pattern !== '') line = `Find ${pattern}`
   } else if (name === 'WebFetch') {
     const url = field(input, 'url')
-    if (url !== '') line = `Fetch ${url.replace(/^https?:\/\//, '').split(/[/?#]/)[0] ?? url}`
+    if (url !== '') line = `Fetch ${hostOf(url)}`
   } else if (name === 'Task' || name === 'Agent') {
     const description = field(input, 'description')
     if (description !== '') line = description

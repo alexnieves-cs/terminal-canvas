@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1400** The scrubber can be told that a text was cut, so half a key is not shown. ([log](build-log/m1400-cut-keys.md))
 - **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
 - **M1311** The phone's page, and pairing on the Mac. ([log](build-log/m1311-phone-page.md))
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1292** With no agent installed, one press opens a practice room with scripted agents. ([log](build-log/m1292-a-practice-room-in-the-app.md))
 - **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 - **M1290** A practice project a first room can work on, whose change can be seen. ([log](build-log/m1290-a-first-project.md))
-- **M1282** One light falls on everything in the new design, and it goes further than the prototype. ([log](build-log/m1282-one-light.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
