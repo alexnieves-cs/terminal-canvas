@@ -118,6 +118,11 @@ const { roomScene } = require('./one-floor-scene.cjs')
     run([0, true, 'floor'], [16, true, 'floor'], [32, false, 'room'], [150, false, 'room'], [300, false, 'room'], [480, false, 'room']) === '--xxx-'
     && run([0, false, 'floor'], [16, false, 'room'], [32, true, 'room'], [48, false, 'room']) === '----')
   ok('one-floor.hands.run.2 in the place where the scroll began a swipe or a zoom straight after it is done, and goes on into the next place', run([0, true, 'room'], [16, false, 'room'], [32, false, 'room'], [48, false, 'next']) === '----')
+  const lean = (...events) => { const held = G.wheelLeans(170); return events.map(([at, what, onList = false]) => { const more = held(at, what === 'list' ? { do: 'leave' } : what === 'zoom' ? { do: 'zoom', factor: 1 } : { do: 'pan', dx: -10, dy: 0 }, onList); return more === null ? 'x' : more === 0 ? '-' : String(more) }).join(' ') }
+  ok('one-floor.hands.lean in the middle of a scroll one or two events that lean are part of it, three in a row are a swipe as long as it was made, and after a pause the first is',
+    lean([0, 'list'], [16, 'side'], [32, 'list'], [48, 'side'], [64, 'side'], [80, 'list']) === '- x - x x -' && lean([0, 'list'], [16, 'side'], [32, 'side'], [48, 'side'], [64, 'side']) === '- x x -20 -' && lean([0, 'list'], [400, 'side']) === '- -' && lean([0, 'side'], [16, 'side']) === '- -')
+  ok('one-floor.hands.lean.2 nor is a zoom meant in the middle of a scroll while the pointer is over the list, and over the ground it is',
+    lean([0, 'list'], [16, 'zoom', true], [32, 'zoom', true], [48, 'zoom', true], [64, 'zoom', true]) === '- x x x x' && lean([0, 'list'], [16, 'zoom'], [32, 'side']) === '- - -' && lean([0, 'zoom', true]) === '-')
   const k = (key, more = {}, typing = false) => G.keyMeans({ key, metaKey: false, ctrlKey: false, altKey: false, ...more }, typing)
   ok('one-floor.hand.4 in a field + is text and ⌘+ is the camera; Escape always goes out', k('+') === 'in' && k('+', {}, true) === null && k('=', { metaKey: true }, true) === 'in' && k('Escape', {}, true) === 'out' && k('0') === null && k('0', { metaKey: true }) === 'floor' && k('+', { altKey: true }) === null)
 }

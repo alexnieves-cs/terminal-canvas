@@ -369,4 +369,14 @@ runPanelsSuite('floorzoom', WATCHDOG_MS, async (ctx) => {
     box.remove(); return { left, moved }
   })()`)
   ok('zoom.coast.3 in the place where you scrolled, a wheel straight after it over the ground still zooms', both.left === true && both.moved, JSON.stringify(both))
+  await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); 0`)
+  await rest('floor'); await js(`document.querySelector('[data-room-card="pay"] .one-floor__card').click(); 0`); await rest('room', 'Payments'); await sleep(300)
+  const lean = await js(`(async () => {
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:100px;top:100px;width:200px;height:120px;overflow-y:auto'; box.innerHTML = '<p style="height:3000px">long</p>'
+    document.querySelector('.one-layer[data-here]').append(box)
+    let moved = false; const left = []
+    for (const [x, y] of [[0, 40], [2, 40], [30, 8], [2, 40], [0, 40], [42, 40], [0, 40], [9, 8], [0, 40], [0, 40]]) { left.push(box.firstChild.dispatchEvent(new WheelEvent('wheel', { clientX: 200, clientY: 150, bubbles: true, cancelable: true, deltaX: x, deltaY: y }))); moved ||= window.__one.stage().hasAttribute('data-moving'); await new Promise((r) => setTimeout(r, 16)) }
+    box.remove(); return { left, moved }
+  })()`)
+  ok('zoom.lean.1 fingers that lean sideways, a lot or a little, while they scroll a list go on scrolling it', lean.moved === false && lean.left.every(Boolean), JSON.stringify(lean))
 })

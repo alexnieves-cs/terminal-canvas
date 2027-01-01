@@ -41,6 +41,29 @@ export function wheelRun(gap: number): (at: number, scrolls: boolean, place: str
   }
 }
 
+/**
+ * M1410. Fingers that scroll a list do not go straight down. One event of them that leaned sideways was taken for a slide
+ * to the next room or for a zoom, either keeps the wheel once it has begun, and the rest of the scroll went out to the
+ * floor. So in the middle of a scroll a slide is meant when three events in a row say so, and until then they belong to
+ * the scroll; and a zoom is not meant at all while the pointer is still over the list. Answers null for an event that is
+ * the scroll's, and else how far the events held back before it had slid, so that a swipe is as long as it was made.
+ */
+const MEANT = 3
+export function wheelLeans(gap: number): (at: number, means: WheelMeans, onList: boolean) => number | null {
+  let last = -Infinity, scrolling = false, leaning = 0, slid = 0
+  return (at, means, onList) => {
+    if (at - last > gap) scrolling = false
+    last = at
+    if (means.do === 'leave') { scrolling = true; leaning = 0; slid = 0; return 0 }
+    if (!scrolling) return 0
+    if (means.do === 'zoom') { if (onList) return null; scrolling = false; return 0 }
+    leaning += 1
+    if (leaning < MEANT) { slid += means.dx; return null }
+    scrolling = false
+    return slid
+  }
+}
+
 /** A press that may become a drag of the ground: not on a control, on text to select, or in a terminal. */
 const NOT_GROUND = 'button, a, input, textarea, select, summary, label, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="separator"], .xterm, webview, p, li, h1, h2, h3, h4, pre, code, [data-no-pan]'
 
