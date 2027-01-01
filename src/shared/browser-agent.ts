@@ -155,7 +155,7 @@ export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
 /** The words of something that is pressed to do it: a button, or a box that asks for a yes. */
 export const paysByWords = (label: string): boolean => saysPay(label) || PAYS_SUM.test(plain(label))
 
-const COINS = '(?:usd|eur|gbp|chf|cad|aud|jpy|kr|sek|nok|dkk|dollars?|euros?|pounds?|francs?|yen|yuan|rupees?|btc|eth|zł|bitcoins?|ether|coins?|credits?|cents?)'
+const COINS = '(?:usd|eur|gbp|chf|cad|aud|jpy|pln|czk|huf|inr|cny|brl|mxn|zar|krw|nzd|sgd|hkd|aed|ils|kr|sek|nok|dkk|dollars?|euros?|pounds?|francs?|yen|yuan|rupees?|btc|eth|zł|bitcoins?|ether|coins?|credits?|cents?)'
 const MONEY = new RegExp(`\\p{Sc} ?\\p{N}|\\p{N}[\\p{N}.,]* ?(?:\\p{Sc}|${COINS}(?!\\p{L}))|(?<!\\p{L})${COINS} ?\\p{N}`, 'iu')
 /** Does a box a page shows speak of paying? Nobody pressed anything that says so, and "Your card will be charged $9" does. */
 export const boxPays = (message: string): boolean => {
@@ -164,7 +164,7 @@ export const boxPays = (message: string): boolean => {
     (/\p{N}/u.test(flat) && /\b(?:charged?|costs?|prices?|total|amount|fees?|billed|debited|owe)\b/i.test(flat))
 }
 
-const NUMBER_WORD = new RegExp(`\\p{Sc}|(?<!\\p{L})(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|lakhs?|crores?|(?<=\\p{N} ?)[km]|bn|tn|every|per|daily|weekly|monthly|yearly|annually|days?|weeks?|months?|years?|${COINS})(?!\\p{L})`, 'giu')
+const NUMBER_WORD = new RegExp(`\\p{Sc}|(?<!\\p{L})(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|lakhs?|crores?|(?<=\\p{N} ?\\(?)(?:[kmbt]|mn|mio|mrd|mld)|bn|tn|every|per|daily|weekly|monthly|yearly|annually|days?|weeks?|months?|years?|${COINS})(?!\\p{L})`, 'giu')
 const amounts = (text: string): string[] => {
   const flat = plain(text.normalize('NFKC')).toLowerCase()
   // Letters that hang on a number belong to it: 5k is not 5.

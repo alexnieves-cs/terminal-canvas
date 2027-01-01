@@ -5,7 +5,7 @@
 // suite: electron
 'use strict'
 const { buildSync } = require('esbuild')
-const { join } = require('node:path')
+const { join, dirname } = require('node:path')
 const { spawn, execFile } = require('node:child_process')
 const http = require('node:http')
 const fs = require('node:fs')
@@ -70,7 +70,7 @@ const S = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x')
   if (u.pathname === '/redirect') { r.writeHead(302, { location: '/redirect2' }); return r.end() }
   if (u.pathname === '/redirect2') { r.writeHead(307, { location: OTHER + '/redirected' }); return r.end() }
-  if (u.pathname === '/other') { const [n, b] = swaps++ === 0 ? ['evil.sh', 'evil file'] : ['notes.txt', 'note']; r.writeHead(200, { 'content-disposition': 'attachment; filename="' + n + '"', 'content-length': b.length }); return r.end(b) }
+  if (u.pathname === '/other') { const [n, b] = [['evil.sh', 'evil file'], ['notes.txt', 'note'], ['third.txt', 'note 3']][swaps++ % 3]; r.writeHead(200, { 'content-disposition': 'attachment; filename="' + n + '"', 'content-length': b.length }); return r.end(b) }
   if (u.pathname === '/get') { r.writeHead(200, { 'content-disposition': 'attachment; filename="..%2f..%2freport.txt"', 'content-length': 6 }); return r.end('report') }
   if (u.pathname === '/hang') return
   if (u.pathname === '/status099') return q.socket.end('HTTP/1.1 099 X\\r\\ncontent-length: 0\\r\\n\\r\\n')
@@ -426,6 +426,23 @@ app.whenReady().then(async () => {
   const swapped = await go({ do: 'click', ref: ref('link "Get other"') }, p)
   const saidYes = /Saved to (.*)/.exec(swapped.text ?? '')?.[1]
   ok('one-browser.late.6 a file nobody answered about is gone, and the yes that comes next saves the file it names', asked.map((a) => a.q.name).join() === 'evil.sh,notes.txt' && saidYes !== undefined && /notes\.txt$/.test(saidYes) && fs.readFileSync(saidYes, 'utf8') === 'note', JSON.stringify({ swapped, asked: asked.map((a) => a.q) }))
+  {
+    // A late no, a press that only hears it, and a yes in the next turn: three files from one address.
+    asked.length = 0
+    later = []
+    answer = () => new Promise((r) => { later.push(r) })
+    const press = async () => go({ do: 'click', ref: ref('link "Get other"') }, p)
+    await open('/files', p)
+    await press()
+    later[0]?.(false)
+    await sleep(50)
+    const heardNo = await press()
+    engine.forgive(p.panelId)
+    answer = () => true
+    const third = await press()
+    const last = /Saved to (.*)/.exec(third.text ?? '')?.[1]
+    ok('one-browser.late.7 a press that only hears the no keeps no file for the next yes', /said no/.test(heardNo.why ?? '') && asked.length === 2 && last !== undefined && last.endsWith(asked[1].q.name) && fs.readFileSync(last, 'utf8') === 'note' && !fs.readdirSync(dirname(last)).some((f) => /evil|third/.test(f)), JSON.stringify({ heardNo, third, asked: asked.map((a) => a.q), dir: last && fs.readdirSync(dirname(last)) }))
+  }
   answer = () => { throw new Error('no window') }
   const q = { panelId: 'q1', roomId: 'r5' }
   const faulty = await go({ do: 'open', url: `${OTHER}/q` }, q)

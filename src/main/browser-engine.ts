@@ -528,7 +528,7 @@ class AgentBrowser {
       this.act(`Saved ${quoted(name)} from ${from}`)
       return `Saved to ${path}`
     }
-    // Pressed again to hear the answer: the first one, which the person was asked about, is still held and is the one kept.
+    // Pressed again to hear the answer: the first one, which the person was asked about, is still held.
     const kept = this.want(key, { kind: 'download', name, from, bytes: asked }, async () => {
       const it = this.held.get(key)
       if (it === undefined) throw new No('the download is gone. Start it again')
@@ -536,7 +536,13 @@ class AgentBrowser {
       return it.save()
     })
     if (!kept) this.note(`A download was stopped: ${quoted(name)}.`)
-    if (!kept || this.held.has(key)) { drop(); return }
+    if (!kept) { drop(); return }
+    // A file is kept for the question that names it, and for no other. With a question open, one that it does not
+    // name goes. With none open, this one is about to be asked about, and whatever an earlier press left goes.
+    const open = this.asks.get(key)
+    const about = open === undefined || open.dropped === true ? undefined : open.question
+    if (about !== undefined && (this.held.has(key) || about.kind !== 'download' || about.name !== name || about.bytes !== asked)) { drop(); return }
+    this.held.get(key)?.drop()
     const one = { drop, save }
     this.held.set(key, one)
     void done.then((state) => { if (state !== 'completed' && this.held.get(key) === one) this.held.delete(key) })
@@ -560,7 +566,11 @@ class AgentBrowser {
       if (command.do !== 'read' && command.do !== 'status' && command.do !== 'picture') await this.settle()
       const want = busy.wants[0]
       if (want !== undefined) {
-        await this.person(want.key, want.question, want.again)
+        try { await this.person(want.key, want.question, want.again) } catch (e) {
+          // Refused with no question left open: a file that came with this press has nobody to wait for.
+          if (!this.asks.has(want.key)) { this.held.get(want.key)?.drop(); this.held.delete(want.key) }
+          throw e
+        }
         const more = await want.then?.()
         await this.settle()
         if (more !== undefined && more !== '') said = `${said}\n${more}`
