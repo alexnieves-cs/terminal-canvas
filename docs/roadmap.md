@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1403** A notification about a terminal you keep in a room opens it there. ([log](build-log/m1403-show-yours.md))
 - **M1402** One control sets how much you see of what an agent did, and its room remembers it. ([log](build-log/m1402-depth-everywhere.md))
 - **M1401** The places that shorten a text take the keys out of it first. ([log](build-log/m1401-scrub-first.md))
 - **M1400** The scrubber can be told that a text was cut, so half a key is not shown. ([log](build-log/m1400-cut-keys.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
 - **M1296** The first card fits a wide, low window. ([log](build-log/m1296-the-first-card-fits-a-low-wide-window.md))
-- **M1295** In the practice room, a question for the lead gets an honest answer. ([log](build-log/m1295-the-practice-lead-says-it-cannot-think.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

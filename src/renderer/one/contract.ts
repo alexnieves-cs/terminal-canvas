@@ -18,8 +18,8 @@ import type { RoomsClient } from '@renderer/rooms/rooms-client'
 export type Place =
   | { level: 'floor' }
   | { level: 'room'; roomId: string }
-  /** One agent, full size, by the panel its conversation is in. */
-  | { level: 'screen'; roomId: string; panelId: string }
+  /** One agent, full size, by the panel its conversation is in. `outside`: something else than a press in this window opened it, so it is shown and the keyboard is not put in it. */
+  | { level: 'screen'; roomId: string; panelId: string; outside?: true }
   /** One piece of work's receipt. `itemId` is the task's, as everywhere in `@shared/rooms`. */
   | { level: 'proof'; roomId: string; itemId: string }
 
@@ -81,3 +81,7 @@ export interface ScreenProps {
   live: boolean
 }
 export type ScreenView = ComponentType<ScreenProps>
+
+/** M1403. The room a panel stands in: an agent of its team, or a terminal the person keeps there. */
+export const roomWith = <R extends { team: readonly { agentId: string; panelId?: string }[]; yours?: readonly string[] }>(rooms: readonly R[], panelId: string): R | undefined =>
+  rooms.find((r) => r.team.some((s) => s.panelId === panelId || s.agentId === `p:${panelId}`) || r.yours?.includes(panelId) === true)

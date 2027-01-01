@@ -56,7 +56,9 @@ function at(text: string, name: string): number {
 export const placeOf = (s: Source): Place | undefined => (s.at === 'output' ? undefined
   : s.at === 'proof' ? { level: 'proof', roomId: s.roomId, itemId: s.itemId } : s.at === 'screen' ? { level: 'screen', roomId: s.roomId, panelId: s.panelId } : s.at === 'room' ? { level: 'room', roomId: s.roomId } : { level: 'floor' })
 
-export const samePlace = (a: Place, b: Place): boolean => JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort())
+/** How a screen was opened (`outside`) does not make it another place. */
+const spot = (p: Place): string => (p.level === 'floor' ? p.level : [p.level, p.roomId, p.level === 'screen' ? p.panelId : p.level === 'proof' ? p.itemId : ''].join('\n'))
+export const samePlace = (a: Place, b: Place): boolean => spot(a) === spot(b)
 
 /** What pressing a card does. */
 export const openWords = (c: Card): string => (c.kind === 'work' ? 'Open the proof' : c.kind === 'run' ? 'Read what it printed' : c.kind === 'agent' && c.from.at === 'screen' ? 'Open its screen' : 'Open')
