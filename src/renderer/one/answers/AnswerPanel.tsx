@@ -47,7 +47,8 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
   // The button that brought it back has gone, and Escape has to reach the answer.
   const panel = useRef<HTMLElement>(null), back = useRef(false)
   useEffect(() => { if (!aside && back.current) { back.current = false; panel.current?.focus({ preventScroll: true }) } }, [aside])
-  return <>{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open !== undefined && heard !== undefined && <span key={heard.key}>{heard.text}</span>}</div></>
+  // Round all of it, so that a card is as you left it when you come back from what it opened, or ask again.
+  return <DepthRoom id="answer">{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open !== undefined && heard !== undefined && <span key={heard.key}>{heard.text}</span>}</div></DepthRoom>
 
   function shown(): JSX.Element | null {
     if (open === undefined) return null
@@ -75,7 +76,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
           {thinking && <div className="answer__thinking"><p>{THINKING}</p><i aria-hidden="true" /><i aria-hidden="true" /></div>}
           {open.kind === 'judge' && open.state === 'refused' && <div className="answer__refused" role="alert"><p>There is no answer. {open.reason.replace(/\.$/, '')}.</p><Button onClick={() => { void askLead(engine, open.place, open.text); onDone() }}>Ask again</Button></div>}
           {settled && a === undefined && <p className="answer__asof">Reading the record.</p>}
-          {a !== undefined && facts !== undefined && <DepthRoom id="answer"><AnswerView key={open.id} answer={a} engine={engine} now={facts.now} place={place} go={travel} /></DepthRoom>}
+          {a !== undefined && facts !== undefined && <AnswerView key={open.id} answer={a} engine={engine} now={facts.now} place={place} go={travel} />}
         </div>
         {(settled || onWork !== undefined) && !thinking && (
           <footer>

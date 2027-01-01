@@ -55,14 +55,20 @@ app.whenReady().then(async () => {
     return { bad, went: [...new Set(went)].sort(), n: went.length }`)
   ok('answer.panel.2 every sentence has a way to check it, and every one of them goes somewhere', ways.bad.length === 0 && ways.went.join() === 'printed,proof,screen' && ways.n > 15, say(ways))
 
-  const deep = await js(`await ask('What changed today?'); await wait(400); const card = () => $('.answer-card'), at = () => card().dataset.depth, says = () => card().querySelector('.zd__stage').innerText.trim(), line = card().querySelector('.zd__line').innerText, got = [at()], words = [says()]
-    const marks = () => card().querySelector('.zd__marks'), go = async (k, el = marks()) => { el.focus(); key(el, k); await wait(700); got.push(at()); words.push(says()) }
-    await go('End'); await go('Home'); await go('+'); card().querySelector('.zd__more').click(); await wait(700); got.push(at())
-    const again = card().innerText; await ask('What changed today?'); await wait(200); got.push(at()); $('.answer-panel [aria-label^="Put"], .answer-panel header button')?.click()
-    return { got, words, line, twice: words.slice(0, 2).some((w) => line.split(String.fromCharCode(10)).some((l) => l.trim() !== '' && w.split(String.fromCharCode(10)).includes(l.trim()))), name: marks()?.getAttribute('aria-label') }`)
-  ok('answer.panel.21 a card is at three depths by key, mark and press, says no line twice, and is as far open when you ask again', deep.got.join() === 'short,full,line,short,full,full' && !deep.twice && deep.words[1].length > deep.words[0].length && deep.words[2] === '', say(deep))
+  const deep = await js(`await ask('What changed today?'); await wait(400); const card = () => $('.answer-card'), at = () => card().dataset.depth, lines = (el) => el.innerText.split(String.fromCharCode(10)).map((l) => l.trim()).filter((l) => l !== ''), got = [at()], len = [], twice = []
+    const look = async () => { await wait(700); got.push(at()); len.push(lines(card().querySelector('.zd__stage')).length); for (const c of all('.answer-card')) { const over = lines(c.querySelector('.zd__line')); twice.push(...lines(c.querySelector('.zd__stage')).filter((l) => over.includes(l))) } }
+    const marks = () => card().querySelector('.zd__marks'), go = (k) => { marks().focus(); key(marks(), k); return look() }
+    await go('End'); await go('Home'); await go('+'); marks().querySelector('[data-mark="full"]').click(); await look(); await go('-'); card().querySelector('.zd__more').click(); await look()
+    const kept = []; await press('Close the answer'); await ask('What changed today?'); await wait(100); kept.push(at())
+    card().querySelector('.answer-card__way button').click(); await wait(60); await press('Web app'); $('.answer-aside button').click(); await answered(); kept.push(at())
+    await ask('Why did this fail?'); await wait(100); const over = lines(card().querySelector('.zd__line')), under = lines(card().querySelector('.zd__stage')); twice.push(...under.filter((l) => over.includes(l)))
+    return { got, len, twice, kept }`)
+  ok('answer.panel.21 a card is at three depths by key, mark and press, says no line twice, and is as far open when you come back to it or ask again', deep.got.join() === 'short,full,line,short,full,short,full' && deep.twice.length === 0 && deep.len[1] === 0 && deep.len[0] > deep.len[2] && deep.kept.join() === 'full,full', say(deep))
+  const lost = await js(`button('Read what it printed: npm test').focus(); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const m = $('.answer-card .zd__marks'); m.focus(); key(m, 'Home'); await wait(700); $('.answer__out').focus(); key($('.answer__out'), 'Escape'); await wait(60)
+    const on = document.activeElement.className; key(document.activeElement, 'Escape'); await wait(60); return { on, gone: $('.answer-panel') === null }`)
+  ok('answer.panel.22 Escape still closes the answer after the button that opened what was printed is gone', lost.on === 'answer' && lost.gone, say(lost))
 
-  const out = await js(`await ask('Why did this fail?'); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const pre = $('.answer__out pre'), end = Math.abs(pre.scrollTop + pre.clientHeight - pre.scrollHeight) < 2, on = document.activeElement.className
+  const out = await js(`await ask('Why did this fail?'); key($('.answer-card .zd__marks'), 'End'); await wait(700); key($('.answer-card .zd__marks'), 'ArrowLeft'); await wait(700); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const pre = $('.answer__out pre'), end = Math.abs(pre.scrollTop + pre.clientHeight - pre.scrollHeight) < 2, on = document.activeElement.className
     await wait(500) /* It slides in: where it stops is what counts. */; const seen = $('.answer__out').getBoundingClientRect().bottom <= $('.answer-panel__body').getBoundingClientRect().bottom + 1; const t = pre.textContent
     key($('.answer__out'), 'Escape'); await wait(60); return { t, end, on, seen, exit: true, closed: $('.answer__out') === null, still: $('.answer-panel') !== null }`)
   ok('answer.panel.3 what the run printed opens here, at its end and with no token in it, and Escape closes that and not the answer', /AssertionError/.test(out.t) && !/ghp_/.test(out.t) && out.end && out.seen && out.on === 'answer__out' && out.closed && out.still, say(out))
