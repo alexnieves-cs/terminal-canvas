@@ -20,10 +20,10 @@ on:
         required: false
         default: ''
       what:
-        description: 'panels: the canvas. one: the One zoom window. one-open: opening the app to its floor'
+        description: 'panels: the canvas. one: the One zoom window. one-open: opening the app to its floor. one-cost: the cost check, ten times'
         required: false
         type: choice
-        options: [panels, one, one-open]
+        options: [panels, one, one-open, one-cost]
         default: panels
       flags:
         description: 'More flags for bench-one, such as --only floor,fly'
@@ -93,7 +93,7 @@ jobs:
             (cd "$RUNNER_TEMP/base" && npx electron-vite build)
           fi
       - name: Thirty live panels
-        if: inputs.what != 'one' && inputs.what != 'one-open'
+        if: inputs.what != 'one' && inputs.what != 'one-open' && inputs.what != 'one-cost'
         shell: bash
         run: |
           set -euo pipefail
@@ -118,6 +118,19 @@ jobs:
           set -euo pipefail
           read -ra more <<< "$FLAGS"
           caffeinate -dims node scripts/bench-one-open.cjs ${more[@]+"${more[@]}"}
+      - name: The cost check, ten times over
+        if: inputs.what == 'one-cost'
+        shell: bash
+        run: |
+          set -uo pipefail
+          unset ELECTRON_RUN_AS_NODE
+          bad=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            TC_COST=1 caffeinate -dims node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify-one-speed-cost.cjs > "$RUNNER_TEMP/cost.txt" 2>&1 || bad=$((bad + 1))
+            echo "TIME $i"; grep -E '^(COST|FAIL|PASS  one-speed.cost.moves|PASS  headroom)' "$RUNNER_TEMP/cost.txt" | cut -c1-500
+          done
+          echo "RED IN $bad OF 10"
+          [ "$bad" = 0 ]
       - uses: actions/upload-artifact@v7
         if: always()
         with:
