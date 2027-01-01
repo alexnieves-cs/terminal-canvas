@@ -51,6 +51,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let panel: BrowserWindow | null = null
   let height = 0
   let blurred = 0
+  let keyed = false
   let news: QuickNews | null = null
   let watching = false
   let hidden = false
@@ -185,8 +186,11 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
       // Elsewhere the app ends with its last window, and a hidden panel is one.
       if (process.platform !== 'darwin' && panel !== null && !panel.isDestroyed()) panel.destroy()
     })
-    // It is back, so there is nothing to say about where it went.
-    window.on('show', () => { unseen(window, false); if (stayed) { unsay(); hide() } })
+    // It is back, so there is nothing to say about where it went. macOS says so up to 50 ms late, so by then it can be
+    // hidden again: taken at its word, that put the note away and handed the page back to Chromium to slow down.
+    const back = (): void => { if (!window.isVisible()) return; unseen(window, false); if (stayed) { unsay(); hide() } }
+    window.on('show', back)
+    window.on('focus', back)
     window.on('restore', () => unseen(window, false))
     // By ⌘H and by the yellow button too.
     const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
@@ -234,7 +238,9 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     // Over a full-screen app too. `skipTransformProcessType`: without it the app loses its Dock icon while this is up.
     if (process.platform === 'darwin') made.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
     besideTheApp.add(made)
-    made.on('blur', () => { if (made.isVisible()) blurred = Date.now(); hide() })
+    // Only the keyboard it had since it was last shown: shown without it, it has none to lose, and a late word about the time before is not about now.
+    made.on('focus', () => { keyed = true })
+    made.on('blur', () => { if (!keyed) return; if (made.isVisible()) blurred = Date.now(); hide() })
     // Made again the next time it is asked for.
     wc.on('render-process-gone', () => { if (!made.isDestroyed()) made.destroy() })
     made.on('closed', () => { if (panel !== made) return; panel = null; watch(); lateness() })
@@ -261,6 +267,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   function show(keyboard: boolean): void {
     if (panel === null || panel.isDestroyed()) panel = make()
     place()
+    keyed = panel.isFocused()
     // `show()` would bring the whole app forward.
     panel.showInactive()
     if (keyboard) { panel.focus(); panel.webContents.focus(); panel.webContents.send(PANEL.SHOWN) }

@@ -40,3 +40,6 @@ Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place
 - `tc open` and `tc focus` bring a hidden window forward, as they always did.
 - "Work goes on" is about the open workspace. A plan being written in another one does not keep a closed window.
 - App Nap was not measured. By hand on a Mac: the steps are in `docs/eight/state/YV.md`.
+- macOS says that a window was shown 20 to 50 ms after it was. Said of a window closed again by then, that put the note about the rooms away and
+  let Chromium freeze the hidden page, with every room in it. Seen once on the Mac runner as the note going too soon; forced in `stay.11`. What sent
+  it that one time was not caught: 48 closes with every event written down all went right. A word about a window that is not on screen now counts for nothing.

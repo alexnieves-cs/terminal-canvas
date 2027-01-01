@@ -83,6 +83,9 @@ async function run(v) {
   await close()
   ok('one-voice.stay.1 closing the window hides it while a room goes on, and the panel says so', await until(async () => !(await shown('app')) && await shown('panel')) && await has(p, 'your rooms go on working'), say(await v.windows()))
   await shot(p, 'panel-stayed')
+  // macOS says what happened up to 50 ms late. Said on purpose here: that the window was shown, and that the panel lost the keyboard it had before.
+  await v.inApp(`(w, e) => { w.emit('show'); e.BrowserWindow.getAllWindows().find((x) => x !== w).emit('blur') }`); await sleep(400)
+  ok('one-voice.stay.11 late word about the time before does not put that away', await shown('panel') && (await words(p)).includes('your rooms go on working') && !(await shown('app')), say(await v.windows()))
   // Hidden while it draws, a page Chromium knows is hidden can stop until it is shown again, and every room with it.
   const goes = await Promise.race([v.js(page), sleep(8000).then(() => null)])
   // Twenty waits of 50 ms. Slowed down by Chromium they are a second each, so 19 s; a busy Mac runner takes up to 2.6 s.
@@ -127,9 +130,9 @@ async function run(v) {
   ok('one-voice.dead.2 and opening it from there loads it again', await until(async () => (await shown('app')) && !(await v.inApp('(w) => w.webContents.isCrashed()')) && await v.inApp(`(w) => w.webContents.executeJavaScript("document.querySelector('.one') !== null")`), 20000), say(await v.windows()))
 
   if (mac) {
-    // The guard has given up on it by now, so this crash stays. Elsewhere the app ends with its window.
-    await v.inApp('(w) => { w.webContents.forcefullyCrashRenderer() }'); await sleep(1800)
-    const dead = await v.inApp('(w) => w.webContents.isCrashed()')
+    // Until the guard has given up on it and it stays dead. Elsewhere the app ends with its window.
+    let dead = false
+    for (let i = 0; i < 4 && !dead; i += 1) { await v.inApp('(w) => { w.webContents.forcefullyCrashRenderer() }'); await sleep(1800); dead = await v.inApp('(w) => w.webContents.isCrashed()') }
     await close()
     ok('one-voice.dead.3 a window whose page is dead closes, though a room was going on', dead === true && await until(async () => (await v.windows()).app === undefined), say({ dead, ...(await v.windows()) }))
     await v.main.js(`require('electron').app.emit('activate')`)
