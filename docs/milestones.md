@@ -645,6 +645,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1212 | Drag back through how a change was made. [Log](build-log/m1212-player.md). | ✅ done |
 | M1213 | A proof reads at a glance, and Accept leads on. [Log](build-log/m1213-glance.md). | ✅ done |
 | M1214 | The files and checks on a proof open at three depths. [Log](build-log/m1214-made.md). | ✅ done |
+| M1215 | What an agent did in its browser is a step of the slider. [Log](build-log/m1215-browse.md). | ✅ done |
 | M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
 | M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
 | M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
