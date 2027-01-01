@@ -135,7 +135,7 @@ ok('forms.change.7 fifty thousand lines are read in well under a second', Date.n
 
 // ── A plan ──
 const step = (id, is, says = 'x') => ({ id, title: id, says, is })
-const plan = F.planForms([step('a', 'done'), step('b', 'under way', 'Bram is breaking it.'), step('c', 'needs you', 'asks which browsers'), step('d', 'to come'), step('e', 'to come'), step('f', 'to come'), step('g', 'dropped')])
+const plan = F.planForms([step('a', 'done'), step('b', 'under way', 'Bram is breaking it.'), step('c', 'waiting', 'asks which browsers'), step('d', 'to come'), step('e', 'to come'), step('f', 'to come'), step('g', 'dropped')])
 ok('forms.plan.1 how far it is and what needs you, first; the rest is counted by what it is', plan.line === '1 of 6 done. c: asks which browsers' && same(plan.short.map((s) => s.id), ['c', 'b', 'd', 'e']) && plan.more === '1 to come, 1 done, 1 dropped', say(plan))
 table('forms.plan.2', 'the plain cases', [[[], 'Nothing is planned'], [[step('a', 'done'), step('b', 'done')], 'All 2 done'], [[step('a', 'done')], 'Done'], [[step('a', 'waiting'), step('b', 'waiting')], '0 of 2 done. 2 wait for you'], [[step('a', 'dropped')], 'All of it was dropped']], (s) => F.planForms(s).line)
 const waits = F.planForms(Array.from({ length: 7 }, (_, i) => step(`n${i}`, 'waiting')))
