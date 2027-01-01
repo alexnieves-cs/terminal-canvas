@@ -30,7 +30,7 @@ ok('one.depth.1 the control for how much you see is mounted, and every level in 
   /<DepthPart \{\.\.\.props\} \/>/.test(extras) && /<DepthRoom id=\{p\.roomId\}>\{part\}<\/DepthRoom>/.test(frame))
 const depthCss = readFileSync(join(ROOT, 'src/renderer/one/depth/depth.css'), 'utf8'), feed = readFileSync(join(ROOT, 'src/renderer/one/screen/FullScreen.tsx'), 'utf8'), work = readFileSync(join(ROOT, 'src/renderer/one/screen/ChatWork.tsx'), 'utf8')
 ok('one.depth.2 that control and the level bar share the top of the window: the bar keeps clear of it, and in a narrow window it is not there',
-  /:has\(\.zd-all\) \.one-bar \{ padding-inline: 3[12]\dpx; \}/.test(depthCss) && /some === 0 \|\| hidden \? null/.test(readFileSync(join(ROOT, 'src/renderer/one/depth/index.tsx'), 'utf8')))
+  /:has\(\.zd-all\) \.one-bar \{ padding-inline: 3[12]\dpx; \}/.test(depthCss) && /!some \|\| hidden \? null/.test(readFileSync(join(ROOT, 'src/renderer/one/depth/index.tsx'), 'utf8')))
 ok('one.depth.3 a step is remembered by its agent as well as its number, since two agents in a room number their steps alike',
   /<MomentView [^>]*panel=\{panelId\}/.test(feed) && /id = `\$\{panel\} \$\{m\.id\}`/.test(work) && !/Depth [^>]*id=\{m\.id\}/.test(work))
 process.exit(failed ? 1 : 0)

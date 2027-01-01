@@ -4,8 +4,9 @@ M1220 built the control and left two lines to others. Here they are: `DepthPart`
 level (`one/extras.tsx`), and `OneZoom.tsx` puts a `DepthRoom` round a room, a screen and a proof, so that the control knows
 which room it sets. Without the second line it never showed.
 
-It shows only where there is something to set. Today that is an agent's own screen. The room's view, its plan, its answers
-and its proof get depths from their own lanes, and need nothing more here.
+It shows only where something in view has depths: an agent's own screen, a room whose plan has two tasks or more, and a kept
+answer that is open. It sets everything in the room, in view or not. The room stays mounted behind a screen of it, so the
+control counts only what is at the level you are at. What gets depths later needs nothing more here.
 
 - It stands beside the level bar, and a long room or agent name took "Everything", the way back out, under it. The bar now
   keeps clear of it on both sides, and its first word is never cut.
@@ -20,4 +21,8 @@ after the first blank, so that it does not start inside a key. A colour, a title
 counts as that blank. Only where there is no blank at all does a code that moves the cursor or clears a line count. A window
 with neither is still shown as it is.
 
-Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth` `depth.all.3`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.
+The practice room also answers the door that M1211 added, `lane.history`, by saying that it keeps no versions.
+
+`one-memory.sheet.2` was red on the Mac only: it selected the old words with Ctrl+A. It now selects them in the page.
+
+Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth` `depth.all.3` and `.4`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.

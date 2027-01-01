@@ -14,12 +14,12 @@ export { DepthRoom, useDepthRoom, type DepthName } from './store'
 const narrow = matchMedia('(max-width: 1000px)')
 const onNarrow = (l: () => void): (() => void) => { narrow.addEventListener('change', l); return () => narrow.removeEventListener('change', l) }
 
-/** M1220. Everything in the room at one depth. There while there is something in it that has depths. */
+/** M1220. Everything in the room at one depth. There while something that has depths is in view. */
 export default function DepthPart({ place }: PartProps): JSX.Element | null {
   const room = place.level === 'floor' ? '' : place.roomId
-  const some = useSyncExternalStore(onDepthsHere, () => depthsHere(room), () => 0)
+  const some = useSyncExternalStore(onDepthsHere, () => depthsHere(room))
   const hidden = useSyncExternalStore(onNarrow, () => narrow.matches)
-  return room === '' || some === 0 || hidden ? null : <Everything room={room} />
+  return room === '' || !some || hidden ? null : <Everything room={room} />
 }
 
 function Everything({ room }: { room: string }): JSX.Element {

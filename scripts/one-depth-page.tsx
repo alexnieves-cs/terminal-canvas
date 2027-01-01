@@ -96,7 +96,7 @@ function Page(): JSX.Element {
           floor={() => <button data-room-card="web" onClick={() => setPlace({ level: 'room', roomId: 'web' })}>Web app</button>}
           part={(p) => <DepthRoom id={p.level === 'floor' ? '' : p.roomId}>
             <div style={{ boxSizing: 'border-box', height: '100%', padding: '64px 24px 24px', display: 'grid', gridTemplateColumns: `repeat(${LISTS > 3 ? 6 : LISTS}, minmax(0, 1fr))`, gap: 16, overflow: 'hidden' }}>
-              {Array.from({ length: p.level === 'room' ? LISTS : 1 }, (_, n) => <Column key={n} n={n} live={live} />)}
+              {Array.from({ length: p.level === 'room' ? LISTS : p.level === 'screen' && p.panelId === 'terminal' ? 0 : 1 }, (_, n) => <Column key={n} n={n} live={live} />)}
             </div>
           </DepthRoom>} />
         <DepthPart engine={null as unknown as OneEngine} place={place} go={setPlace} shown />
