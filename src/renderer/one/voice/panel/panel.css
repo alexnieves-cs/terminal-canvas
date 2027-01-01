@@ -32,6 +32,47 @@ html[data-eight], html[data-eight] body { margin: 0; background: transparent; ov
 [data-eight] .quick__plan .quick__not { color: var(--z-need-ink); }
 [data-eight] .quick__acts { display: flex; flex-wrap: wrap; gap: var(--z-2); }
 
+/* M1261. What waits, read here. The proof scrolls by itself, so the answers under it stay on the screen. */
+[data-eight] .quick__wait { margin-top: var(--z-2); font-size: var(--z-fs-small); color: var(--z-need-ink); }
+/* On a small screen the window is lower than all of this, and the answers must not be what is cut off. */
+[data-eight] .quick__look .quick__acts { position: sticky; bottom: 0; margin-bottom: calc(-1 * var(--z-4)); padding-bottom: var(--z-4); background: var(--z-solid); border-radius: 0 0 var(--z-r-m) var(--z-r-m); }
+[data-eight] .quick__proof { display: flex; flex-direction: column; gap: var(--z-4); max-height: 240px; padding-inline-end: var(--z-2); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--z-rule) transparent; border-radius: var(--z-r-s); outline-offset: 4px; }
+[data-eight] .quick__end { flex: none; height: 4px; }
+[data-eight] .quick__proof[data-more] { mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+[data-eight] .quick__proof:focus-visible { outline: 2px solid var(--z-pri); }
+[data-eight] .quick__proof section { display: flex; flex-direction: column; gap: var(--z-1); }
+[data-eight] .quick__proof section > .z8-btn { align-self: start; margin-inline-start: calc(-1 * var(--z-2)); }
+[data-eight] .quick__proof h3 { margin: 0; font-size: var(--z-fs-small); font-weight: 600; color: var(--z-ink-2); }
+[data-eight] .quick__head { display: flex; align-items: center; gap: var(--z-3); font-size: var(--z-fs-body); }
+[data-eight] .quick__proof pre { margin: 0; padding: var(--z-3); border-radius: var(--z-r-s); background: var(--z-tone); font-family: var(--z-mono); font-size: var(--z-fs-small); white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-eight] .quick__long { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-eight] .quick__open li { padding-inline-start: var(--z-4); color: var(--z-need-ink); position: relative; overflow-wrap: anywhere; }
+[data-eight] .quick__open li::before { content: ''; position: absolute; inset-inline-start: 2px; top: 0.55em; width: 6px; height: 6px; border-radius: var(--z-r-full); background: var(--z-need); }
+[data-eight] .quick__files li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--z-3); font-size: var(--z-fs-small); }
+[data-eight] .quick__files code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--z-mono); }
+[data-eight] .quick__files i { margin-inline-start: var(--z-2); font-style: normal; color: var(--z-ink-3); }
+[data-eight] .quick__files span { color: var(--z-ink-2); font-variant-numeric: tabular-nums; }
+[data-eight] .quick__files span[data-bad] { color: var(--z-fail-ink); }
+[data-eight] .quick__plan ol.quick__story { max-height: none; overflow: visible; }
+[data-eight] .quick__plan ol.quick__story > li { display: flex; flex-direction: column; gap: 2px; padding-inline-start: var(--z-4); border-inline-start: 2px solid var(--z-rule); overflow-wrap: anywhere; }
+[data-eight] .quick__plan ol.quick__story > li::before { content: none; }
+[data-eight] .quick__story b { font-weight: 600; font-size: var(--z-fs-small); }
+[data-eight] .quick__story q { font-size: var(--z-fs-small); color: var(--z-ink-2); }
+[data-eight] .quick__back { display: flex; flex-direction: column; gap: var(--z-2); }
+[data-eight] .quick__back label { font-size: var(--z-fs-small); font-weight: 600; }
+[data-eight] .quick__back textarea { box-sizing: border-box; width: 100%; padding: var(--z-3); border: 1px solid var(--z-rule); border-radius: var(--z-r-m); background: var(--z-ground); color: var(--z-ink); font: inherit; resize: none; }
+[data-eight] .quick__back textarea:focus-visible { outline: 2px solid var(--z-pri); outline-offset: -1px; }
+
+[data-eight] .quick__told { padding: var(--z-3) var(--z-2) var(--z-2); border-radius: var(--z-r-l); background: var(--z-solid); animation: quick-in var(--z-t-3) var(--z-ease); }
+[data-eight] .quick__asked { display: flex; align-items: center; gap: var(--z-2); padding-inline-start: var(--z-3); font-size: var(--z-fs-small); color: var(--z-ink-2); }
+[data-eight] .quick__asked > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .quick__answer { max-height: 220px; overflow-y: auto; padding: var(--z-1) var(--z-3) var(--z-2); font-size: var(--z-fs-body); user-select: text; overflow-wrap: anywhere; }
+[data-eight] .quick__told i[data-mark='build'] { background: var(--z-build); animation: none; }
+[data-eight] .quick__told i[data-mark='check'] { background: var(--z-check); }
+[data-eight] .quick__told i[data-mark='need'] { background: var(--z-need); }
+[data-eight] .quick__told i[data-mark='done'] { background: var(--z-done); }
+[data-eight] .quick__told i[data-mark='fail'] { background: var(--z-fail); }
+
 [data-eight] .quick__rooms { display: flex; flex-direction: column; }
 [data-eight] .quick__rooms button {
   display: grid; grid-template-columns: 18px minmax(0, 1fr); width: 100%; padding: var(--z-2) var(--z-3); border: 0; border-radius: var(--z-r-m); background: none; color: inherit;

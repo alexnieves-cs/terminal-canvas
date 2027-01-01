@@ -1,7 +1,10 @@
-import type { QuickPlan, QuickPlace, QuickView, QuickWait } from '@shared/voice'
+import type { Card } from '@shared/answers'
+import { askId, readId, workId, type DecideItem } from '@shared/decide'
+import type { QuickPlan, QuickPlace, QuickTold, QuickView, QuickWait } from '@shared/voice'
 import { handoverOpen, handoverState, type Room, type WaitingItem } from '@shared/rooms'
 import type { DeskState, Draft } from '../lead/desk'
 import { UNKNOWN_AGENT, waitingLine, type FloorLine, type FloorRoom, type Outside } from '../floor/facts'
+import { placeOf as placeOfSource } from '../answers/words'
 import { folderName, sentence } from '../lead/words'
 
 /** M1260. What the menu bar panel shows, out of what the floor and the lead's desk already know. No React: `verify:one-voice` reads every sentence. */
@@ -43,14 +46,31 @@ export interface Known {
   desk: DeskState
   titleOf: (itemId: string) => string | undefined
   folder?: string
+  /** What the door for answers from outside the window lists. */
+  items: readonly DecideItem[]
   theme: 'light' | 'dark'
   contrast: boolean
+}
+
+/** M1261. An answer of the lead's, with each card as a way to the thing itself. What a run printed has no place of its own, so its card goes to the proof it is on. */
+export const toldOf = (asked: string, said: string, cards: readonly Card[]): QuickTold => ({
+  asked: asked.trim(), said, cards: cards.map((c) => ({ id: c.id, title: c.title, line: c.line, mark: c.mark, place: placeOfSource(c.from) ?? (c.kind === 'run' || c.kind === 'work' ? { level: 'proof' as const, roomId: c.roomId, itemId: c.itemId } : { level: 'floor' as const }) }))
+})
+
+/** Only work and requests: the door lists the rest, and answers none of it. */
+function doorOf(items: readonly DecideItem[]): { has: (id: string) => { decide?: string }; asked: (panelId: string | undefined) => { decide?: string } } {
+  const open = items.filter((i) => i.kind === 'work' || i.kind === 'request')
+  const give = (i: DecideItem | undefined): { decide?: string } => (i === undefined ? {} : { decide: i.id })
+  return {
+    has: (id) => give(open.find((i) => i.id === id)),
+    asked: (panelId) => give(open.find((i) => { const at = readId(i.id); return at !== null && 'panelId' in at && at.panelId === panelId }))
+  }
 }
 
 export function quickView(k: Known): QuickView {
   const shown = { theme: k.theme, contrast: k.contrast, ...(k.folder === undefined ? {} : { folder: { path: k.folder, name: folderName(k.folder) } }) }
   if (k.floor === null) return { ...shown, rooms: null, waits: [] }
-  const waits: QuickWait[] = []
+  const waits: QuickWait[] = [], door = doorOf(k.items)
   for (const room of k.floor) {
     const here: QuickPlace = { level: 'room', roomId: room.id }
     for (const d of k.desk.drafts.filter((x) => x.roomId === room.id && x.state !== 'thinking')) {
@@ -58,8 +78,13 @@ export function quickView(k: Known): QuickView {
       waits.push({ id: `plan/${d.id}`, room: room.name, place: here, line: plan === undefined ? `There is no plan yet. ${sentence(d.problem ?? 'It stopped')}` : 'The plan is ready to read', ...(plan === undefined ? {} : { plan }) })
     }
     const name = (id: string): string => room.agents.find((a) => a.id === id)?.name ?? UNKNOWN_AGENT
-    for (const w of room.waiting) waits.push({ id: `${room.id}/${w.kind}/${'itemId' in w ? w.itemId : ''}/${'agentId' in w ? w.agentId : ''}`, room: room.name, line: text(waitingLine(w, name, k.titleOf)), place: placeOf(w, room) })
-    for (const a of room.asking) waits.push({ id: `${room.id}/asking/${a.id}`, room: room.name, line: text({ who: a.name, text: a.word }), place: a.panelId === undefined ? here : { level: 'screen', roomId: room.id, panelId: a.panelId } })
+    const answered = (w: WaitingItem): { decide?: string } => {
+      if (w.kind === 'decide') return door.has(workId(w.itemId))
+      const panelId = w.kind === 'request' ? room.agents.find((a) => a.id === w.agentId)?.panelId : undefined
+      return w.kind === 'request' && panelId !== undefined ? door.has(askId(panelId, w.requestId)) : {}
+    }
+    for (const w of room.waiting) waits.push({ ...answered(w), id: `${room.id}/${w.kind}/${'itemId' in w ? w.itemId : ''}/${'agentId' in w ? w.agentId : ''}${w.kind === 'request' ? `/${w.requestId}` : ''}`, room: room.name, line: text(waitingLine(w, name, k.titleOf)), place: placeOf(w, room) })
+    for (const a of room.asking) waits.push({ ...door.asked(a.panelId), id: `${room.id}/asking/${a.id}`, room: room.name, line: text({ who: a.name, text: a.word }), place: a.panelId === undefined ? here : { level: 'screen', roomId: room.id, panelId: a.panelId } })
     for (const a of k.desk.asks.filter((x) => x.roomId === room.id && !room.waiting.some((w) => 'itemId' in w && w.itemId === x.itemId))) waits.push({ id: `${room.id}/lead/${a.kind}/${a.itemId}`, room: room.name, line: sentence(a.say), place: here })
   }
   if (k.outside.needs.length > 0) waits.push({ id: 'outside', room: 'The current app', line: `${k.outside.needs.join(', ')} ${k.outside.needs.length === 1 ? 'needs' : 'need'} you, outside any room`, place: { level: 'floor' } })

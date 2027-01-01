@@ -259,7 +259,7 @@ const control = createControlWiring(state, stores, places, tokens, account, shar
 // closure inside reads `state` at the point of use (context.ts's rule).
 const kit = createKitHandlers(state, stores, app.getPath('userData'))
 // M1210. Accept, send back, allow and deny from outside the window: `state.decide.for('the menu bar', [...])` is the only way in.
-state.decide = createDecideWiring(state, stores)
+const decide = state.decide = createDecideWiring(state, stores)
 
 // M54. The URL door. Registered at module scope because macOS delivers a
 // launch-time URL before whenReady's body runs. The URL never reaches the
@@ -587,6 +587,7 @@ app.whenReady().then(async () => {
     window: () => state.window,
     openHidden: () => createWindow(state, stores, { hidden: true }),
     settings: stores.layoutStore,
+    decide,
     tray: menuBarPlace,
     file: join(app.getPath('userData'), 'voice.json')
   })
