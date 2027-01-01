@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { isCovered, onCoverChange } from '../covered'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { ChatPanel } from '@renderer/panels/panels'
 import { displayPath } from '@shared/display-path'
 import { sendRefusalSentence, type AgentSessionSnapshot, type ChatAttachment } from '@shared/agent-session'
@@ -84,8 +85,11 @@ type ToolDiff =
 
 /** M167. The turn's time as a clock reading — hours and minutes, the day on the title. */
 function clockOf(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  // The formatter throws on a time that is none, and a row must not take the panel with it.
+  return Number.isNaN(new Date(at).getTime()) ? '' : CLOCK.format(at)
 }
+/** One for every row: `toLocaleTimeString` with options builds a formatter on every call, and every row asks on every render. */
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 const ToolRow = memo(function ToolRow({ row, panelId, reveal }: { row: Extract<ChatRow, { kind: 'tool' }>; panelId: string; reveal?: () => void }): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -269,12 +273,28 @@ export function answerRequest(id: string, snapshot: AgentSessionSnapshot | null,
     }, () => { unmarkAnswered(id, requestId); withdrawApprovalOutcome(requestId); return null })
 }
 
+const useCovered = (): boolean => useSyncExternalStore(onCoverChange, isCovered, isCovered)
+/**
+ * M1271. What was last seen of `value`, for as long as the One zoom window covers the canvas. A transcript only gets
+ * longer: fifteen agents at work for a few minutes had fifteen hidden ones drawn anew every second, a little slower
+ * each time, until the window over them stopped answering. It is drawn once, when somebody can see it again.
+ */
+function useHeldWhileCovered<T>(value: T): T {
+  const covered = useCovered()
+  const held = useRef(value)
+  if (!covered) held.current = value
+  return held.current
+}
+/** The same for what was made of it: an element that is the same one is not looked into. */
+function HeldWhileCovered({ children }: { children: ReactNode }): JSX.Element { return <>{useHeldWhileCovered(children)}</> }
+
 export function ChatConversation(props: ChatConversationProps): JSX.Element {
   const { id, backend } = props
   const panel = { chat: props.chat }
   const chat = useChat(id)
   const snapshot = chat.snapshot
-  const rows = useMemo(() => chatRows(chat.turns, chat.live), [chat.turns, chat.live])
+  const { turns: rowTurns, live: rowLive } = useHeldWhileCovered(chat)
+  const rows = useMemo(() => chatRows(rowTurns, rowLive), [rowTurns, rowLive])
   // M169. The skills capsule's count: the trail's one door (M130).
   const trail = useTrailFor(id, 'chat')
   const trailCount = trail.kind === 'entries' ? trail.entries.length + trail.more : 0
@@ -325,17 +345,20 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
   // Auto-scroll to the newest row unless the user has scrolled away; the
   // decision is read from the scroll position BEFORE the rows change, so a
   // person reading an earlier turn is not dragged to the bottom by a token.
+  const covered = useCovered()
   useEffect(() => {
     const el = bodyRef.current
     if (!el) return
-    if (stickRef.current) el.scrollTop = el.scrollHeight
+    // Covered, nobody sees it, and asking for the height lays the whole transcript out. It catches up when the cover goes.
+    if (stickRef.current && !covered) el.scrollTop = el.scrollHeight
     // The pending count is a dependency too: the question block pinned under
     // the well shrinks it, and without this the newest line hid behind the
     // question the moment it mattered (M76's critic).
-  }, [rows, snapshot?.pending.length])
+  }, [rows, snapshot?.pending.length, covered])
   const onScroll = (): void => {
     const el = bodyRef.current
-    if (!el) return
+    // Covered, nobody scrolls: the event is one the page sent late, and what came in since is not a person's scrolling up.
+    if (!el || isCovered()) return
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
   }
 
@@ -654,6 +677,7 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
     <div className="pf__body chat__body" onMouseDown={(e) => { e.stopPropagation(); props.onFocus?.(id) }}>
       {props.guide}
       <div className="chat__transcript" data-chat-transcript data-scroll-host ref={bodyRef} onScroll={onScroll}>
+        <HeldWhileCovered>
         {/* M177. The empty state's one shape; the not-found arm stays a note — it is a fact about the machine, not a place. */}
         {rows.length === 0 && chat.refusal === null && (props.claudeAvailable
           ? <div className="chat__empty"><EmptyState id="chat" glyph={<KIND_GLYPH.chat />} fill={{ backend }} attrs={{ 'data-chat-empty': '' }} /></div>
@@ -704,6 +728,7 @@ export function ChatConversation(props: ChatConversationProps): JSX.Element {
           </section>
         )}
         {decisionResult !== null && <p className="pf__note" data-chat-decision-result>{decisionResult}</p>}
+        </HeldWhileCovered>
       </div>
       {/* M76. The question lives BETWEEN the well and the composer, never
           inside the scroll host: a block at the bottom of a long transcript
