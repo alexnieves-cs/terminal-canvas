@@ -218,7 +218,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
         </ul>
         <RuleNote item={item} noSettings />
         {!accepted && waiting !== null && <p className="rule-note" data-proof-waiting>The room's rule has not accepted this: {waiting.reason}.</p>}
-        <Walk events={events} nameOf={nameOf} root={context?.lanePath} base={began ?? receipt.change?.base} merged={state.accepted?.merged.sha ?? item.merged?.sha} />
+        <Walk itemId={item.id} events={events} nameOf={nameOf} root={context?.lanePath} base={began ?? receipt.change?.base} merged={state.accepted?.merged.sha ?? item.merged?.sha} />
         {/* How far each is open is remembered with the room it is in. */}
         <DepthRoom id={room?.id ?? ''}><ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing} told={receipt.asked.brief !== undefined} draw={draw}
           {...(room === undefined ? {} : { story: <Story hops={hops} nameOf={nameOf} /> })} /></DepthRoom>
