@@ -290,7 +290,7 @@ export function parseDiffLines(
   patch: string,
   maxLines: number = DIFF_MAX_LINES
 ): { lines: DiffLine[]; truncated: number } {
-  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, DIFF_MAX_BYTES) : patch
+  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, patch.lastIndexOf('\n', DIFF_MAX_BYTES) + 1 || DIFF_MAX_BYTES) : patch
   // A trailing newline produces one empty final entry, which is not a line.
   const raw = source.split('\n')
   if (raw.length > 0 && raw[raw.length - 1] === '') raw.pop()

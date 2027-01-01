@@ -1,5 +1,6 @@
 import { parseAutoCheck, type AutoCheck } from './auto'
 import { BACKENDS, BACKEND_IDS, type AgentBackend } from './agent-backends'
+import { outwardClip } from './outward'
 import type { PersistedWorkItem } from './work-items'
 
 /**
@@ -255,7 +256,7 @@ export function parseTournament(raw: unknown): { kind: 'ok'; spec: TournamentSpe
   return {
     kind: 'ok',
     spec: {
-      title: typeof r.title === 'string' && r.title.trim() !== '' ? r.title.trim() : task.split('\n')[0].slice(0, 80),
+      title: typeof r.title === 'string' && r.title.trim() !== '' ? r.title.trim() : outwardClip(task.split('\n')[0], 80, ''),
       task, root: r.root, entrants, check: check.check as AutoCheck,
       ...(r.budgetUsd === undefined ? {} : { budgetUsd: r.budgetUsd as number }),
       ...(r.timeLimitMs === undefined ? {} : { timeLimitMs: r.timeLimitMs as number }),

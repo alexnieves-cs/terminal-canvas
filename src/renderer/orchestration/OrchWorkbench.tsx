@@ -423,9 +423,9 @@ function useChecks(subject: BenchSubject | null, active: boolean, panels: readon
 
 /** M1401. A diff's lines scrubbed together, once for each diff: this page draws again far more often than it reads one. */
 const scrubbedDiffs = new WeakMap<readonly { text: string }[], string[]>()
-function scrubbedLine(lines: readonly { text: string }[], i: number, source: string): string {
+function scrubbedLine(lines: readonly { text: string }[], i: number): string {
   let shown = scrubbedDiffs.get(lines)
-  if (shown === undefined) scrubbedDiffs.set(lines, (shown = outwardLines(lines.map((l) => l.text), source)))
+  if (shown === undefined) scrubbedDiffs.set(lines, (shown = outwardLines(lines.map((l) => l.text))))
   return shown[i] ?? ''
 }
 
@@ -1001,7 +1001,7 @@ export function OrchWorkbench(props: OrchWorkbenchProps): JSX.Element {
               {changes.diff.kind === 'loading' && (previousDiff !== null && previousDiff.diff.kind === 'diff' ? (
                 <pre className="orch__diff orch__diff--bench orch__diff--pending" data-orch-diff-previous aria-busy="true" aria-label="Reading the next diff">
                   {previousDiff.diff.lines.map((line, i, all) => (
-                    <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}`}>{scrubbedLine(all, i, `panel ${dataSubject}`)}{'\n'}</span>
+                    <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}`}>{scrubbedLine(all, i)}{'\n'}</span>
                   ))}
                 </pre>
               ) : <p className="orch__caption" role="status">Reading the diff…</p>)}
@@ -1017,7 +1017,7 @@ export function OrchWorkbench(props: OrchWorkbenchProps): JSX.Element {
                       const pickable = focus?.onLine !== undefined && at !== null && openPath !== null
                       return (
                         <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}${pickable ? ' orch__diff-line--pickable' : ''}${at !== null && focus?.commented?.has(at) === true ? ' orch__diff-line--commented' : ''}${at !== null && focus?.picked === at ? ' orch__diff-line--picked' : ''}`}
-                          {...(pickable ? { 'data-orch-diff-line': at, title: 'Comment on this line', onClick: () => { if ((window.getSelection()?.toString() ?? '') !== '') return; focus?.onLine?.(openPath as string, line) } } : {})}>{scrubbedLine(all, i, `panel ${dataSubject}`)}{'\n'}</span>
+                          {...(pickable ? { 'data-orch-diff-line': at, title: 'Comment on this line', onClick: () => { if ((window.getSelection()?.toString() ?? '') !== '') return; focus?.onLine?.(openPath as string, line) } } : {})}>{scrubbedLine(all, i)}{'\n'}</span>
                       )
                     })}
                     {changes.diff.diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`… ${changes.diff.diff.truncated} more lines. Open the review on canvas for the whole diff`}</span>}

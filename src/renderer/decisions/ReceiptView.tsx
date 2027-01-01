@@ -87,7 +87,7 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
                 {receipt.changed.files} file{receipt.changed.files === 1 ? '' : 's'}
                 <span className="receipt__delta"><b data-sign="add">+{receipt.changed.added}</b> <b data-sign="del">−{receipt.changed.removed}</b></span>
               </p>
-              <Files files={files} base={receipt.change?.base} root={context?.lanePath} subject={receipt.title} />
+              <Files files={files} base={receipt.change?.base} root={context?.lanePath} />
             </>
           )}
       </Section>
@@ -196,7 +196,7 @@ function RunChecks({ context, onStarted }: { context: ReviewTaskContext; onStart
   )
 }
 
-function Files({ files, base, root, subject }: { files: readonly ReviewFile[] | null; base?: string; root?: string; subject: string }): JSX.Element | null {
+function Files({ files, base, root }: { files: readonly ReviewFile[] | null; base?: string; root?: string }): JSX.Element | null {
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   if (files === null) return null
@@ -211,7 +211,7 @@ function Files({ files, base, root, subject }: { files: readonly ReviewFile[] | 
               <code className="receipt__command">{f.path}</code>
               <span className="receipt__row-end">{f.binary ? 'binary' : f.untracked ? 'new' : <><b data-sign="add">+{f.added}</b> <b data-sign="del">−{f.removed}</b></>}</span>
             </button>
-            {on && base !== undefined && root !== undefined && <FileDiff root={root} base={base} file={f} subject={subject} />}
+            {on && base !== undefined && root !== undefined && <FileDiff root={root} base={base} file={f} />}
           </li>
         )
       })}
@@ -220,7 +220,7 @@ function Files({ files, base, root, subject }: { files: readonly ReviewFile[] | 
   )
 }
 
-function FileDiff({ root, base, file, subject }: { root: string; base: string; file: ReviewFile; subject: string }): JSX.Element {
+function FileDiff({ root, base, file }: { root: string; base: string; file: ReviewFile }): JSX.Element {
   const [diff, setDiff] = useState<ReviewDiff | null>(null)
   useEffect(() => {
     let live = true
@@ -230,7 +230,7 @@ function FileDiff({ root, base, file, subject }: { root: string; base: string; f
   }, [root, base, file.path, file.untracked])
   if (diff === null) return <p className="receipt__none">Reading…</p>
   if (diff.kind !== 'diff') return <p className="receipt__none">{diff.kind === 'binary' ? 'A binary file, with no text to show.' : 'This file could not be read.'}</p>
-  const shown = outwardLines(diff.lines.map((l) => l.text), subject)
+  const shown = outwardLines(diff.lines.map((l) => l.text))
   return (
     <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${file.path}`}>
       {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{shown[i]}{'\n'}</span>)}

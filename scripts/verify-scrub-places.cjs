@@ -16,6 +16,8 @@ buildSync({
     export { LineGate } from './src/renderer/wires/wire-sources'
     export { endOf } from './src/renderer/one/room/words'
     export { WATCH_TAIL_BYTES } from './src/shared/watch-trigger'
+    export { taskSeedFromPaste } from './src/shared/paste-task'
+    export { stepTitle } from './src/shared/agent-run'
     export * as fit from './src/shared/backend-fit'
   `, resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', logLevel: 'error',
@@ -38,31 +40,44 @@ const clip = []
 for (let n = 0; n < 130; n++) {
   const t = `${'a '.repeat(n)}${key} and the rest of it, at some length, past every limit here ${'word '.repeat(30)}`
   if (shows(M.outwardClip(t, 80), secret)) clip.push(`clip ${n}`)
-  for (const input of [{ command: t }, { prompt: t }, { plan: t }]) for (const tool of ['Bash', 'ExitPlanMode', 'Task']) {
-    const shown = M.toolArgument(tool, input)
-    if (typeof shown === 'string' && shows(shown, secret)) clip.push(`${tool} ${n}`)
-  }
+  for (const input of [{ command: t }, { description: t }, { plan: t }]) { const shown = M.toolArgument(input); if (shows(shown, secret) || !shown.startsWith('a') && n > 0) clip.push(`tool ${n} ${shown}`) }
+  const pasted = M.taskSeedFromPaste(`Error: ${t}`)
+  if (pasted === null || shows(pasted.title, secret)) clip.push(`pasted ${n}`)
+  if (shows(M.stepTitle(t), secret)) clip.push(`step ${n}`)
 }
 ok('scrub-places.clip.1 a short line from a long text, and what a tool was asked to do, never end inside a key', clip.length === 0 && M.outwardClip('word '.repeat(99), 20).length <= 20 && M.outwardClip('short', 20) === 'short' && M.outwardClip('word '.repeat(99), 20).endsWith('…'), say(clip))
 
-const code = ['const a = 1', '', '  return a', '', '}']
-const marks = ['', '+', '- ', ' '], lines = []
-for (const mark of marks) {
-  const whole = [...code, ...pem, ...code].map((l) => mark + l)
-  for (let from = 0; from < whole.length - 1; from++) for (let to = from + 1; to <= whole.length; to += 3) {
-    const given = whole.slice(from, to), got = M.outwardLines(given, 'a diff')
-    if (got.length !== given.length) lines.push(`count ${mark} ${from} ${to}`)
-    if (showsPem(got.join('\n'))) lines.push(`shown ${mark} ${from} ${to}`)
-    if (from <= 5 && to === whole.length && (got[got.length - 1] !== given[given.length - 1] || got.slice(-5).join('\n') !== given.slice(-5).join('\n') || got.slice(0, 5 - from).join('\n') !== given.slice(0, 5 - from).join('\n'))) lines.push(`moved ${mark} ${from}: ${say(got)}`)
+/* Every line of a diff is known here to be a key's or not, so what comes back can be held against it. */
+const KEY = (mark) => pem.map((l) => ({ l: mark + l, key: true }))
+const plain = (...l) => l.map((x) => ({ l: x, key: false })), lines = []
+const look = (name, given) => {
+  const got = M.outwardLines(given.map((x) => x.l))
+  if (got.length !== given.length) lines.push(`${name}: ${got.length} lines of ${given.length}`)
+  given.forEach((x, i) => { if (x.key ? showsPem(got[i] ?? '') || got[i] === '' : got[i] !== x.l) lines.push(`${name} line ${i}: ${say([x.l, got[i]])}`) })
+}
+const code = ['const a = 1', '', '  return a', '', '', '}', '', '}']
+for (const mark of ['', '+', '- ', ' ']) {
+  const whole = [...plain(...code.map((l) => mark + l)), ...KEY(mark), ...plain(...code.map((l) => mark + l))]
+  for (let from = 0; from < whole.length - 1; from++) for (let to = from + 1; to <= whole.length; to++) {
+    const part = whole.slice(from, to), rows = part.filter((x) => x.key && body.some((r) => x.l.includes(r)))
+    // A header or a footer with no row beside it is only a word about keys, and stays.
+    if (rows.length > 0) look(`${mark} ${from}-${to}`, part)
   }
 }
-const two = [...code, ...pem, 'between', ...pem, ...code], both = M.outwardLines(two, 'a diff')
-if (showsPem(both.join('\n')) || both[5 + pem.length] !== 'between' || both.slice(-5).join('\n') !== code.join('\n')) lines.push(`two keys ${say(both)}`)
-const spaced = [...code, pem[0], 'Proc-Type: 4,ENCRYPTED', '', ...pem.slice(1), ...code], gap = M.outwardLines(spaced, 'a diff')
-if (gap.length !== spaced.length || showsPem(gap.join('\n')) || gap.slice(-5).join('\n') !== code.join('\n')) lines.push(`an empty line in it ${say(gap)}`)
-ok('scrub-places.lines.1 a diff drawn line by line does not show a private key in it, keeps as many lines as it had, and every other line stays where it was', lines.length === 0, say(lines))
-const lock = ['    "node_modules/a": {', `      "integrity": "sha512-${letters(ALNUM, 86)}==",`, `ssh-ed25519 AAAA${letters(ALNUM, 64)} amy@laptop`, '    }']
-ok('scrub-places.lines.2 a lock file\'s hashes and a public key stay as they are', M.outwardLines(lock, 'a diff').join('\n') === lock.join('\n'), say(M.outwardLines(lock, 'a diff')))
+look('a replaced key', [...KEY('-'), ...KEY('+'), ...plain(' b', ' c')])
+look('two keys, a line between', [...KEY(''), ...plain(''), ...KEY(''), ...plain('b')])
+look('python', [{ l: `KEY = '''${pem[0]}`, key: true }, ...KEY('').slice(1), ...plain('', '', 'def f():', '    return 1')])
+look('encrypted', [KEY('+')[0], { l: '+Proc-Type: 4,ENCRYPTED', key: true }, { l: '+DEK-Info: AES-128-CBC,0011223344', key: true }, ...KEY('+').slice(1), ...plain('+', '+const x = 1', '+y')])
+look('strings about keys', plain("  begin: '-----BEGIN PRIVATE KEY-----',", '}', 'const z = 2', "  end: '-----END PRIVATE KEY-----',", '}', 'next'))
+look('a scheme', plain('+ the scheme is Bearer', '+authorizationHeaderName: string', '+ next', '+ last'))
+let r = 3
+const pick = (n) => { r = (r * 1103515245 + 12345) % 2147483648; return Math.floor(r / 2147483648 * n) }
+for (let n = 0; n < 4000; n++) look(`mix ${n}`, Array.from({ length: 2 + pick(5) }, () => pick(3) === 0 ? KEY(['', '+', '-'][pick(3)]) : plain(...Array.from({ length: 1 + pick(4) }, () => ['', '', '}', 'a = 1', '+', '+b', ' return', '// -----'][pick(8)]))).flat())
+const other = M.outwardLines([`+token = ${key}`, ' b', `id=${body[0]};`, `id=${body[1]};`, 'c'])
+if (shows(other[0], secret) || !other[0].startsWith('+token = [redacted') || other[1] !== ' b' || showsPem(other.join('\n')) || !other[3].startsWith('id=') || other[4] !== 'c') lines.push(`other secrets ${say(other)}`)
+ok('scrub-places.lines.1 a diff drawn line by line shows no part of a private key, wherever the diff begins or ends, and every other line comes back as it was at its own place: with blank and repeated lines, two keys, code about keys, and 4,000 random mixes', lines.length === 0, `${lines.length} ${say(lines)}`)
+const lock = ['    "node_modules/a": {', `      "integrity": "sha512-${letters(ALNUM, 86)}==",`, `ssh-ed25519 AAAA${letters(ALNUM, 64)} amy@laptop`, `256 SHA256:${letters(ALNUM, 43)} amy (ED25519)`, '    }']
+ok('scrub-places.lines.2 a lock file\'s hashes and a public key stay as they are', M.outwardLines(lock).join('\n') === lock.join('\n'), say(M.outwardLines(lock)))
 
 const seam = []
 for (let n = 0; n < key.length + 4; n++) {
@@ -72,19 +87,24 @@ for (let n = 0; n < key.length + 4; n++) {
 for (let n = 20; n < pem.join('\n').length; n += 9) { const all = pem.join('\n'); if (showsPem(M.checkOutputShown({ head: `a\n${all.slice(0, n)}`, tail: `${all.slice(n)}\nb`, elided: 5 }, 'a check'))) seam.push(`pem ${n}`) }
 ok('scrub-places.check.1 what a check printed does not show half a key on either side of the part that was left out', seam.length === 0 && M.checkOutputShown({ head: 'a\nb', tail: '', elided: 0 }, 'a check') === 'a\nb', say(seam))
 
-const wires = []
-for (let n = 0; n < 60; n++) {
-  const g = new M.LineGate('a terminal', 0)
-  g.push(`${'x'.repeat(70)} ${key} ${'y '.repeat(Math.floor((8000 - n) / 2))}`); g.push(`${'z '.repeat(4000)}\n`)
-  const a = g.take(1000) ?? ''
-  for (const l of pem.slice(0, 5)) g.push(`${l}\n`)
-  const b = g.take(2000) ?? ''
-  for (const l of pem.slice(5)) g.push(`${l}\n`)
-  g.push('done\n')
-  const c = g.take(3000) ?? ''
-  if (shows(a, secret) || showsPem(b) || showsPem(c) || !c.endsWith('done')) wires.push(`${n} ${say([b, c])}`)
+const wires = [], MAX = 64 * 1024
+for (let n = 0; n < key.length; n++) {
+  // One line over the limit, and then one batch over it: the cut falls in the key.
+  const long = new M.LineGate('a terminal', 0)
+  long.push(`${'x '.repeat(900)}${key}${' y'.repeat(Math.floor((MAX - (key.length - n)) / 2))}`); long.push('\n')
+  const a = long.take(1000) ?? ''
+  const many = new M.LineGate('a terminal', 0), rest = `${' y'.repeat(150)}\n`
+  many.push(`${'x '.repeat(900)}\n${key} ${'z'.repeat((MAX - (key.length - n) - 2) % rest.length)}\n${rest.repeat(Math.floor((MAX - (key.length - n) - 2) / rest.length))}`)
+  const b = many.take(1000) ?? ''
+  if (a.length < 60_000 || b.length < 60_000 || shows(a, secret) || shows(b, secret)) wires.push(`${n} ${a.length} ${b.length} ${a.slice(0, 50)} ${b.slice(0, 50)}`)
 }
-ok('scrub-places.wire.1 a terminal\'s lines sent in batches do not show a private key that two batches share', wires.length === 0, say(wires))
+const shared = new M.LineGate('a terminal', 0)
+for (const l of pem.slice(0, 5)) shared.push(`${l}\n`)
+const one = shared.take(2000) ?? ''
+for (const l of [...pem.slice(5), 'done']) shared.push(`${l}\n`)
+const second = shared.take(3000) ?? ''
+if (showsPem(one + second) || !second.endsWith('done')) wires.push(say([one, second]))
+ok('scrub-places.wire.1 a terminal\'s lines sent on do not start inside a key, when one line or one batch is over the limit, nor show a private key that two batches share', wires.length === 0, say(wires))
 const tails = []
 for (let n = 0; n < key.length; n++) { const cut = `${key.slice(n)} failed\n${'an ordinary line\n'.repeat(600)}`.slice(0, M.WATCH_TAIL_BYTES); if (shows(M.endOf(cut, 9000), secret)) tails.push(n) }
 if (M.endOf('the seventh case', 2000) !== 'the seventh case') tails.push('a short one lost its first word')

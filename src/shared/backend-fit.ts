@@ -343,7 +343,7 @@ export function backendHandoff(input: BackendHandoffInput): BackendHandoff {
   let cutKeys = 0
   const clip = (s: string): string => {
     if (s.length <= HANDOFF_TURN_CHARS) return s
-    const said = outwardClip(s, HANDOFF_TURN_CHARS, '… (cut)')
+    const said = outwardClip(s, HANDOFF_TURN_CHARS + '… (cut)'.length, '… (cut)')
     cutKeys += said.split('[redacted').length - 1
     return said
   }

@@ -96,6 +96,7 @@ const kept = ['Results\nSummary\n---', 'src\ndocs\nREADME\n--', 'cd\n/Users/Amy/
   `one\n${'='.repeat(70)}\nFAILED test_a.py`, `a\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}  file\nb`, `x\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}\ny`]
 for (const t of kept) for (const c of [{ start: 'line' }, { end: true }, { start: 'line', end: true }]) if (redactCut(t, c).text !== t) lost.push(`${say(c)} ${redactCut(t, c).text.slice(0, 60)}`)
 for (const t of ['open the task-list', 'docs/ask-the-team.md', 'the risk-free disk-usage', 'set npm_config_registry', 'npm run task-runner']) if (redactCut(t, { end: true }).text !== t && !t.includes('npm_')) lost.push(t)
+for (const t of ['  Local: http://localhost:5173', 'at http://127.0.0.1:80', 'https://db.example.com:5432']) if (redactCut(t, { end: true }).text !== t) lost.push(t)
 if (redactCut(' src/renderer/one/OneZoom.tsx changed', { start: 'word' }).text !== ' src/renderer/one/OneZoom.tsx changed') lost.push('a path after a space')
 const long = `ok ${'測'.repeat(3000)}`, flat = `{"list":[${'"some words",'.repeat(400)}`
 ok('redact-cut.words.1 ordinary text at a cut stays: words, paths, hashes, an address, JSON, a rule of ====, a sentence or 300 lines beside the header of a key, and a long line with no spaces', lost.length === 0 && redactCut(long, { end: true }).text === long && redactCut(flat, { end: true }).text === flat, say(lost))
