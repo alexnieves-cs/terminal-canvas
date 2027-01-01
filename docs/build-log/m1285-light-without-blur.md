@@ -15,4 +15,8 @@ the direction that counts). The drop shadows made no clear difference and stay.
   not fade. The slow ring and the light over the ground are what you notice.
 - With Increase contrast there is none, as before.
 
+Measured by YS on a Mac, old and new in turns in one job, thirty agents at work, 95 of 100 frames under: floor at rest 32.5 to 18.9 ms,
+a screen 33.7 to 20, slide 64.7 to 48.3, pinch 122.9 to 81.6, flight 96.7 to 66.8. A room at rest and a terminal are the same. The wheel
+zoom could not be measured there.
+
 Checks: `eight.glow.1`, and `eight.contrast.2` measures text on the new light.
