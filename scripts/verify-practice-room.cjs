@@ -150,6 +150,12 @@ void (async () => {
     const answer = await d.lead.answer({ question: 'How is the export going?', facts: [] })
     const offered = [...answer.missing.matchAll(/“([^”]+)”/g)].map(([, q]) => M.readQuestion(q, [], { at: Date.now() }).kind)
     ok('practice.answer.1 a question only a thinking lead could answer gets no made-up answer, and the ones it offers instead are answered from the record', answer.kind === 'judged' && answer.say.length === 0 && /follow a script/.test(answer.missing) && offered.length === 3 && offered.every((k) => k === 'known'), JSON.stringify({ answer, offered }))
+    await d.agentSession.create({ id: 'waits', cwd: '/practice', backend: 'claude' })
+    for (const text of ['one', 'two', 'three']) await d.agentSession.send('waits', text)
+    const gone = await d.agentSession.cancelQueued('waits'), stopped = await d.agentSession.interrupt('waits')
+    await sleep(60)
+    const told = (await d.agentSession.transcript('waits')).turns.filter((t) => t.role === 'user').length, after = (await d.agentSession.list()).find((x) => x.id === 'waits')
+    ok('practice.stop.1 what waited behind a stopped turn is let go, and does not start after it', gone === 2 && stopped && told === 1 && after.queued === 0 && after.status === 'ready', JSON.stringify({ gone, stopped, told, after }))
   } catch (e) { ok('practice.answer.0 the check itself ran', false, e.stack) }
 
   const demo = readdirSync(join(ROOT, 'src/web')).filter((f) => /\.(tsx?|html)$/.test(f))

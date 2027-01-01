@@ -446,7 +446,11 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       async sendCorrection(panelId, text) { return { answer: await send(panelId, text), interrupted: false } },
       async interrupt(panelId) { const a = agents.get(panelId); if (a?.stop === undefined) return false; a.stop(); return true },
       async terminate(panelId) { const a = agents.get(panelId); if (a?.stop === undefined) return false; a.stop(); return true },
-      async cancelQueued() { return 0 },
+      async cancelQueued(panelId) {
+        const a = agents.get(panelId), count = a?.queue.splice(0).length ?? 0
+        if (a !== undefined && count > 0) { a.snap.queued = 0; emit({ id: panelId, type: 'queue-dropped', count }) }
+        return count
+      },
       async takeOver(panelId) {
         const a = agents.get(panelId)
         if (a === undefined) return null
