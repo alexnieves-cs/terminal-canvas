@@ -18,7 +18,7 @@ Not done:
 - More than twenty spaces after the word, and the second line in `curl --trace-ascii`, which has its offset before it.
 - A colour code printed as text (`^[[1m`) and a link code inside a password hide it.
 - `ESC 8` and a cursor move inside a key hide it in raw text. Where `stripAnsi` runs first, as in an export, they do not.
-- A password that is not UTF-8 goes only behind its whole header, and one under eight letters with no `=` at its
+- A password that is not UTF-8 goes only behind its whole header, over more lines only when they have forty letters or more, and one under eight letters with no `=` at its
   end too. `curl -u name:password` has no rule.
 - About one cut in a thousand through a private key leaves five to eight letters of its last row, when they look like a word.
 

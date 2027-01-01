@@ -198,6 +198,7 @@
     "motion": "^13.3.0",
     "node-pty": "1.1.0",
     "postprocessing": "^6.39.6",
+    "sherpa-onnx": "2.0.4",
     "three": "^0.187.0",
     "y-monaco": "^0.1.6",
     "y-protocols": "^1.0.7",
