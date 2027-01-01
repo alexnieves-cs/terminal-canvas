@@ -197,7 +197,7 @@ function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Brow
         if (asked === 'read') { if (!b.isError && use.input.run_in_background !== true) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said }); continue } }
         else {
           // Some conversations write the asking down only with its answer, so after the row. Then it is the last one that fits.
-          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, said)), page = fit.find((p) => p.at >= use.at) ?? fit.at(-1)
+          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, asked, said)), page = use.at < turn.at ? fit.find((p) => p.at >= use.at) : fit.at(-1)
           if (page !== undefined) { page.said = said; told.add(page); continue }
         }
       }

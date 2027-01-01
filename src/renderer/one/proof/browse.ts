@@ -63,7 +63,9 @@ export function toldOf(content: string): string {
   return content.replace(/^(?:Exit code \d+\n)?tc: /, '')
 }
 /** Whether an answer is the one to this row. Main answers an ask with the words it writes down, so the words say it and no guess from the order does. */
-export function answers(row: Pick<Browsed, 'what' | 'refused'>, told: string): boolean {
+export function answers(row: Pick<Browsed, 'what' | 'refused'>, asked: string, told: string): boolean {
+  const tried = TRIED_TO.exec(row.what)?.[1]
+  if (tried !== undefined && tried !== asked) return false
   const words = (row.refused ?? row.what).split('\n')[0]?.trim()
   return words !== undefined && words !== '' && told.split('\n').some((l) => l.trim() === words)
 }
