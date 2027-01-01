@@ -14,6 +14,8 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export { createPractice } from './src/web/try/practice'
     export { GOALS, IDEAS, goalFor } from './src/web/try/stories'
+    export { historyOf, typedBy } from './src/renderer/one/proof/history'
+    export { readQuestion } from './src/shared/answers'
     export * from './src/renderer/one/room/words'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
 })
@@ -22,7 +24,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const said = (turns) => turns.filter((t) => t.role === 'assistant').flatMap((t) => t.blocks.filter((b) => b.type === 'text').map((b) => b.text)).pop() ?? ''
 
 function world() {
-  const p = M.createPractice({ home: '/practice', pace: 0.0005 }), d = p.doors
+  let clock = 1_800_000_000_000
+  const p = M.createPractice({ home: '/practice', pace: 0.0005, now: () => (clock += 40) }), d = p.doors
   const ends = new Map()
   d.agentSession.onEvent((e) => { if (e.type === 'result') ends.set(e.id, (ends.get(e.id) ?? 0) + 1) })
   const until = async (f, what) => { for (let i = 0; i < 2000; i += 1) { if (await f()) return; await sleep(2) } throw new Error(`never: ${what}`) }
@@ -48,6 +51,15 @@ function world() {
     return r
   }
   return { d, tell, check, until, canvas: p.canvas }
+}
+
+/** The slider on the proof: what was typed leads to what each commit holds, with nothing in between that nobody recorded. */
+async function playedBack(d, lane, agents, holds) {
+  const h = await d.lane.history({ base: 'c0ffee0', lane, edited: [] }), typed = []
+  for (const p of agents) for (const t of (await d.agentSession.transcript(p)).turns) for (const b of t.blocks) if (b.type === 'tool_use') for (const e of M.typedBy(b.name, b.input, '')) typed.push({ at: t.at, ...e })
+  const played = h.kind === 'read' ? M.historyOf(h, typed.sort((x, y) => x.at - y.at), (p) => p.slice(lane.length + 1)) : null, last = (played?.moments.length ?? 0) - 1
+  const lost = (played?.paths ?? []).filter((p) => played.moments.some((_, n) => 'not' in (played.stood(p, n) ?? {})) || played.stood(p, last) === null)
+  return typed.length === 0 || played === null || played.holes.length > 0 || lost.length > 0 || !played.paths.includes(holds) ? [`history: ${JSON.stringify([h.kind, played?.holes, lost])}`] : []
 }
 
 async function story(goal, s, i) {
@@ -80,6 +92,7 @@ async function story(goal, s, i) {
   if (!(await w.d.review.at({ repoRoot: lane.path, baselineSha: checked.tested?.base ?? '' })).files?.some((f) => f.path === 'docs/changes.md')) seen.push('what a person asked for changed nothing')
   const ready = await w.d.lane.merge({ lane: lane.path, dryRun: true }), merged = await w.d.lane.merge({ lane: lane.path, expectHead: ready.head })
   if (ready.kind !== 'ready' || merged.kind !== 'merged') seen.push(`merge: ${ready.kind}, ${merged.kind}`)
+  seen.push(...await playedBack(w.d, lane.path, ['a', 'b', 'c'], 'docs/changes.md'))
   return seen
 }
 
@@ -132,9 +145,48 @@ void (async () => {
     }
     ok('practice.hands.2 one that breaks things, taken over at any step, still reports what it found; what is sent meanwhile waits', lost.length === 0, JSON.stringify(lost).slice(0, 700))
 
+    const cut = []
+    for (const nth of [1, 2]) {
+      const x = world().d, one = M.goalFor(M.IDEAS[0]).stories[0]
+      await x.lead.plan({ goal: M.IDEAS[0] })
+      const at2 = await x.board.lane({ itemId: `e-${one.id}`, chatPanelId: 'a' })
+      await x.agentSession.create({ id: 'a', cwd: at2.path })
+      let edits = 0, held = null
+      x.agentSession.onEvent((e) => { if (held === null && e.type === 'turn' && e.turn.blocks.some((b) => b.type === 'tool_result' && /^(Wrote|Changed)/.test(b.content)) && (edits += 1) === nth) held = x.agentSession.takeOver('a') })
+      await x.agentSession.send('a', M.buildOrder({ id: 'x', title: one.title }, M.refOf('x', 1)))
+      for (let i = 0; i < 1500 && held === null; i += 1) await sleep(2)
+      await sleep(10)
+      cut.push(...await playedBack(x, at2.path, ['a'], one.builds[0].path))
+      await x.agentSession.handBack('a')
+      for (let i = 0; i < 1500 && (await x.board.laneStatus({ path: at2.path })).ahead === 0; i += 1) await sleep(2)
+      cut.push(...await playedBack(x, at2.path, ['a'], one.builds[0].path), ...((await x.board.laneStatus({ path: at2.path })).ahead === 1 ? [] : ['it never went on']))
+    }
+    ok('practice.hands.3 one taken over right after an edit has made that edit, and the slider shows no hole then or later', cut.length === 0, cut.join('; '))
+
     const other = ['Find out why login fails', 'Make sign-in faster', 'Use more color on the home page', 'Download the logs'].map((g) => M.goalFor(g))
     ok('practice.words.1 a sentence no story fits says so in its plan, and two of them are two tasks', other.every((g) => /not what you asked for/.test(g.why)) && new Set(other.map((g) => g.stories[0].id)).size === 4)
   } catch (e) { ok('practice.run.1 the check itself ran', false, e.stack) }
+
+  try {
+    const { d } = world()
+    const files = readdirSync(join(ROOT, 'src/renderer/one'), { recursive: true }).filter((f) => /\.tsx?$/.test(f)), missing = new Set()
+    for (const f of files) {
+      const text = readFileSync(join(ROOT, 'src/renderer/one', f), 'utf8')
+      const used = [...text.matchAll(/window\.canvas\.(\w+)\??\.(\w+)/g)].map(([, area, door]) => [area, door])
+      for (const [, names, area] of text.matchAll(/\{([^{}]+)\} = window\.canvas\.(\w+)/g)) for (const n of names.split(',')) used.push([area, n.split(':')[0].trim()])
+      for (const [area, door] of used) if (d[area] !== undefined && typeof d[area][door] !== 'function') missing.add(`${area}.${door}`)
+    }
+    ok('practice.doors.1 where the practice room plays a part of the app, it plays every door the new window names there', files.length > 40 && missing.size === 0, [...missing].join(' '))
+    const answer = await d.lead.answer({ question: 'How is the export going?', facts: [] })
+    const offered = [...answer.missing.matchAll(/“([^”]+)”/g)].map(([, q]) => M.readQuestion(q, [], { at: Date.now() }).kind)
+    ok('practice.answer.1 a question only a thinking lead could answer gets no made-up answer, and the ones it offers instead are answered from the record', answer.kind === 'judged' && answer.say.length === 0 && /follow a script/.test(answer.missing) && offered.length === 3 && offered.every((k) => k === 'known'), JSON.stringify({ answer, offered }))
+    await d.agentSession.create({ id: 'waits', cwd: '/practice', backend: 'claude' })
+    for (const text of ['one', 'two', 'three']) await d.agentSession.send('waits', text)
+    const gone = await d.agentSession.cancelQueued('waits'), stopped = await d.agentSession.interrupt('waits')
+    await sleep(60)
+    const told = (await d.agentSession.transcript('waits')).turns.filter((t) => t.role === 'user').length, after = (await d.agentSession.list()).find((x) => x.id === 'waits')
+    ok('practice.stop.1 what waited behind a stopped turn is let go, and does not start after it', gone === 2 && stopped && told === 1 && after.queued === 0 && after.status === 'ready', JSON.stringify({ gone, stopped, told, after }))
+  } catch (e) { ok('practice.answer.0 the check itself ran', false, e.stack) }
 
   const demo = readdirSync(join(ROOT, 'src/web')).filter((f) => /\.(tsx?|html)$/.test(f))
   const vite = readFileSync(join(ROOT, 'vite.web.config.ts'), 'utf8'), pages = readFileSync(join(ROOT, '.github/workflows/pages.yml'), 'utf8')

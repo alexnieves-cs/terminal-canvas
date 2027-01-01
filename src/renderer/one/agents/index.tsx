@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { useLab } from '@renderer/labs/useLabs'
 import { isAgentId, type AgentId } from '@shared/rooms'
 import type { PartProps } from '../contract'
 import { fillSection } from '../settings/sections'
 import { AgentSettings } from './AgentSettings'
 import { Profile } from './Profile'
+import { noteOptIn } from './keep-ready'
 import './agents.css'
 
 fillSection('agents', AgentSettings)
@@ -41,6 +43,8 @@ export default function AgentsPart({ engine, go }: PartProps): JSX.Element {
     root.addEventListener('click', onClick, true)
     return () => root.removeEventListener('click', onClick, true)
   }, [])
+  const optIn = useLab('agents')
+  useEffect(() => noteOptIn(optIn), [optIn])
   const close = useCallback(() => setId(null), [])
   return <><span ref={here} hidden />{id !== null && <Profile key={id} id={id} engine={engine} go={go} onClose={close} />}</>
 }

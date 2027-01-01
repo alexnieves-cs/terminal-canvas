@@ -1,9 +1,10 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { AgentShape, BroughtCard, Button } from '@renderer/eight'
-import { approvalAction } from '@renderer/chat/chat-model'
+import { approvalAction, approvalHeadline } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
+import { Waits } from '../agents/Waits'
 import { takesWork, whoGoesOn, whoHad } from '@shared/lead'
 import { answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
 import type { InRoom } from './shared'
@@ -37,6 +38,7 @@ export function Between(props: Props): JSX.Element {
     }}>
       {problem !== null && <p className="room__problem" role="alert">{problem}</p>}
       {roomPaused(waiting) && <p className="room__pause" role="status">Nothing new starts here while two or more things wait for you.</p>}
+      <Waits room={room} title={props.title} />
       {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} tabIndex={-1} role="group" aria-label="This waits for you" data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
       <h2>Between the agents</h2>
       <div className="room__feed" ref={feed} tabIndex={0} role="log" aria-label="Between the agents" onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
@@ -72,7 +74,7 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
     const itemId = room.handovers.find((h) => handoverState(h).agent === w.agentId)?.itemId
     const what = approvalAction(asked.input)
     return (
-      <BroughtCard agent={agent} asks title={`May I use ${asked.toolName}?`} why={<>{what.action !== '' && <code>{what.action}</code>}{what.rest !== undefined && <code>{what.rest}</code>}{w.why !== '' && <span>{w.why}</span>}</>}>
+      <BroughtCard agent={agent} asks title={`May I ${approvalHeadline(asked.toolName)}?`} why={<>{what.action !== '' && <code>{what.action}</code>}{what.rest !== undefined && <code>{what.rest}</code>}{w.why !== '' && <span>{w.why}</span>}</>}>
         <Button look="main" onClick={() => answerAsk(panelId, asked.requestId, true, agent.name, itemId)}>Allow once</Button>
         <Button onClick={() => answerAsk(panelId, asked.requestId, false, agent.name, itemId)}>Do not allow</Button>
         <Button look="quiet" onClick={see}>See its screen</Button>

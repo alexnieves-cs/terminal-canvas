@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1402** One control sets how much you see of what an agent did, and its room remembers it. ([log](build-log/m1402-depth-everywhere.md))
 - **M1401** The places that shorten a text take the keys out of it first. ([log](build-log/m1401-scrub-first.md))
 - **M1400** The scrubber can be told that a text was cut, so half a key is not shown. ([log](build-log/m1400-cut-keys.md))
 - **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
@@ -112,9 +113,8 @@ Ships as: 7.0.0.
 - **M1302** Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. ([log](build-log/m1302-bringing-your-work-along.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
+- **M1296** The first card fits a wide, low window. ([log](build-log/m1296-the-first-card-fits-a-low-wide-window.md))
+- **M1295** In the practice room, a question for the lead gets an honest answer. ([log](build-log/m1295-the-practice-lead-says-it-cannot-think.md))
 - **M1294** The first change, timed with a real agent: under three minutes in the middle of five runs. ([log](build-log/m1294-the-first-change-timed.md))
-- **M1293** The first room says one line at each new thing, and draws your name with the change you accepted. ([log](build-log/m1293-one-line-at-each-first-meeting.md))
-- **M1292** With no agent installed, one press opens a practice room with scripted agents. ([log](build-log/m1292-a-practice-room-in-the-app.md))
-- **M1291** A new person sees one thing to do, and their first room starts from it. ([log](build-log/m1291-the-way-in.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).

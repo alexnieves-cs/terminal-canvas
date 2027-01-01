@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import { checkWords, type CheckRecord } from '@shared/check-evidence'
 import { latestChecks, type Receipt } from '@shared/receipt'
-import { outwardLines } from '@shared/outward'
+import { outward, outwardLines } from '@shared/outward'
 import type { ReviewDiff, ReviewFile } from '@shared/review'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
@@ -44,7 +44,12 @@ export function pointWords(point: string): string {
   return said[point] ?? `${point.charAt(0).toUpperCase()}${point.slice(1)}.`
 }
 
-export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [] }: {
+export interface Drawn {
+  file: (f: ReviewFile, base: string, root: string, plain: JSX.Element) => JSX.Element
+  check: (c: Receipt['checks'][number], row: JSX.Element) => JSX.Element
+}
+
+export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [], told = false, draw }: {
   receipt: Receipt
   checks: readonly CheckRecord[] | null
   files: readonly ReviewFile[] | null
@@ -54,13 +59,17 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
   story?: React.ReactNode
   /** M1141. What a room knows did not happen, as sentences. Said after an acceptance too: it stays true. */
   missing?: readonly string[]
+  /** M1214. How a file and a check are drawn where there is another way to open them. `plain` and `row` are what stands here without it. */
+  draw?: Drawn
+  /** M1213. What was asked for is said above it already, so only its criteria are drawn. */
+  told?: boolean
 }): JSX.Element {
   const points = openPoints(receipt)
   const accepted = receipt.verdict === 'accepted'
   return (
     <div className="receipt" data-receipt={receipt.itemId} data-receipt-verdict={receipt.verdict}>
-      <Section name="Asked for" id="asked">
-        <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>
+      {(!told || receipt.asked.criteria.length > 0) && <Section name={told ? 'It has to' : 'Asked for'} id="asked">
+        {!told && <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>}
         {receipt.asked.criteria.length > 0 && (
           <ul className="receipt__criteria">
             {receipt.asked.criteria.map((c) => (
@@ -68,13 +77,13 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
                 <label>
                   <input type="checkbox" checked={c.met} data-receipt-criterion={c.met ? 'met' : 'open'} disabled={accepted || context?.onToggleCriterion === undefined}
                     onChange={(e) => context?.onToggleCriterion?.(receipt.itemId, c.text, e.target.checked)} />
-                  <span>{c.text}</span>
+                  <span>{outward(c.text, 'what was asked').text}</span>
                 </label>
               </li>
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
       {story !== undefined && <Section name="How it got here" id="story">{story}</Section>}
 
@@ -87,13 +96,13 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
                 {receipt.changed.files} file{receipt.changed.files === 1 ? '' : 's'}
                 <span className="receipt__delta"><b data-sign="add">+{receipt.changed.added}</b> <b data-sign="del">−{receipt.changed.removed}</b></span>
               </p>
-              <Files files={files} base={receipt.change?.base} root={context?.lanePath} />
+              <Files files={files} base={receipt.change?.base} root={context?.lanePath} draw={draw?.file} />
             </>
           )}
       </Section>
 
       <Section name="Checked" id="checked">
-        <Checks receipt={receipt} records={checks} subject={receipt.title} />
+        <Checks receipt={receipt} records={checks} subject={receipt.title} draw={draw?.check} />
         {!accepted && context?.onRunChecks !== undefined && receipt.changed !== null && !receipt.checks.some((c) => c.onThisChange && c.outcome === 'passed') && (
           <RunChecks key={receipt.itemId} context={context} onStarted={onChecksStarted} />
         )}
@@ -137,7 +146,7 @@ function Section({ name, id, children }: { name: string; id: string; children: R
   return <section className="receipt__section" data-receipt-section={id} aria-label={name}><h3 className="receipt__name">{name}</h3><div className="receipt__body">{children}</div></section>
 }
 
-function Checks({ receipt, records, subject }: { receipt: Receipt; records: readonly CheckRecord[] | null; subject: string }): JSX.Element {
+function Checks({ receipt, records, subject, draw }: { receipt: Receipt; records: readonly CheckRecord[] | null; subject: string; draw?: Drawn['check'] }): JSX.Element {
   const [open, setOpen] = useState<string | null>(null)
   if (receipt.checks.length === 0) return <p className="receipt__none">{records === null && receipt.verdict !== 'accepted' && receipt.changed !== null ? 'Reading…' : 'Nothing has been run.'}</p>
   const latest = records === null ? [] : latestChecks(records)
@@ -146,14 +155,18 @@ function Checks({ receipt, records, subject }: { receipt: Receipt; records: read
       {receipt.checks.map((c) => {
         const o = OUTCOME[c.outcome]
         const record = latest.find((r) => r.command === c.command)
-        const on = open === c.command
+        const on = open === c.command, title = record === undefined ? undefined : checkWords(record)
+        const row = (
+          <>
+            <span className="receipt__mark" data-tone={o.tone} aria-hidden="true">{o.mark}</span>
+            <code className="receipt__command">{outward(c.command, 'a check').text}</code>
+            <span className="receipt__row-end">{o.word}<span className="receipt__quiet">{formatAgo(c.at)}</span></span>
+          </>
+        )
+        if (draw !== undefined) return <li key={c.command} data-receipt-check={c.outcome}>{draw(c, <div className="receipt__row" title={title}>{row}</div>)}</li>
         return (
           <li key={c.command} data-receipt-check={c.outcome}>
-            <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} title={record === undefined ? undefined : checkWords(record)} {...shellControl(() => setOpen(on ? null : c.command))}>
-              <span className="receipt__mark" data-tone={o.tone} aria-hidden="true">{o.mark}</span>
-              <code className="receipt__command">{c.command}</code>
-              <span className="receipt__row-end">{o.word}<span className="receipt__quiet">{formatAgo(c.at)}</span></span>
-            </button>
+            <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} title={title} {...shellControl(() => setOpen(on ? null : c.command))}>{row}</button>
             {on && <CheckRunOutput outputId={c.outputId} subject={subject} />}
           </li>
         )
@@ -196,7 +209,7 @@ function RunChecks({ context, onStarted }: { context: ReviewTaskContext; onStart
   )
 }
 
-function Files({ files, base, root }: { files: readonly ReviewFile[] | null; base?: string; root?: string }): JSX.Element | null {
+function Files({ files, base, root, draw }: { files: readonly ReviewFile[] | null; base?: string; root?: string; draw?: Drawn['file'] }): JSX.Element | null {
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   if (files === null) return null
@@ -205,15 +218,16 @@ function Files({ files, base, root }: { files: readonly ReviewFile[] | null; bas
     <ul className="receipt__rows">
       {shown.map((f) => {
         const on = open === f.path
-        return (
-          <li key={f.path} data-receipt-file={f.path}>
+        const plain = (
+          <>
             <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} disabled={base === undefined || root === undefined} {...shellControl(() => setOpen(on ? null : f.path))}>
-              <code className="receipt__command">{f.path}</code>
+              <code className="receipt__command">{outward(f.path, 'a file name').text}</code>
               <span className="receipt__row-end">{f.binary ? 'binary' : f.untracked ? 'new' : <><b data-sign="add">+{f.added}</b> <b data-sign="del">−{f.removed}</b></>}</span>
             </button>
             {on && base !== undefined && root !== undefined && <FileDiff root={root} base={base} file={f} />}
-          </li>
+          </>
         )
+        return <li key={f.path} data-receipt-file={outward(f.path, 'a file name').text}>{draw === undefined || f.binary || base === undefined || root === undefined ? plain : draw(f, base, root, plain)}</li>
       })}
       {files.length > shown.length && <li><button type="button" className="receipt__more" {...shellControl(() => setAll(true))}>Show {files.length - shown.length} more</button></li>}
     </ul>
@@ -232,7 +246,7 @@ function FileDiff({ root, base, file }: { root: string; base: string; file: Revi
   if (diff.kind !== 'diff') return <p className="receipt__none">{diff.kind === 'binary' ? 'A binary file, with no text to show.' : 'This file could not be read.'}</p>
   const shown = outwardLines(diff.lines.map((l) => l.text))
   return (
-    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${file.path}`}>
+    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${outward(file.path, 'a file name').text}`}>
       {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{shown[i]}{'\n'}</span>)}
       {diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`${diff.truncated} more lines. Open the task to read them all.`}</span>}
     </pre>

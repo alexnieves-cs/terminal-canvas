@@ -16,7 +16,7 @@ import type { MainState } from './context'
  * even when the behaviour is identical — it cannot execute a window, so
  * reading for the names is the only pin available.
  */
-export function createWindow(state: MainState, stores: Stores): void {
+export function createWindow(state: MainState, stores: Stores, how: { hidden?: boolean } = {}): void {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -51,8 +51,10 @@ export function createWindow(state: MainState, stores: Stores): void {
     }
   })
   state.window = window
+  state.windowMade?.(window)
 
-  window.on('ready-to-show', () => window.show())
+  // M1260. `hidden`: the menu bar panel needs the rooms, and the person did not ask for this window.
+  if (how.hidden !== true) window.on('ready-to-show', () => window.show())
   window.on('closed', () => {
     // Only if this window is still the current one: `createWindow` can run
     // again (activate, second-instance) before a previous window's `closed`

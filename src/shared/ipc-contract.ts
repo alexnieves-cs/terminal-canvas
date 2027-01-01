@@ -1,3 +1,4 @@
+import type { ReplayGitRequest, ReplayGitResult } from './replay'
 import type { TeamDraftRequest, TeamDraftResult } from './goal-team'
 import type { LeadPlanRequest, LeadPlanResult } from './lead/plan'
 import type { JudgeRequest, JudgeResult } from './answers/judge'
@@ -165,6 +166,7 @@ import type { DirResult } from './fs-tree'
 import type { MachineCostSnapshot, MachineCostTarget } from './machine-cost'
 import type { PoolNode } from './workflow-nodes'
 import type { JobAccount, RecoveryChoice } from './job-journal'
+import type { QuickAnswer, QuickNews, QuickToWindow } from './voice'
 
 /** M93. A snapshot's metadata: the stamp is the file's name and the restore's key. */
 export interface SnapshotMeta { at: number; bytes: number; workspaces: number; panels: number }
@@ -742,6 +744,8 @@ export const IPC = {
   TEAM_DRAFT: 'team:draft',
   /** M1131. A sentence in, the lead's plan for a room out: one headless run with no tools; nothing starts. */
   LEAD_PLAN: 'lead:plan',
+  /** M1260. The app's window tells main what the menu bar panel shows, and whether work is going on that would stop with it (main/voice-panel.ts). */
+  QUICK_VIEW: 'quick:view',
   /** M1231. A question and the lines of some cards in, sentences that each name a card out: one headless run with no tools. */
   LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
@@ -805,6 +809,8 @@ export const IPC = {
   LANE_UPDATE: 'lane:update',
   /** M1111. What a merge has left unsettled in a lane. Only read. */
   LANE_CLASHES: 'lane:clashes',
+  /** M1211. Every file of a change at each commit it was made in (main/replay-git.ts). Only read. */
+  REPLAY_HISTORY: 'replay:history',
   /**
    * M858 (WF2). The loop's last step: commit what was reviewed, push the
    * lane, open the pull request with gh (shared/lane-publish.ts). `dryRun`
@@ -1540,6 +1546,8 @@ export const IPC_EVENTS = {
   WIRE_ASK: 'wire:ask',
   /** M1100. A menu, menu-bar or notification command while the One zoom window is open (main/bootstrap/one-window.ts). */
   ONE_COMMAND: 'one:command',
+  /** M1260. Something the person asked for in the menu bar panel. The window that holds the rooms does it, and answers. */
+  QUICK_ASK: 'quick:ask',
   /** M1210. What waits, a short proof of one, or an answer from the menu bar or the phone. The window answers (`main/decide.ts`). */
   DECIDE_ASK: 'decide:ask'
 } as const
@@ -2213,6 +2221,11 @@ export interface CanvasBridge {
   one: {
     onCommand(listener: (command: OneCommand) => void): () => void
   }
+  /** M1260. This window's half of the menu bar panel (`shared/voice.ts`). The panel has a bridge of its own. */
+  quick: {
+    news(news: QuickNews | null): Promise<void>
+    onAsk(answer: (ask: QuickToWindow) => Promise<QuickAnswer>): () => void
+  }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {
     list(workspaceId: string): Promise<Room[]>
@@ -2272,6 +2285,8 @@ export interface CanvasBridge {
     update(lane: string): Promise<LaneUpdateResult>
     /** M1111. See LANE_CLASHES. Null when git could not say. */
     clashes(lane: string): Promise<LaneClashes | null>
+    /** M1211. See REPLAY_HISTORY. Whole files, not scrubbed: whoever shows any of it does that. */
+    history(req: ReplayGitRequest): Promise<ReplayGitResult>
     /** M858. See LANE_PUBLISH. */
     publish(req: LanePublishRequest): Promise<LanePublishResult>
     /** M479. See LANE_RADAR. */

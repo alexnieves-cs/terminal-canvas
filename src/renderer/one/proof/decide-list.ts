@@ -1,4 +1,4 @@
-import { askId, workId, type DecideItem, type DecideRoom } from '@shared/decide'
+import { askId, readId, workId, type DecideItem, type DecideRoom } from '@shared/decide'
 import { busyWith, type AgentId, type Room, type WaitingItem } from '@shared/rooms'
 import { PLAN_TOOL } from '@shared/transcript'
 import { getChat, isAnswered } from '@renderer/chat/chat-store'
@@ -66,7 +66,7 @@ export function decideList(engine: OneEngine, rooms: readonly Room[]): DecideLis
 
   const shown = rooms.map((room): DecideRoom => {
     const floor = floorRoom(room, source), at = { id: room.id, name: room.name }
-    if (room.reviewed === false) return { ...at, goal: room.goal, state: 'It came from somewhere else. Look it over in the app first.' }
+    if (room.reviewed === false) return { ...at, goal: room.goal, state: 'Nobody has looked this room over yet. Look it over in the app first.' }
     const name = (a: AgentId): string => floor.agents.find((x) => x.id === a)?.name ?? nameOf(a)
     /** By agent too: two conversations can number their requests alike. */
     const asked = new Set<string>()
@@ -89,13 +89,15 @@ export function decideList(engine: OneEngine, rooms: readonly Room[]): DecideLis
     return { ...at, goal: room.goal, state: line.who === undefined ? line.text : `${line.who} ${line.text}` }
   })
 
-  const seated = new Set(rooms.flatMap((r) => r.team.flatMap((s) => (s.panelId === undefined ? [] : [s.panelId]))))
+  // A room nobody has looked over speaks for nobody: what its agents ask was asked before it, or outside it, and still waits.
+  const looked = rooms.filter((r) => r.reviewed !== false)
+  const seated = new Set(looked.flatMap((r) => r.team.flatMap((s) => (s.panelId === undefined ? [] : [s.panelId]))))
   for (const p of engine.panels) {
     const id = p.rect.id
     if (seated.has(id) || (!isChatPanel(p) && !isTerminalPanel(p))) continue
     const who = nameOf(`p:${id}`)
     if (isChatPanel(p)) for (const q of pendingIn(id)) asks.push(askItem(id, q, who))
-    if (outsideRooms(rooms, [{ panelId: id, name: who }], source.stateOf).needs.length > 0) needy(id, who, source.stateOf(id)?.word ?? '')
+    if (outsideRooms(looked, [{ panelId: id, name: who }], source.stateOf).needs.length > 0) needy(id, who, source.stateOf(id)?.word ?? '')
   }
   return { items: [...work.sort((a, b) => (a.since ?? 0) - (b.since ?? 0)), ...asks], rooms: shown }
 }
@@ -103,4 +105,13 @@ export function decideList(engine: OneEngine, rooms: readonly Room[]): DecideLis
 function workItem(room: Room, w: Extract<WaitingItem, { itemId: string }>, title: string, at: NonNullable<DecideItem['room']>, name: (a: AgentId) => string): DecideItem {
   const by = bringerOf(room, w)
   return { id: workId(w.itemId), kind: w.kind === 'decide' ? 'work' : 'stopped', title, why: w.why, room: at, since: w.since, ...(by === undefined ? {} : { who: name(by) }) }
+}
+
+/** M1213. The next piece of work in this room that waits for you, by the same list. */
+export function nextIn(engine: OneEngine, rooms: readonly Room[], roomId: string, but: string): { itemId: string; title: string } | null {
+  for (const i of decideList(engine, rooms).items) {
+    const id = i.kind === 'work' && i.room?.id === roomId ? readId(i.id) : null
+    if (id !== null && 'itemId' in id && id.itemId !== but) return { itemId: id.itemId, title: i.title }
+  }
+  return null
 }

@@ -31,7 +31,7 @@ app.whenReady().then(async () => {
 
   await open('scene=empty')
   const quiet = await js(`await until(() => $('.z8-prompt')); return { ...words(), where: $('.lead__where') !== null }`)
-  const wrote = await js(`await write('Members can take their recipes with them'); return $('.lead__where').textContent`)
+  const wrote = await js(`await write('Members can take their recipes with them'); /* The list of agents' copies is read first. */ await until(() => /In/.test($('.lead__where').textContent)); return $('.lead__where').textContent`)
   ok('lead.bar.1 on the floor the bar offers to start something, and says where and when it asks once you write', quiet.ask === 'Say what you want done' && quiet.send === 'Start' && !quiet.where && /In\s*recipes/.test(wrote) && /Ask me/.test(wrote), say({ quiet, wrote }))
   const started = await js(`await press('Start'); await until(() => all('.lead-plan__tasks li').length === 3)
     return { ...words(), text: $('.z8-prompt textarea').value, tasks: all('.lead-plan__tasks li').length, steps: all('.lead-plan__steps li').length, start: button('Start with 3 agents') !== undefined, plans: leadLog.plans }`)
@@ -109,6 +109,23 @@ app.whenReady().then(async () => {
     const told = $('.lead-plan__steps [data-mark="need"] small')?.textContent
     leadChat.markAnswered('chat-a', 'q1'); await wait(); said.push(line()); leadChat.applyChatEvent({ id: 'chat-a', type: 'permission-answered', requestId: 'q1', allow: true }); await wait(); said.push(line()); return { said, told }`)
   ok('lead.bar.14 an agent that asks you something shows in the plan at once, and no longer than until you answer', asks.said.join(' ') === 'check,build,idle need,check,idle check,build,idle check,build,idle' && /asking you something/.test(asks.told), say(asks))
+
+  await open('scene=answers&more=6')
+  const deep = await js(`const plan = () => $('.lead-plan__depth'), rows = () => all('.lead-plan__steps li').map((l) => l.dataset.mark).join(), news = () => getComputedStyle($('.lead-plan__depth .zd__line b + span')).visibility, still = () => until(() => plan().dataset.moving === undefined), mark = async (m) => { $('.lead-plan__depth .zd__marks [data-mark="' + m + '"]').click(); await new Promise((r) => setTimeout(r, 60)); await still() }
+    await until(() => plan() && $('.lead-plan__steps [data-mark="build"]') && /1 done/.test(plan().textContent)); const see = () => [plan().dataset.depth, rows(), news()].join(' '), said = [see()], count = $('.lead-plan__depth .zd__line b').textContent, more = $('.lead-plan__depth .zd__more').textContent
+    $('.lead-plan__depth .zd__more').click(); await new Promise((r) => setTimeout(r, 60)); await still(); said.push(see()); await mark('line'); await new Promise((r) => setTimeout(r, 400)); said.push(see()); return { said, count, more, news: $('.lead-plan__depth .zd__line b + span').textContent }`)
+  ok('lead.plan.1 a long plan begins with what is left, opens to every task, and closes to one line that says what needs you', deep.said.join(' | ') === 'short need,build,idle,idle hidden | full need,build,idle,idle,idle,idle,idle,idle,done hidden | line  visible' && deep.count === '1 of 9 done' && deep.more === '4 to come, 1 done' && /Waiting for your answer$/.test(deep.news), say(deep))
+  await open('scene=answers')
+  const few = await js(`await until(() => $('.lead-plan__steps [data-mark="done"]')); return [$('.lead-plan__depth').dataset.depth, all('.lead-plan__steps li').length]`)
+  ok('lead.plan.2 a plan of a few tasks is all there from the start', few.join() === 'full,3', say(few))
+
+  await open('scene=stuck')
+  const keys = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')), wait = () => new Promise((r) => setTimeout(r, 250)), at = () => document.activeElement.tagName + ' ' + document.activeElement.textContent, n = () => all('.lead-plan__steps li').length; b.focus(); const said = [at()]
+    const more = (k) => leadPlay((now) => ({ ...now, plan: [...now.plan, ...Array.from({ length: k }, (_, i) => ({ itemId: 'late' + now.plan.length + i }))] })); await more(3); await wait(); said.push(at(), n()); await more(1); await wait(); said.push(at(), n()); await leadPlay((now) => ({ ...now, plan: now.plan.slice(0, 1) })); await wait(); said.push(at(), n()); await more(1); await wait(); said.push(at(), n()); return said`)
+  ok('lead.plan.3 a plan that grows or shrinks by itself does not fold, and the keyboard stays on its button', keys.join('|') === ['BUTTON Give it to Cleo', 'BUTTON Give it to Cleo', 6, 'BUTTON Give it to Cleo', 7, 'BUTTON Give it to Cleo', 1, 'BUTTON Give it to Cleo', 2].join('|'), say(keys))
+  await open('scene=answers&more=6')
+  const gone = await js(`await until(() => $('.lead-plan__depth .zd__more')); const wait = () => new Promise((r) => setTimeout(r, 250)); $('.lead-plan__depth .zd__more').focus(); await leadPlay((now) => ({ ...now, handovers: [...now.handovers.filter((h) => h.itemId !== now.plan[1].itemId && h.itemId !== now.plan[2].itemId), ...now.plan.slice(1).map((w) => ({ itemId: w.itemId, events: [{ kind: 'dropped', at: 1, by: 'you', why: 'x' }] }))] })); await wait(); return { rows: all('.lead-plan__steps li').length, count: $('.lead-plan__depth .zd__line b').textContent, on: document.activeElement.className }`)
+  ok('lead.plan.4 with nothing left every task is still there, and the keyboard is on the marks', gone.rows === 9 && gone.count === 'Done' && gone.on === 'zd__marks', say(gone))
 
   await open('scene=refused')
   const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: button('Start with 3 agents').ariaDisabled !== 'true' }`)
