@@ -3,7 +3,7 @@ import { proposalDecisionTitle } from '@shared/decision-audit'
 import { adoptedRunId, recordOrchEvent } from '@renderer/orchestration/orch-record'
 import { outward } from '@shared/outward'
 import { checkWords, type CheckRecord } from '@shared/check-evidence'
-import { checkOutputDisplay } from '@shared/check-output'
+import { checkOutputShown } from '@shared/check-output'
 import {
   commentPlace, composeFollowUp, openComments, unmetCriteria, verificationOf,
   type FollowUpCheck, type ReviewComment, proposedComments, answerProposal } from '@shared/review-comments'
@@ -464,7 +464,7 @@ export function useFailingLastLines(failing: readonly CheckRecord[]): Map<string
       try {
         const read = await door(c.outputId as string)
         if (read.kind !== 'ok') return null
-        const text = outward(checkOutputDisplay(read.record), `panel ${c.panelId}`).text
+        const text = checkOutputShown(read.record, `panel ${c.panelId}`)
         const tail = text.split('\n').filter((l) => l.trim() !== '').slice(-LAST_LINES)
         return [c.key, tail] as const
       } catch { return null }

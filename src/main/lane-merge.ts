@@ -2,6 +2,7 @@ import { cpSync, existsSync, lstatSync, mkdtempSync, realpathSync, rmSync } from
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
+  buildAddedSinceArgs,
   buildBranchArgs,
   buildChangedSinceArgs,
   buildCommitArgs,
@@ -314,6 +315,13 @@ export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promis
       const trial = await deps.run(buildTrialMergeArgs(empty, ours, theirs, gitDir))
       if (!trial.ok && trial.code !== 1) return null
       const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
+      // One that is no longer there may have been renamed with the marks still in it, so what is new since is looked at too.
+      // Not by likeness: git calls a small file that was settled in half another file.
+      if (files.some((f) => !existsSync(join(lane, f)))) {
+        const added = await deps.run(buildAddedSinceArgs(lane, ours))
+        if (!added.ok) return null
+        files.push(...parseNulList(added.stdout).filter((f) => !files.includes(f)))
+      }
       const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
       if (now === null || before === null) return null
       // A file that had such lines on one side already is about them, or was never settled there. It is not this merge's.

@@ -22,6 +22,8 @@ buildSync({
     export { checksFromWatchers } from './src/shared/check-evidence'
     export { watcherArgv } from './src/shared/task-flow'
     export { createRoomsClient } from './src/renderer/rooms/rooms-client'
+    export { sendRefusalSentence } from './src/shared/agent-session'
+    export { AgentSessionManager } from './src/main/agent-session'
     export { createReviewEngine } from './src/main/review-engine'
     export { createReviewCommitter } from './src/main/review-commit'
     export { createClashReader, createLaneUpdater } from './src/main/lane-merge'
@@ -73,7 +75,16 @@ function world(o = {}) {
   async function send(p, words) {
     const c = chats.get(p)
     if (o.refuse?.(c.teammateId)) return o.refuse(c.teammateId)
-    told.push({ mate: c.teammateId, p, words }); turn(c, 'user', words); status(c, 'streaming')
+    // `main`: the app's own keeper of agents decides whether this one may begin, and when (scripts/verify-one-room-limits.cjs).
+    if (o.main === undefined) { turn(c, 'user', words); begin(c, p, words); return null }
+    const answer = o.main.send(p, words, () => { c.state = { ...c.state, snapshot: { ...c.state.snapshot, queued: 0 } }; begin(c, p, words) })
+    if (answer !== 'sent' && answer !== 'queued') return M.sendRefusalSentence(answer)
+    turn(c, 'user', words)
+    if (answer === 'queued') c.state = { ...c.state, snapshot: { ...c.state.snapshot, queued: 1 } }
+    return null
+  }
+  function begin(c, p, words) {
+    told.push({ mate: c.teammateId, p, words }); status(c, 'streaming')
     const step = script[c.teammateId]?.shift()
     void (async () => {
       await sleep(5)
@@ -81,13 +92,13 @@ function world(o = {}) {
       let kind = 'ok', answer = ''
       const r = await step({ lane, root, words, put: (f, t) => { used(c, 'Write', { file_path: f }); put(lane, f, t) }, git: (...a) => { used(c, 'Bash', { command: 'git' }); return git(lane, ...a) }, chat: c, now })
       if (typeof r === 'object') { kind = r.kind; answer = r.text ?? '' } else answer = r
+      o.main?.done(p)
       if (kind === 'cut') { status(c, 'not-started'); return }
       if (kind === 'die') { c.state = { ...c.state, snapshot: { ...c.state.snapshot, status: 'exited', exitCode: 1 } }; return }
       if (answer !== '') turn(c, 'assistant', answer)
       status(c, 'ready')
       c.state = { ...c.state, lastTurn: { kind, at: now(), ...(r.reason ? { reason: r.reason } : {}) } }
     })()
-    return null
   }
   const client = () => M.createRoomsClient(door, 'w')
   let rooms = client()

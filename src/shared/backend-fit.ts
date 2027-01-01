@@ -1,5 +1,5 @@
 import { BACKENDS, type AgentBackend } from './agent-backends'
-import { outward } from './outward'
+import { outward, outwardClip } from './outward'
 import type { PermissionMode } from './cost'
 import { PERMISSION_MODE_WORDS } from './toolbox'
 
@@ -339,7 +339,14 @@ export function backendHandoff(input: BackendHandoffInput): BackendHandoff {
   const toRow = BACKENDS[input.to]
   const kept = input.turns.filter((t) => t.text.trim() !== '').slice(-HANDOFF_TURNS_MAX)
   const skipped = input.turns.filter((t) => t.text.trim() !== '').length - kept.length
-  const clip = (s: string): string => (s.length > HANDOFF_TURN_CHARS ? `${s.slice(0, HANDOFF_TURN_CHARS)}… (cut)` : s)
+  // M1401. A turn is scrubbed before it is cut, and what that took is counted with the rest.
+  let cutKeys = 0
+  const clip = (s: string): string => {
+    if (s.length <= HANDOFF_TURN_CHARS) return s
+    const said = outwardClip(s, HANDOFF_TURN_CHARS + '… (cut)'.length, '… (cut)')
+    cutKeys += said.split('[redacted').length - 1
+    return said
+  }
   const lines: string[] = [
     `You are continuing a task another agent (${fromRow.label}) started. Its conversation cannot be resumed here, so this is the context it had. Check anything that matters against the files rather than trusting it.`,
     '',
@@ -368,5 +375,5 @@ export function backendHandoff(input: BackendHandoffInput): BackendHandoff {
   if (fromRow.interrupts && !toRow.interrupts) dropped.push(`a graceful interrupt (${toRow.reasons.noInterrupt})`)
   if (fromRow.reportsCost && !toRow.reportsCost) dropped.push(`a known cost (${toRow.label} reports none)`)
   const gated = outward(lines.join('\n'), `handoff ${fromRow.label} → ${toRow.label}`)
-  return { text: gated.text, dropped, redacted: gated.redacted }
+  return { text: gated.text, dropped, redacted: gated.redacted + cutKeys }
 }

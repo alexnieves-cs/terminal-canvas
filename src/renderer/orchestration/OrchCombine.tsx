@@ -8,10 +8,11 @@ import {
   attributeCheckFailure, attributeConflict, integrationFixBrief, integrationGate, integrationStanding, receiptHeadline, staleWords,
   type FailureAttribution, type IntegrateLaneFacts, type IntegrationReceipt, type IntegrationStanding, type LaneFingerprint
 } from '@shared/integration'
-import { checkOutputDisplay } from '@shared/check-output'
+import { checkOutputShown } from '@shared/check-output'
 import { watcherArgv } from '@shared/task-flow'
 import { displayPath } from '@shared/display-path'
 import { outward } from '@shared/outward'
+import { watchCut } from '@shared/watch-trigger'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import { shellControl } from '@renderer/shell/shell-control'
 import { recordOrchEvent } from './orch-record'
@@ -187,7 +188,7 @@ export function OrchCombine({ root, edges, refresh, onOpenPath, workItems = [], 
     if (!checkFailed || check?.outputId === undefined || typeof window.canvas?.ledger?.output !== 'function') return
     let live = true
     void window.canvas.ledger.output(check.outputId).then((r) => {
-      if (live && r.kind === 'ok') setFailText(outward(checkOutputDisplay(r.record), 'the combined tree').text)
+      if (live && r.kind === 'ok') setFailText(checkOutputShown(r.record, 'the combined tree'))
     }, () => {})
     return () => { live = false }
   }, [checkFailed, check?.outputId])
@@ -241,7 +242,7 @@ export function OrchCombine({ root, edges, refresh, onOpenPath, workItems = [], 
   const tail = failText === null ? check?.tail ?? '' : failText.split('\n').slice(-TAIL_LINES).join('\n')
   const brief = attribution === null || target === null || combined === null ? '' : integrationFixBrief({
     attribution, to: target, labelOf, base: combined.base,
-    ...(attribution.kind === 'check' ? { command: checkCommand ?? checkDraft.trim(), exitCode: check?.exitCode ?? null, tail: outward(tail, 'the combined tree').text } : {})
+    ...(attribution.kind === 'check' ? { command: checkCommand ?? checkDraft.trim(), exitCode: check?.exitCode ?? null, tail: outward(tail, 'the combined tree', failText === null ? watchCut(tail) : { start: 'line' }).text } : {})
   })
   const send = (): void => {
     if (onSend === undefined || targetChat === undefined || brief === '' || target === null) return

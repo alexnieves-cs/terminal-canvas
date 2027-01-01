@@ -73,7 +73,7 @@ export function useDecisionInbox(deps: InboxDeps): Inbox {
     if (raw === undefined || raw === '') return undefined
     // The gate AT THE READ (`verify:verbs gate.2`): this line is pane text
     // handed to another surface, so it is scrubbed before it leaves here.
-    const line = outward(raw, `panel ${id}`).text
+    const line = outward(raw, `panel ${id}`, k === 'terminal' ? { start: 'line' } : undefined).text
     return line.length > LAST_LINE_MAX ? `${line.slice(0, LAST_LINE_MAX - 1)}…` : line
   }
   const v = useSyncExternalStore((cb) => { listeners.add(cb); return () => { listeners.delete(cb) } }, () => version, () => version)

@@ -3,6 +3,7 @@ import type { AgentBackend, AgentSessionSnapshot } from '@shared/agent-session'
 import { BACKENDS, DEFAULT_BACKEND } from '@shared/agent-backends'
 import type { ChatStateInput } from '@renderer/panels/panel-state'
 import { toolFilePath, toolFilePaths } from '@shared/tool-index'
+import { outwardClip } from '@shared/outward'
 import { shortPath } from '@renderer/palette/panel-name'
 
 /**
@@ -415,11 +416,11 @@ export function toolArgument(input: Record<string, unknown>, keep = 2): string {
   const pathLike = input.file_path ?? input.path ?? input.notebook_path
   if (typeof pathLike === 'string') return shortPath(pathLike, keep)
   const first = input.command ?? input.pattern ?? input.url ?? input.description ?? input.query
-  if (typeof first === 'string') return first.length > 96 ? first.slice(0, 93) + '…' : first
+  if (typeof first === 'string') return first.length > 96 ? outwardClip(first, 94) : first
   // M358. A plan's row-sized argument is its first line (a heading, usually).
   if (typeof input.plan === 'string') {
     const line = input.plan.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find((l) => l !== '') ?? 'a plan'
-    return line.length > 96 ? line.slice(0, 93) + '…' : line
+    return line.length > 96 ? outwardClip(line, 94) : line
   }
   const files = toolFilePaths(input)
   if (files.length > 0) return `${shortPath(files[0]!, keep)}${files.length === 1 ? '' : ` and ${files.length - 1} more`}`

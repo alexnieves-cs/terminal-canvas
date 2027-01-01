@@ -39,6 +39,9 @@ export const TIMER_MAX_WORD = 'the longest interval is 24 days'
 /** How much of a run's output the node keeps. Memory only; the ledger keeps none. */
 export const WATCH_TAIL_BYTES = 8 * 1024
 
+/** M1401. For `outward`: a full tail lost its start, which may have been inside a key. A shorter one is whole, and keeps its first word. */
+export const watchCut = (tail: string): { start: 'word' | 'line' } => ({ start: tail.length >= WATCH_TAIL_BYTES ? 'word' : 'line' })
+
 /** How long a stopped process gets before SIGKILL. */
 export const WATCH_KILL_GRACE_MS = 2000
 
