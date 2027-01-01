@@ -682,6 +682,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1276 | A check that goes red when a part of the new window gets dearer, and names the part. [Log](build-log/m1276-what-each-part-costs.md). | ✅ done |
 | M1277 | The app opens straight to its floor. [Log](build-log/m1277-straight-to-the-floor.md). | ✅ done |
 | M1278 | The floor and the line above the prompt bar count the same things. [Log](build-log/m1278-one-list-of-what-waits.md). | ✅ done |
+| M1279 | The levels beside you stay drawn, so a movement finds them drawn. [Log](build-log/m1279-levels-stay-drawn.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1281 | What happens in a room is seen, and heard if you want. [Log](build-log/m1281-what-happens-is-seen.md). | ✅ done |
 | M1282 | One light falls on everything in the new design, and it goes further than the prototype. [Log](build-log/m1282-one-light.md). | ✅ done |
