@@ -11,7 +11,8 @@
 - When the plan changes by itself, the keyboard stays on the button it was on, or goes to the marks.
 - A task no longer fades in when it is drawn: it would do so again at every change of depth.
 
-What a task counts as is taken from its place in the list (`planStep`), so the list and the depths cannot disagree.
+What a task counts as comes from its place in the list and from whether somebody is at it (`planStep`).
 
 Checks: `lead.plan.1` to `lead.plan.4`, `desk.words.5`.
+Left: when a task finishes in the very moment a depth is changing, the keyboard can lose its place (`Depth`, asked of YD).
 Not tried: a real trackpad.
