@@ -5,13 +5,16 @@ import { join } from 'node:path'
 import { ShareMenu, app, powerMonitor, shell } from 'electron'
 import { IPC_EVENTS } from '../shared/ipc-contract'
 import type { PhoneAct, PhoneResult, PhoneView } from '../shared/phone-door'
+import { PHONE_MAY } from '../shared/phone-page'
 import { liveContents, type MainState } from './bootstrap/context'
 import { oneZoomOpen } from './bootstrap/one-window'
 import type { Stores } from './bootstrap/stores'
 import { createSafeStorageWrapper } from './credential-crypto'
 import { createPhoneBook } from './phone-book'
 import { authorityFile } from './phone-cert'
-import { createPhoneDoor } from './phone-door'
+import { createPhoneDoor, type DoorPage } from './phone-door'
+import { readPhonePages } from './phone-pages'
+import { createPhoneVerbs } from './phone-verbs'
 import { addressesOf, localHostOf, networksOf, type NetworkDeps } from './phone-network'
 import { createPhoneDesk } from './phone-view'
 
@@ -43,9 +46,18 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
   const keychain = createSafeStorageWrapper()
   const changed = (): void => liveContents(state)?.send(IPC_EVENTS.PHONE_CHANGED)
   const book = createPhoneBook({ file: join(userData, 'phones.json'), now: Date.now })
+  let read: ReturnType<typeof readPhonePages> | undefined
+  const page = (): ReturnType<typeof readPhonePages> => (read ??= readPhonePages(join(__dirname, 'phone')))
+  const pages = (): ReadonlyMap<string, DoorPage> => page().files
+  const { layoutStore } = stores
+  const verbs = createPhoneVerbs({
+    decide: () => state.decide?.for('the phone', PHONE_MAY) ?? null,
+    workspace: () => layoutStore.current().workspaces.find((w) => w.id === layoutStore.activeWorkspaceId()),
+    host: () => book.read().cert?.host ?? '', page: () => page().id, now: Date.now
+  })
   const desk = createPhoneDesk({
     book,
-    door: createPhoneDoor({ book, now: Date.now, ticks: () => performance.now(), pages: () => new Map(), onChanged: changed }),
+    door: createPhoneDoor({ book, now: Date.now, ticks: () => performance.now(), pages, verbs, onChanged: changed }),
     // Main also runs under plain Node on a server (`src/host`), where whoever has the page is far away: no second door there. Electron run as Node is not the app either, and has `versions.electron` all the same.
     allowed: () => process.type === 'browser' && oneZoomOpen(stores.layoutStore),
     networks: () => networksOf(network),
