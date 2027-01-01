@@ -14,6 +14,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export { createPractice } from './src/web/try/practice'
     export { GOALS, IDEAS, goalFor } from './src/web/try/stories'
+    export { historyOf, typedBy } from './src/renderer/one/proof/history'
     export { readQuestion } from './src/shared/answers'
     export * from './src/renderer/one/room/words'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
@@ -23,7 +24,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const said = (turns) => turns.filter((t) => t.role === 'assistant').flatMap((t) => t.blocks.filter((b) => b.type === 'text').map((b) => b.text)).pop() ?? ''
 
 function world() {
-  const p = M.createPractice({ home: '/practice', pace: 0.0005 }), d = p.doors
+  let clock = 1_800_000_000_000
+  const p = M.createPractice({ home: '/practice', pace: 0.0005, now: () => (clock += 40) }), d = p.doors
   const ends = new Map()
   d.agentSession.onEvent((e) => { if (e.type === 'result') ends.set(e.id, (ends.get(e.id) ?? 0) + 1) })
   const until = async (f, what) => { for (let i = 0; i < 2000; i += 1) { if (await f()) return; await sleep(2) } throw new Error(`never: ${what}`) }
@@ -81,6 +83,12 @@ async function story(goal, s, i) {
   if (!(await w.d.review.at({ repoRoot: lane.path, baselineSha: checked.tested?.base ?? '' })).files?.some((f) => f.path === 'docs/changes.md')) seen.push('what a person asked for changed nothing')
   const ready = await w.d.lane.merge({ lane: lane.path, dryRun: true }), merged = await w.d.lane.merge({ lane: lane.path, expectHead: ready.head })
   if (ready.kind !== 'ready' || merged.kind !== 'merged') seen.push(`merge: ${ready.kind}, ${merged.kind}`)
+  // The slider on the proof: what was typed leads to what each commit holds, with nothing in between that nobody recorded.
+  const h = await w.d.lane.history({ base: 'c0ffee0', lane: lane.path, edited: [] }), typed = []
+  for (const p of ['a', 'b', 'c']) for (const t of (await w.d.agentSession.transcript(p)).turns) for (const b of t.blocks) if (b.type === 'tool_use') for (const e of M.typedBy(b.name, b.input, '')) typed.push({ at: t.at, ...e })
+  const played = h.kind === 'read' ? M.historyOf(h, typed.sort((x, y) => x.at - y.at), (p) => p.slice(lane.path.length + 1)) : null, last = (played?.moments.length ?? 0) - 1
+  const lost = (played?.paths ?? []).filter((p) => played.moments.some((_, n) => 'not' in (played.stood(p, n) ?? {})) || played.stood(p, last) === null)
+  if (typed.length === 0 || played === null || played.holes.length > 0 || lost.length > 0 || !played.paths.includes('docs/changes.md')) seen.push(`history: ${JSON.stringify([h.kind, played?.holes, lost])}`)
   return seen
 }
 

@@ -46,6 +46,22 @@ interface Lane {
   /** The story's fault: not looked for yet, shown by a test, or put right. */
   fault: 'unseen' | 'shown' | 'fixed'
   merged: boolean
+  /** What each commit held, for the slider on the proof. */
+  saved: Array<{ sha: string; at: number; files: Record<string, string> }>
+}
+
+/** A practice file is as long as the part of it that a change shows. */
+const sideOf = (c: Change, without: '+' | '-'): string => c.lines.filter((l) => !l.startsWith('@@') && !l.startsWith(without)).map((l) => `${l.slice(1)}\n`).join('')
+/** What an agent would type to get from one text to the other: the lines that differ and one beside them, so that it is found once. */
+function editFor(was: string, is: string): { old_string: string; new_string: string } {
+  const a = was.split('\n'), b = is.split('\n')
+  let top = 0, end = 0
+  while (top < Math.min(a.length, b.length) && a[top] === b[top]) top += 1
+  while (end < Math.min(a.length, b.length) - top && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1
+  for (let more = 0; ; more += 1) {
+    const from = Math.max(0, top - more), to = Math.max(0, end - more), old = a.slice(from, a.length - to).join('\n')
+    if ((old.trim() !== '' && was.split(old).length === 2) || (from === 0 && to === 0)) return { old_string: old, new_string: b.slice(from, b.length - to).join('\n') }
+  }
 }
 
 const fileOf = (c: Held): ReviewFile => ({
@@ -79,6 +95,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
     for (const f of mine) f.committed = true
     l.commits += 1
     l.head = `${hashOf(`${l.path} ${l.commits} ${contentOf([...l.files.values()])}`)}00000000`
+    l.saved.push({ sha: l.head, at: now(), files: Object.fromEntries(mine.map((f) => [f.path, sideOf(f, '-')])) })
     return true
   }
   function changes(l: Lane, base: string): ReviewResult {
@@ -149,9 +166,9 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       return yes === true
     }
     const change = async (l: Lane, c: Change): Promise<void> => {
-      const words = c.lines.filter((x) => x.startsWith('+')).map((x) => x.slice(1)).join('\n')
-      if (c.isNew === true && !l.files.has(c.path)) await use('Write', { file_path: `${l.path}/${c.path}`, content: words }, `Wrote ${c.path}`, 2600)
-      else await use('Edit', { file_path: `${l.path}/${c.path}`, old_string: c.lines.filter((x) => x.startsWith('-')).map((x) => x.slice(1)).join('\n'), new_string: words }, `Changed ${c.path}`, 2400)
+      const had = l.files.get(c.path), is = sideOf(c, '-')
+      if (c.isNew === true && had === undefined) await use('Write', { file_path: `${l.path}/${c.path}`, content: is }, `Wrote ${c.path}`, 2600)
+      else await use('Edit', { file_path: `${l.path}/${c.path}`, ...editFor(had === undefined ? sideOf(c, '+') : sideOf(had, '-'), is) }, `Changed ${c.path}`, 2400)
       write(l, c)
     }
     const tests = (l: Lane): Promise<void> => {
@@ -369,7 +386,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         if (s === undefined) return { kind: 'refused', reason: 'a practice agent has no script for this task' }
         stories.set(req.itemId, s)
         const n = lanes.size + 1
-        const l: Lane = { id: `lane-${n}`, itemId: req.itemId, panelId: req.chatPanelId, path: `${options.home}/.worktrees/recipes-${s.id}-${n}`, branch: `room/${s.id}-${n}`, createdAt: now(), head: MAIN, commits: 0, files: new Map(), fault: 'unseen', merged: false }
+        const l: Lane = { id: `lane-${n}`, itemId: req.itemId, panelId: req.chatPanelId, path: `${options.home}/.worktrees/recipes-${s.id}-${n}`, branch: `room/${s.id}-${n}`, createdAt: now(), head: MAIN, commits: 0, files: new Map(), fault: 'unseen', merged: false, saved: [] }
         lanes.set(l.id, l)
         return { kind: 'lane', path: l.path, worktreeId: l.id, branch: l.branch, root }
       },
@@ -405,6 +422,17 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
         const plan = { branch: l.branch, into: 'main', commits: Math.max(1, l.commits) }
         if (req.dryRun === true) return { kind: 'ready', ...plan, head: l.head, root, intoHead: MAIN, ...(loose(l).length > 0 ? { uncommitted: true as const } : {}) }
         return { kind: 'merged', ...plan, sha: merge(l).sha }
+      },
+      async history(req) {
+        const l = [...lanes.values()].find((x) => x.path === req.lane || (req.merged !== undefined && x.head === req.merged))
+        if (l === undefined) return { kind: 'gone', reason: 'The practice room is new each time it opens, and this was made in an earlier one.' }
+        const blobs: Record<string, { text: string }> = {}
+        const blob = (text: string): string => { const k = hashOf(text); blobs[k] = { text }; return k }
+        const read = l.saved.filter((c) => c.at <= (req.read ?? Infinity))
+        // The commits of git are in whole seconds and are read as the end of theirs. These know better.
+        const commits = [...read.map((c) => ({ sha: c.sha, at: c.at - 999, files: Object.fromEntries(Object.entries(c.files).map(([p, t]) => [p, blob(t)])) })),
+          ...(l.merged || loose(l).length === 0 ? [] : [{ sha: 'now', at: now(), now: true as const, files: Object.fromEntries(loose(l).map((f) => [f.path, blob(sideOf(f, '-'))])) }])]
+        return { kind: 'read', base: MAIN, tip: l.head, squashed: false, folders: [l.path], files: Object.fromEntries([...l.files.values()].map((f) => [f.path, f.isNew === true ? null : blob(sideOf(f, '+'))])), apart: [], commits, blobs }
       },
       // Nobody else works here: the branch it goes into never moves on by itself, and nothing clashes.
       update: async () => ({ kind: 'current', into: 'main' }),

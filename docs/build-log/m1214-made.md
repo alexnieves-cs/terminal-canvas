@@ -11,3 +11,7 @@
 - Decisions, outside One zoom, draws the plain rows as before: `ReceiptView` takes `draw` from the proof only.
 
 To look at it: `npm run dev:web`, then `/one-proof/?scene=ready`. Check: `verify-one-proof-made.cjs`.
+
+The practice room (`src/web/try`) plays the slider too: each of its commits keeps what it held, and its agents type edits that lead
+there (`editFor`). A practice file is as long as the part of it that a change shows. `practice.orders.1` plays every story through
+`historyOf` and wants no hole.
