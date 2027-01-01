@@ -93,7 +93,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
             ...overlay
           }
 
-      execFile(
+      const child = execFile(
         bin,
         args,
         {
@@ -123,5 +123,10 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
           })
         }
       )
+      if (opts?.input !== undefined) {
+        // Git may end before it has read it all, which is an answer and not a crash.
+        child.stdin?.on('error', () => {})
+        child.stdin?.end(opts.input)
+      }
     })
 }
