@@ -49,7 +49,7 @@
 @keyframes z8-sweep { from { transform: translateX(60%); } 70% { opacity: 1; } to { transform: translateX(-240%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { [data-eight] .z8-prompt__ring > b { display: none; } [data-eight] :is(.z8-prompt__ring, .z8-prompt__glow) > i { animation: none; } }
 
-[data-eight] .z8-prompt__paper { border-radius: var(--z-pill); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); }
+[data-eight] .z8-prompt__paper { border-radius: var(--z-pill); background: var(--z-glow), var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); }
 [data-eight] .z8-prompt__row { display: flex; align-items: center; gap: 6px; min-height: 68px; padding: 8px 10px 8px 8px; }
 [data-eight] .z8-prompt[data-tall] .z8-prompt__row { flex-wrap: wrap; }
 [data-eight] .z8-prompt[data-tall] .z8-prompt__field { order: -1; flex-basis: 100%; margin: 4px 0 2px; padding: 0 6px; }

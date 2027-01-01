@@ -151,9 +151,9 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   const over = (top, under) => under.map((v, i) => v + (top[i] - v) * top[3])
   const head = tokens.get('--z-lit')
   const stops = [...head.matchAll(/light-dark\((#\w+), (#\w+)\)/g)].map((m) => ({ light: P.rgbOf(m[1]), dark: P.rgbOf(m[2]) }))
-  // The light from above, at its strongest, which is the last inset shadow of the paper's edge.
-  const fall = (name) => { const m = [...tokens.get(name).matchAll(/light-dark\(rgb\((.+?)\), rgb\((.+?)\)\)/g)].pop(), c = (v) => { const [r, gr, b, a] = v.split(/[ /]+/).map(Number); return [r / 255, gr / 255, b / 255, a] }; return { light: c(m[1]), dark: c(m[2]) } }
-  const glow = { '--z-sheet': fall('--z-edge'), '--z-sheet-need': fall('--z-edge-need') }
+  // The light from above, at its strongest, which is the first stop of the gradient it is painted with.
+  const fall = (name) => { const m = [...tokens.get(name).matchAll(/light-dark\(rgb\((.+?)\), rgb\((.+?)\)\)/g)][0], c = (v) => { const [r, gr, b, a] = v.split(/[ /]+/).map(Number); return [r / 255, gr / 255, b / 255, a] }; return { light: c(m[1]), dark: c(m[2]) } }
+  const glow = { '--z-sheet': fall('--z-glow'), '--z-sheet-need': fall('--z-glow-need') }
   const worst = new Map()
   const see = (name, r) => worst.set(name, Math.min(worst.get(name) ?? 99, r))
   for (const t of ['light', 'dark']) for (const k of blends) for (const s of [0, 0.5, 1]) {
@@ -168,6 +168,9 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     // Large text: 3 to 1.
     stops.forEach((c, i) => see(`${t} headline stop ${i} on the ground`, ratio(c[t], g) * 1.5))
   }
+  // M1285. Blurred light inside the edge was drawn again for every card in every frame of a zoom. It is a gradient, and the edge is sharp.
+  const blurred = ['--z-edge', '--z-edge-need'].filter((n) => [...tokens.get(n).matchAll(/inset (\S+) (\S+) (\S+)/g)].some((m) => parseFloat(m[3]) > 0))
+  ok('eight.glow.1 the edge of paper has no blur in it, and its light is a gradient', blurred.length === 0 && ['--z-glow', '--z-glow-need'].every((n) => tokens.get(n).startsWith('linear-gradient(')), blurred.join(', '))
   // Paper you cannot see through carries the same light.
   for (const t of ['light', 'dark']) for (const [paper, edge, inks] of [['--z-solid', '--z-sheet', ['--z-ink', '--z-ink-2', '--z-ink-3', '--z-pri']], ['--z-need-bg', '--z-sheet-need', ['--z-ink', '--z-ink-2', '--z-need-ink']]])
     for (const ink of inks) see(`${t} ${ink} on ${paper} where light falls on it`, ratio(colour(ink, t), over(glow[edge][t], colour(paper, t))))

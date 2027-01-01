@@ -106,9 +106,13 @@
   /* In the dark a shadow says nothing about where paper ends: a lit top edge does. */
   /* Light passing over a colour: never the paper, which in the dark would be a gap. */
   --z-glint: light-dark(#ffffff, #dbe7ff);
-  --z-edge: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.13)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.7), rgb(190 210 255 / 0.055)), inset 0 34px 44px -34px light-dark(rgb(255 255 255 / 0.9), rgb(160 190 255 / 0.13));
+  --z-edge: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.13)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.7), rgb(190 210 255 / 0.055));
+  /* The light that falls on paper from above, painted behind what is on it: `background: var(--z-glow), var(--z-sheet)`. It was a blurred
+     inset shadow in the edge, and thirty cards of those were the dearest thing in a zoom (M1285). */
+  --z-glow: linear-gradient(light-dark(rgb(255 255 255 / 0.45), rgb(160 190 255 / 0.065)), light-dark(rgb(255 255 255 / 0.278), rgb(160 190 255 / 0.04)) 11px, light-dark(rgb(255 255 255 / 0.143), rgb(160 190 255 / 0.021)) 22px, light-dark(rgb(255 255 255 / 0.055), rgb(160 190 255 / 0.008)) 34px, light-dark(rgb(255 255 255 / 0), rgb(160 190 255 / 0)) 52px);
   /* Paper with something waiting on it is lit amber from above. The sentence on it says what waits. */
-  --z-edge-need: inset 0 1px 0 light-dark(#ffffff, rgb(255 224 150 / 0.42)), inset 0 0 0 1px light-dark(rgb(242 161 0 / 0.26), rgb(251 192 45 / 0.24)), inset 0 64px 64px -56px light-dark(rgb(255 190 60 / 0.32), rgb(251 180 45 / 0.2));
+  --z-edge-need: inset 0 1px 0 light-dark(#ffffff, rgb(255 224 150 / 0.42)), inset 0 0 0 1px light-dark(rgb(242 161 0 / 0.26), rgb(251 192 45 / 0.24));
+  --z-glow-need: linear-gradient(light-dark(rgb(255 190 60 / 0.192), rgb(251 180 45 / 0.12)), light-dark(rgb(255 190 60 / 0.136), rgb(251 180 45 / 0.085)) 14px, light-dark(rgb(255 190 60 / 0.079), rgb(251 180 45 / 0.049)) 30px, light-dark(rgb(255 190 60 / 0.034), rgb(251 180 45 / 0.021)) 48px, light-dark(rgb(255 190 60 / 0), rgb(251 180 45 / 0)) 84px);
   /* How much of an agent's own colour falls on the paper under it. */
   --z-cast: 0.34;
   --z-lift-0: 0 1px 3px rgb(0 0 0 / 0.16);
@@ -151,6 +155,8 @@
   /* No light on it either: only its outline. */
   --z-edge: inset 0 0 0 1px var(--z-rule);
   --z-edge-need: inset 0 0 0 1px var(--z-need-ink);
+  --z-glow: none;
+  --z-glow-need: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

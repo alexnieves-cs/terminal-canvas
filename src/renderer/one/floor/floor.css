@@ -11,14 +11,14 @@
   flex-direction: column;
   padding: var(--z-5);
   border-radius: var(--z-r-xl);
-  background: var(--z-sheet);
+  background: var(--z-glow), var(--z-sheet);
   box-shadow: var(--z-edge), var(--z-lift-1);
   color: var(--z-ink);
   cursor: pointer;
   overflow: hidden;
   transition: background-color var(--z-t-2), box-shadow var(--z-t-2), translate var(--z-t-2) var(--z-ease);
 }
-[data-eight] .one-floor__card[data-needs-you] { background: var(--z-sheet-need); }
+[data-eight] .one-floor__card[data-needs-you] { background: var(--z-glow), var(--z-sheet-need); }
 [data-eight] .one-floor__card:hover { translate: 0 -2px; box-shadow: var(--z-edge), var(--z-lift-2); }
 [data-eight] .one-floor__card:focus-visible { outline: 3px solid var(--z-pri); outline-offset: 3px; }
 [data-eight] .one-floor__name { display: flex; align-items: baseline; gap: var(--z-3); font-size: var(--z-fs-title); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
