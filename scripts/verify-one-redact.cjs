@@ -70,14 +70,16 @@ const slow = HOSTILE.map((x) => { const text = x.repeat(Math.ceil(400_000 / x.le
 ok('one-redact.10 400,000 characters of anything take well under a second', slow[0][1] < 1000, say(slow.slice(0, 4)))
 
 let whole = true
-try { redactSecrets('A'.repeat(12_000_000)); redactSecrets('eyJ'.repeat(4_000_000)) } catch { whole = false }
+try { redactSecrets('A'.repeat(12_000_000)); redactSecrets('eyJ'.repeat(4_000_000)); redactSecrets(`Basic ${'A'.repeat(12_000_000)}`) } catch { whole = false }
 ok('one-redact.12 one word of twelve million letters is read and not refused', whole, '')
 
 const b64 = (x) => Buffer.from(x).toString('base64'), pw = b64('amy:hunter2-and-more'), odd = b64('amy:pässwörd')
-const open = [`curl -H "Authorization: Basic ${pw}" x`, `{"Authorization":"Basic ${pw}"}`, `{\\"authorization\\": \\"Basic ${pw}\\"}`, `> proxy-authorization: basic ${pw}`, `Authorization: Basic ${odd}`, `headers.set('Authorization', 'Basic ${pw}')`, `tried Basic ${pw} and failed`, `Authorization: Basic ${ESC}[1m${pw}${ESC}[0m`]
-  .filter((x) => { const r = redactSecrets(x), twice = redactSecrets(r.text); return r.count !== 1 || r.text.includes(pw.slice(0, 8)) || r.text.includes(odd.slice(0, 8)) || !/basic (?:\x1b\[1m)?\[redacted password\]/i.test(r.text) || twice.count !== 0 })
+const open = [`curl -H "Authorization: Basic ${pw}" x`, `{"Authorization":"Basic ${pw}"}`, `{\\"authorization\\": \\"Basic ${pw}\\"}`, `> proxy-authorization: basic ${pw}`, `Authorization: Basic ${odd}`, `headers.set('Authorization', 'Basic ${pw}')`, `tried Basic ${pw} and failed`, `Authorization: Basic ${ESC}[1m${pw}${ESC}[0m`,
+  `Authorization: Basic ${pw.slice(0, 15)}\n  ${pw.slice(15)}`, `Basic ${pw.slice(0, 13)}\r\n${pw.slice(13)}\nnext`, `"Basic ${Buffer.from('amy:???>>>???').toString('base64').replace(/\//g, '\\/')}"`, `'Basic ' + '${pw}'`, `Basic%20${pw}`, `{"auth basic": "x", "auths": {"h": {"auth": "${pw}"}}}`.replace('auth basic', 'x basic'), `//npm.example.com/:_auth=${pw} basic `,
+  `{"name":"Authorization","value":"Basic ${odd}"}`, `[Authorization] => Basic ${odd}`, `'Authorization': b'Basic ${odd}'`, `authorization: [ 'Basic ${odd}' ]`, `authorization: >-\n  Basic ${odd}`]
+  .filter((x) => { const r = redactSecrets(x), twice = redactSecrets(r.text); return r.count !== 1 || r.text.includes(pw.slice(0, 8)) || r.text.includes(odd.slice(0, 8)) || !r.text.includes('[redacted password]') || r.text.includes('===') || pw.slice(15).length < 8 || r.text.includes(pw.slice(-10)) || twice.count !== 0 })
 ok('one-redact.13 a name and a password sent as Basic go, with what stands round them left', open.length === 0, open.join(' | '))
-const kept = ['Basic authentication is off', 'the basic understanding-of-it', 'Visual Basic programming', 'basic internationalization', 'BASIC configuration/setup', 'Authorization: basic', 'basicConfig(level=1)'].filter((x) => redactSecrets(x).text !== x)
+const kept = ['Basic authentication is off', 'the basic understanding-of-it', 'Visual Basic programming', 'basic internationalization', 'BASIC configuration/setup', 'Authorization: basic', 'basicConfig(level=1)', 'Authorization: Basic authentication is required', 'Basic Only', 'basic M106', `Basic ${b64('hello there, all')}`, 'auth: true', '"auth": "none-of-the-above"', `Basic ${'x'.repeat(40)}\nnext`].filter((x) => redactSecrets(x).text !== x)
 ok('one-redact.14 and the word basic before an ordinary word takes nothing', kept.length === 0, kept.join(' | '))
 const quiet = [`${ESC}7`, `${ESC}=`, `${ESC}>`, `${ESC}[?25l`, `${ESC}[?2004h`, `${ESC})0`].filter((c) => { const r = redactSecrets(`a ${KEYS.github.slice(0, 15)}${c}${KEYS.github.slice(15)} z`); return r.text !== `a [redacted github token]${c} z` })
 ok('one-redact.15 a code that only sets something, inside a key, does not hide it', quiet.length === 0, say(quiet))

@@ -39,6 +39,10 @@ for (const [kind, [key, secret]] of Object.entries(KEYS)) for (const colour of [
 ok('redact-cut.end.1 a key cut anywhere, with colours in it or not, does not show what the cut left at the end, and the words before it stay', ends.length === 0, say(ends))
 ok('redact-cut.start.1 nor at the start, where it has lost what says that it is a key', starts.length === 0, say(starts))
 
+const C = ['?25l', '[?25l', '[?2004h', ')0', '*B'].map((half) => redactCut(`${half}${S.github.slice(20)} and then stopped`, { start: 'word' }).text).filter((t) => t !== ' and then stopped')
+const basicCuts = ['asic', 'sic', 'ic', 'c'].map((half) => redactCut(`${half} ${LOGIN} went`, { start: 'word' }).text).filter((t) => shows(t, LOGIN)), word = redactCut('c programming language notes', { start: 'word' }).text
+ok('redact-cut.start.2 nor when the cut fell in a code inside it or in the word Basic, and an ordinary word after such a half stays', C.length === 0 && basicCuts.length === 0 && word.includes('programming'), say([C, basicCuts, word]))
+
 const wrong = []
 for (const name of ['RSA PRIVATE KEY', 'PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PGP PRIVATE KEY BLOCK']) {
   const inside = rows(40), pem = `-----BEGIN ${name}-----\n${inside}\n-----END ${name}-----`, all = `before\n${pem}\nafter`
