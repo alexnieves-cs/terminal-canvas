@@ -1,0 +1,33 @@
+/* M1311. The phone's part of the new window's settings. */
+[data-eight] .phone-set { display: flex; flex-direction: column; color: var(--z-ink); font-size: var(--z-fs-body); }
+/* It lies on the sheet's toned paper, so each part keeps the edge the sheet's own lines have. */
+[data-eight] .phone-set > :not(.one-set__line) { padding: var(--z-3) var(--z-4) 0; }
+[data-eight] .phone-set > :not(.one-set__line):last-child { padding-bottom: var(--z-3); }
+[data-eight] .phone-set > :is(ul, ol) { border-top: 1px solid var(--z-rule); }
+[data-eight] .phone-set > .phone-set__acts:has(+ ul) { padding: 0 var(--z-4) var(--z-3); }
+[data-eight] .phone-set :is(h3, p, ul, ol) { margin: 0; padding: 0; }
+[data-eight] .phone-set :is(li, .phone-set__over) p { text-wrap: pretty; color: var(--z-ink-2); overflow-wrap: anywhere; }
+[data-eight] .phone-set :is(ul, ol) { list-style: none; }
+[data-eight] .phone-set__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--z-2); }
+
+[data-eight] .phone-set > .phone-set__phones { padding-top: 0; }
+[data-eight] .phone-set__phones li { display: flex; align-items: center; justify-content: space-between; gap: var(--z-3); padding: var(--z-3) 0; }
+[data-eight] .phone-set__phones li + li { border-top: 1px solid var(--z-rule); }
+[data-eight] .phone-set__phones b { display: block; font-weight: 600; }
+[data-eight] .phone-set__phones span { color: var(--z-ink-2); font-size: var(--z-fs-small); }
+
+[data-eight] .phone-set__steps { counter-reset: step; display: flex; flex-direction: column; gap: var(--z-5); }
+[data-eight] .phone-set__steps > li { counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--z-2); padding-left: 44px; position: relative; }
+[data-eight] .phone-set__steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--z-sel); color: var(--z-on-sel); font-weight: 650; }
+[data-eight] .phone-set__steps h3 { font-size: var(--z-fs-lead); font-weight: 600; line-height: 30px; }
+[data-eight] .phone-set summary { width: fit-content; color: var(--z-ink-2); cursor: pointer; border-radius: var(--z-r-s); }
+[data-eight] .phone-set code { display: block; margin-top: var(--z-2); font-family: var(--z-mono); font-size: var(--z-fs-small); line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
+
+[data-eight] .phone-set__code { display: flex; flex-wrap: wrap; align-items: center; gap: var(--z-5); }
+[data-eight] .phone-set__code > div:last-child { flex: 1 1 180px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--z-2); font-variant-numeric: tabular-nums; }
+[data-eight] .phone-qr { flex: none; width: 232px; border-radius: var(--z-r-l); overflow: hidden; background: var(--z-solid); color: var(--z-ink); box-shadow: var(--z-lift-1); animation: phone-qr var(--z-t-2) var(--z-ease); }
+[data-eight] .phone-qr svg { display: block; width: 100%; }
+@keyframes phone-qr { from { opacity: 0; transform: scale(0.94); } }
+
+[data-eight] .phone-set__over { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--z-2); }
+[data-eight] .phone-set__over p { flex: 1 1 260px; }
