@@ -645,6 +645,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
 | M1232 | A question in the prompt bar is answered above it, and everything it says can be opened. [Log](build-log/m1232-answers-on-the-bar.md). | ✅ done |
 | M1233 | The lead says first what waits for you, in one line, once. [Log](build-log/m1233-the-lead-speaks-first.md). | ✅ done |
+| M1234 | A room with no seat left says so, and the small things the last reviews found. [Log](build-log/m1234-a-full-room-says-so.md). | ✅ done |
 | M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
 | M1241 | A room learns from being corrected: what you send back can become a rule, and every later order carries it. [Log](build-log/m1241-room-rules.md). | ✅ done |
 | M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
@@ -666,6 +667,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 | M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
+| M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
