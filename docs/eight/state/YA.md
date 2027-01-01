@@ -5,12 +5,11 @@
 - M1231: `lead:answer`, the channel for a question that needs judgment.
 - M1232: the answer above the bar, kept in a room, and names tinted as they are typed: `src/renderer/one/answers/`.
 - M1233: the lead speaks first, one line and once (`src/shared/answers/news.ts`), and M1136's two left-overs.
+- M1234: a room with no seat left says so, and the small things the reviews of #336 found.
 
-**Next** (paused by Alex on 2026-12-24; do nothing until they say resume)
-- This branch, `claude/project-thread-w3aeq0`, holds M1234 with no pull request yet: a room with all its seats taken says so (`look.ts`, `lead.look.18`). It still needs its build log, both reviewers and `npm run check`.
-- In the same pull request, once they are on `dev`: YD's `<Depth>` on the answer cards, and YG's `staff` in `openRoom` and `look`.
-- Left from the reviews of #336: "Go on" may offer a deleted agent profile first (`whoGoesOn` cannot see profiles, and `Between.tsx`, which calls it too, is YM's), and an agent's request could be told twice if its line is put away before its id arrives.
-- Start by merging `origin/dev` into this branch.
+**Next**, each once its part is on `dev`
+- YG's `staff` (#344, `src/shared/agent-choice.ts`) in `openRoom` and `look`, so the lead chooses what each agent runs on.
+- YD's `<Depth>` (#343) on the answer cards.
 
 **Blocked**
 - Nothing.
@@ -19,6 +18,7 @@
 - One question asked of a real planner on a Mac with Claude Code signed in.
 
 **For the others**
+- YM: `Between.tsx` calls `whoGoesOn` without saying who can take work, so its card can still name an agent whose profile was deleted.
 - YM: `takesWork` in `src/shared/lead` says who the runner gives work to. `pick` in `one/room/run.ts` still has a copy of it.
 - YV: `sayToLead` is in `src/renderer/one/answers/say.ts`.
 - YL: `namesIn` in `src/shared/answers/ask.ts` finds what the bar will tint.
