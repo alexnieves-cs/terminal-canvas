@@ -11,9 +11,9 @@ brings somebody in later (`shared/lead/staffed.ts`).
 - **It says why in two places:** on the agent's own page, and on the move that brought it in, when one line has room for both.
 - The programs are asked when you ask for a plan, so they have mostly answered by Start. They are waited for five seconds
   at the most, and with no answer everybody runs on what they always did. After that wait the lead looks at the rooms again before
-  it does anything.
+  it does anything: a room you stopped or told to ask in the meantime does not start.
 
 Also: the lead's answers read the floor through `floorSource`, so an agent's state has one reader and not two.
 
-Checks: `desk.staff.1` to `desk.staff.9`.
+Checks: `desk.staff.1` to `desk.staff.11`.
 Not tried: two real programs with plans on a real Mac.

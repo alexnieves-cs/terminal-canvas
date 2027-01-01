@@ -176,10 +176,26 @@ check('desk.staff.9 what you changed in a profile while it was being staffed sta
     const w = world([planOf([T('a')])]); w.engines = BOTH(); w.team = [mateOf('a'), mateOf('b'), mateOf('c')]; await w.make()
     const { draftId } = await ask(w), list = w.list; let n = 0
     w.list = async () => { if (++n === 2) w.team = w.team.map((t) => (t.id === 'c' ? { ...t, brief: 'Mine', ...more } : t)); return list() }
-    const r = await w.desk.begin(draftId), c = w.team.find((t) => t.id === 'c'); return [r.ok, c.brief, c.engine?.by, c.engine?.backend]
+    const r = await w.desk.begin(draftId), c = w.team.find((t) => t.id === 'c'); return [r.ok, c.brief, c.engine?.by, c.engine?.backend, w.rooms.get()[0].moves.some((m) => /Codex/.test(m.why ?? ''))]
   }
   const got = [await run({}), await run({ engine: { backend: 'claude', by: 'you', at: 1 } })]
-  return eq(got, [[true, 'Mine', 'lead', 'codex'], [true, 'Mine', 'you', 'claude']]) || got
+  return eq(got, [[true, 'Mine', 'lead', 'codex', true], [true, 'Mine', 'you', 'claude', false]]) || got
+})
+check('desk.staff.10 a room you told to ask, or stopped, while the programs answered does not start by itself', async () => {
+  const run = async (how) => {
+    const w = world([planOf([T('a')])]); let n = 0, roomId
+    w.engines = async () => { if (++n === 2) await w.rooms.change((rs) => ({ ok: true, value: rs.map((r) => ({ ...r, ...how })) })); return BOTH() }
+    await w.make(); ({ roomId } = await ask(w, { rule: 'go' })); return [n, w.room(roomId).plan.length, w.room(roomId).team.length, w.desk.get().drafts[0]?.state]
+  }
+  const got = [await run({ rule: 'ask' }), await run({ stopped: 9 }), await run({})]
+  return eq(got, [[2, 0, 0, 'ready'], [2, 0, 0, 'ready'], [2, 1, 3, undefined]]) || got
+})
+check('desk.staff.11 a profile that could not be saved leaves no choice on another that does not join', async () => {
+  const w = world([planOf([T('a')])]); w.engines = [E('claude', { installed: false }), E('codex')]; w.team = [mateOf('a'), mateOf('b'), mateOf('c')]; await w.make()
+  const { draftId } = await ask(w), save = w.saveMate; let n = 0
+  w.saveMate = async (t) => { if (++n === 2) throw new Error('The disk is full'); return save(t) }
+  const r = await w.desk.begin(draftId)
+  return !r.ok && /disk is full/.test(r.reason) && eq(madeBy(w), [null, null, null]) && w.rooms.get()[0].team.length === 0 || [r, w.team]
 })
 check('desk.undo.1 taking back every move leaves the room as it was, and the board without its tasks', async () => {
   const w = await world().make(), { roomId, draftId } = await ask(w), was = bare(w.room(roomId))
