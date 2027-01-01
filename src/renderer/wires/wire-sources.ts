@@ -33,8 +33,6 @@ export function noteNumbers(text: string): number[] {
 
 // ── A terminal ─────────────────────────────────────────────────────────────
 
-/** Escapes stripAnsi leaves: a charset pick (ESC ( B), keypad and cursor-save modes (ESC = > 7 8). */
-const ESC_REST = /\x1b(?:[()*+\-./#%][0-9A-Za-z@<=>]|[=>78c])/g
 /** C0 controls but tab, and DEL, after escapes are gone (a lone ESC included). */
 const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f]/g
 
@@ -47,7 +45,7 @@ export function cleanLine(raw: string): string {
   const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
   const cr = line.lastIndexOf('\r')
   const shown = cr === -1 ? line : line.slice(cr + 1)
-  return stripAnsi(shown).replace(ESC_REST, '').replace(CONTROLS, '')
+  return stripAnsi(shown).replace(CONTROLS, '')
 }
 
 /** At most this often a terminal's lines go out, and at most this much is held between. */

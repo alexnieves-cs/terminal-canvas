@@ -373,7 +373,7 @@ const grow = (st, id, text) => U.applyChunk(st, id, text, U.offsetFor(st, id) + 
 //      card as though the agent had printed it.
 {
   const fn = typeof U.stripAnsi === 'function' ? U.stripAnsi : null
-  const raw = '\x1b[32mgreen\x1b[0m \x1b[2K\x1b[1;5Hmoved \x1b]0;a title\x07after \x1b]0;st title\x1b\\end\x07!'
+  const raw = '\x1b[32mgreen\x1b[0m \x1b[2K\x1b[1;5Hmoved \x1b]0;a title\x07after \x1b]0;st title\x1b\\end\x07!\x1b7\x1b8\x1b(B\x1b='
   const out = fn ? fn(raw) : null
   ok('ansi.1 stripAnsi drops SGR, CSI, both OSC terminators and a bare BEL, and keeps the text',
     out === 'green moved after end!', JSON.stringify(out))
