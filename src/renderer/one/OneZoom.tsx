@@ -25,7 +25,6 @@ import { DepthRoom } from './depth'
 import { Extras } from './extras'
 import { keptAsYours } from '@renderer/canvas/yours-guard'
 import { panelName } from '@renderer/palette/panel-name'
-import { notifyDone } from '@renderer/shell/toast'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
 const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
@@ -45,7 +44,7 @@ const ELSEWHERE: Record<Exclude<OneCommand['kind'], 'show'>, string> = {
   tidy: 'Tidy works on the canvas.',
   flip: 'Flip works on the canvas.',
   feedback: 'Prepare feedback works on the canvas.',
-  reset: 'Nothing was reset. The canvas is reset while it is in front.'
+  reset: 'Nothing was reset. Go to the canvas to reset it.'
 }
 
 /**
@@ -204,7 +203,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       <LeadKeeper engine={engine} />
       <RuleAccept engine={engine} />
       {/* The switch lives in Settings, and Settings is under this window. Without a way out here, turning it on is a trap. */}
-      <Button look="quiet" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false).then(() => notifyDone('This is the canvas', 'View, then Your Rooms, goes back to your rooms')) }}>Back to the canvas</Button>
+      <Button look="quiet" className="one__leave" onClick={() => { void window.canvas.settings.set('labs.oneZoom', false) }}>Back to the canvas</Button>
     </div>,
     document.body
   )

@@ -968,8 +968,8 @@ export const SETTINGS: readonly SettingDef[] = [
     // The description says what a person gets TODAY; a lane that puts a surface
     // behind it changes this sentence in the same pull request.
     id: 'labs.oneZoom',
-    label: 'Open to your rooms',
-    description: 'the app opens to your rooms, where a lead runs agents on what you ask for; off opens it to the canvas, with everything on it as it was',
+    label: 'Show your rooms',
+    description: 'your rooms, where a lead runs agents on what you ask for; off shows the canvas, and the rooms give out no new work until this is on again',
     keywords: ['new', 'design', 'one zoom', 'room', 'rooms', 'floor', 'canvas', 'redesign', 'labs'],
     type: 'boolean',
     default: true,

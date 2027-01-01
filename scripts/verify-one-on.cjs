@@ -35,7 +35,7 @@ void (async () => {
 
     await app.js(`document.querySelector('.one__leave').click()`)
     s = await until(app, (x) => !x.one && x.said.includes('Your Rooms'))
-    ok('one-on.leave.1 "Back to the canvas" shows the canvas and says how to come back', !s.one && !s.covered && s.app === 'visible' && s.said.includes('View, then Your Rooms'), s)
+    ok('one-on.leave.1 "Back to the canvas" shows the canvas, and says that the rooms wait and how to come back', !s.one && !s.covered && s.app === 'visible' && s.said.includes('no new work until you go back: View, then Your Rooms'), s)
     ok('one-on.menu.2 and the menu follows', await view('Your Rooms') === false && await view('The Canvas') === true)
     main.close()
     await app.quit()
@@ -48,6 +48,9 @@ void (async () => {
     await again.js(`require('electron').Menu.getApplicationMenu().items.find((m) => m.label === 'View').submenu.items.find((m) => m.label === 'Your Rooms').click()`)
     s = await until(app, (x) => x.one && x.covered)
     ok('one-on.menu.3 View, then Your Rooms, goes back', s.one && s.covered, s)
+    await again.js(`require('electron').Menu.getApplicationMenu().items.find((m) => m.label === 'View').submenu.items.find((m) => m.label === 'The Canvas').click()`)
+    s = await until(app, (x) => !x.one && x.said.includes('no new work'))
+    ok('one-on.leave.3 View, then The Canvas, says it as well', !s.one && s.said.includes('no new work'), s)
     again.close()
   } catch (e) { ok('one-on.ran', false, e.stack) }
   finally { if (app) await app.quit(); R.cleanup(machine.userData, socket) }
