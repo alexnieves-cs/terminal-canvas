@@ -5,12 +5,14 @@ it showed the task's program, judged the task by it, and then another one ran.
 
 - Where the agent has its own, the sheet names it, with its model, judges the task by it, and says it is changed in the profile.
   The picker is closed there, because what it set would not count.
-- The task keeps its own program. It may be given to another agent later.
-- After Undo an agent has no program of its own again, and the picker is open.
+- A conversation the task has already comes before both, because the start goes on in it. The sheet says so.
+- In an arrangement only the agent who starts has its own program. The others run on Claude Code, and the sheet says that too.
+- The task keeps its own program: it may be given to another agent later. What the sheet would fall back to is not saved there,
+  since nobody saw it.
 
-**Which sides each program may take.** All of them, as far as this can be known without being signed in. A verdict is plain text
-at the end of an answer, and every program in the registry gives its answer as text; each may write in the lane and run checks
-there. So no side is closed in the registry. What the room does is ask once more where a verdict cannot be read, and then stop
-with the agent named, so that you can give that side to somebody else.
+**Which sides each program may take.** No side is closed in the registry. A verdict is plain text at the end of an answer, and
+every program in it gives its answer as text. Those that ask permission may stop for you on the way, and a command of your own
+(`acp-custom`) can do whatever it does: nothing is known of it ahead. What the room does is ask once more where a verdict cannot
+be read, and then stop with the agent named, so that you can give that side to somebody else.
 
-Checked: `start-own.1` in `scripts/verify-first-run.cjs`.
+Checked: `start-own.1` and `start-own.2` in `scripts/verify-first-run.cjs`.
