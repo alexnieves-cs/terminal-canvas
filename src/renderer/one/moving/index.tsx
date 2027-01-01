@@ -98,7 +98,7 @@ function OnFloor({ engine, rooms }: PartProps & { rooms: readonly Room[] }): JSX
   return (
     <>
       {card && seen !== null && (
-        <section className="one-moving" aria-label="Your work from the current app">
+        <section className="one-moving" aria-label="Your work from the canvas">
           <Headline>Your work can come along.</Headline>
           <p>The {sumOf(seen.plan)} on this canvas would make {count(seen.plan.rooms.length, 'room')}. You see everything first, and nothing starts.</p>
           <ul aria-label="Rooms it would make">

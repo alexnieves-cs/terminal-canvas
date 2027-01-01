@@ -37,6 +37,7 @@ const { app, BrowserWindow, webContents } = require('electron')
 // tournament and shape rows); Simple is pinned by verify:palette full.*.
 // Read by main's settings:list, so it must be set before any handler runs.
 process.env.TC_FULL ??= '1'
+process.env.TC_ONE_ZOOM ??= '0' // M1407: these look at the canvas, which the One zoom window covers.
 
 // On CI, as panels-harness.cjs decides it; TC_SHOT_OFFSCREEN=1 tries it locally.
 const SHOT_OFFSCREEN = !!process.env.CI || process.env.TC_SHOT_OFFSCREEN === '1'

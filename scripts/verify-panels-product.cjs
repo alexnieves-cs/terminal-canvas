@@ -793,7 +793,10 @@ runPanelsSuite('product', WATCHDOG_MS, async (ctx) => {
       await wc.executeJavaScript(`(() => { const h = document.querySelector('.panel[data-panel-id="cu1"] .panel__chrome'); const r = h.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + 30, clientY: r.top + r.height / 2 }; h.dispatchEvent(new MouseEvent('mousedown', o)); window.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); return true })()`)
       const retired = await waitUntil(() => wc.executeJavaScript(`(() => { const ids = [...document.querySelectorAll('[data-annotation]')].map((g) => g.getAttribute('data-annotation')).sort(); return ids.includes('cuA') ? false : ids })()`), 3000)
       await zoomToScale(wc, 0.2)
-      const far = await wc.executeJavaScript(`(() => { const s = document.querySelector('.annotation-layer--starter'); const own = [...document.querySelectorAll('svg.annotation-layer')].find((x) => !x.classList.contains('annotation-layer--starter')); return { detail: document.querySelector('.world').getAttribute('data-detail'), starter: s ? getComputedStyle(s).visibility : null, own: own ? getComputedStyle(own).visibility : null } })()`)
+      const readFar = () => wc.executeJavaScript(`(() => { const s = document.querySelector('.annotation-layer--starter'); const own = [...document.querySelectorAll('svg.annotation-layer')].find((x) => !x.classList.contains('annotation-layer--starter')); return { detail: document.querySelector('.world').getAttribute('data-detail'), starter: s ? getComputedStyle(s).visibility : null, own: own ? getComputedStyle(own).visibility : null } })()`)
+      // Hidden at the end of a transition, so it is given a moment, and the last look is the one that counts.
+      let far = await readFar()
+      for (let i = 0; i < 10 && far.starter !== 'hidden'; i++) { await sleep(100); far = await readFar() }
       ok(id, covered.paints === false && covered.hit === 'cu2' && own.paints === true && open.paints === true &&
         Array.isArray(retired) && JSON.stringify(retired) === JSON.stringify(['cuB', 'cuN']) &&
         far.detail !== 'tail' && far.starter === 'hidden' && far.own === 'visible',

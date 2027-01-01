@@ -38,7 +38,8 @@ export function notify (request: ToastRequest, restKind?: PillRest['kind']): Toa
   const decision = toastDecision(request, restKind)
   if (decision.kind !== 'show') return decision
   const options = {
-    duration: TOAST_MS[decision.outcome],
+    ...(request.id === undefined ? {} : { id: request.id }),
+    duration: request.ms ?? TOAST_MS[decision.outcome],
     ...(decision.detail === undefined ? {} : { description: decision.detail })
   }
   // Three calls rather than one with a variant prop, because sonner gives each
@@ -49,6 +50,9 @@ export function notify (request: ToastRequest, restKind?: PillRest['kind']): Toa
   else toast.success(decision.sentence, options)
   return decision
 }
+
+/** Takes one back before its time. */
+export const unsay = (id: string): void => { toast.dismiss(id) }
 
 /** Convenience for the common pair, so a caller never has to remember the arm names. */
 export const notifyDone = (sentence: string, detail?: string): ToastDecision => notify({ sentence, outcome: 'done', ...(detail === undefined ? {} : { detail }) })

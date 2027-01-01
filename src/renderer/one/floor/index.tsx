@@ -31,7 +31,7 @@ const CROSS_MS = 1150
 const partOfDay = (hour: number): string => (hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon')
 
 /** What the floor has no card for, in one sentence that says where it is. */
-const elsewhere = ({ needs }: Outside): string => (needs.length === 0 ? '' : `${needs.length === 1 ? `${needs[0]} needs` : `${needs[0]} and ${needs.length - 1} more need`} you in the current app, outside any room`)
+const elsewhere = ({ needs }: Outside): string => (needs.length === 0 ? '' : `${needs.length === 1 ? `${needs[0]} needs` : `${needs[0]} and ${needs.length - 1} more need`} you on the canvas, outside any room`)
 
 export function headline(floor: readonly FloorRoom[], hour: number, outside: Outside = NOBODY): { hello: string; about: string; sub: string } {
   const waits = floor.reduce((n, r) => n + r.needs, outside.needs.length)

@@ -45,7 +45,7 @@ const baseOf = (path: string): string => path.replace(/\/+$/, '').split('/').pop
 const or = (...names: (string | undefined)[]): string => names.map((n) => oneLine((n ?? '').split('\n').find((l) => l.trim() !== '') ?? '', 60)).find((n) => n !== '') ?? 'no name'
 const at = (cwd: string): string => (cwd.trim() === '~' ? 'home' : baseOf(cwd))
 
-/** Plain words for a panel, like the ones the current app lists it by. Not the same ones: `panelName` lives in the window, takes a live panel, and numbers the terminals it has open. */
+/** Plain words for a panel, like the ones the canvas lists it by. Not the same ones: `panelName` lives in the window, takes a live panel, and numbers the terminals it has open. */
 export function panelNameOf(p: PersistedPanel, taskTitle?: (itemId: string) => string | undefined, mateName?: (teammateId: string) => string | undefined): string {
   if (p.title !== undefined && p.title.trim() !== '') return or(p.title)
   switch (p.kind) {
@@ -98,7 +98,7 @@ const PANEL: { [K in KeysOf<PersistedPanel>]: (p: PersistedPanel, named: Named) 
 
 const WORKSPACE: { [K in keyof Required<Workspace>]: (ws: Workspace, layout: LayoutSnapshot) => Made[] } = {
   id: NOTHING, name: NOTHING, camera: NOTHING, selectedId: NOTHING, focusedId: NOTHING,
-  // The rooms themselves, how the current app arranged one page, the starter's own marks, and a shared canvas's plumbing.
+  // The rooms themselves, how the canvas arranged one page, the starter's own marks, and a shared canvas's plumbing.
   rooms: NOTHING, orchestrate: NOTHING, starter: NOTHING, share: NOTHING, crdt: NOTHING,
   panels: (ws, layout) => {
     const named = namesIn(ws, layout)

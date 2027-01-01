@@ -1,4 +1,4 @@
-/* M1302. Work from the current app: the card on an empty floor, what would happen, and the look over. */
+/* M1302. Work from the canvas: the card on an empty floor, what would happen, and the look over. */
 [data-eight] .one-moving { position: absolute; z-index: 2; inset: 60px var(--z-6) 140px; margin: auto; width: min(620px, calc(100% - 2 * var(--z-6))); height: fit-content; max-height: calc(100% - 200px); overflow: auto; box-sizing: border-box; padding: var(--z-6); border-radius: var(--z-r-xxl); background: var(--z-sheet); box-shadow: var(--z-edge), var(--z-lift-2); text-align: center; }
 /* The floor's own words for "no rooms" say the same thing in the same place. */
 [data-eight].one:has(.one-moving) .one-floor__empty { visibility: hidden; }
@@ -6,7 +6,7 @@
 [data-eight] .one-moving ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--z-2); margin: var(--z-5) 0 0; padding: 0; list-style: none; }
 [data-eight] .one-moving li { max-width: 240px; padding: 6px 14px; border-radius: var(--z-r-full); background: var(--z-tone); color: var(--z-ink); font-size: var(--z-fs-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-eight] .one-moving__do { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--z-2); margin-top: var(--z-6); }
-/* Under the way back to the current app, clear of the floor's headline. */
+/* Under the way back to the canvas, clear of the floor's headline. */
 [data-eight] .one-moving__later { position: absolute; z-index: 2; right: var(--z-4); top: 52px; display: flex; flex-direction: column; align-items: flex-end; width: min(264px, 22vw); }
 [data-eight] .one-moving__later .z8-btn { max-width: 100%; height: auto; text-align: end; white-space: normal; }
 [data-eight] .one-moving__said .z8-line { border-radius: var(--z-r-m); background: var(--z-solid); box-shadow: var(--z-edge), var(--z-lift-1); color: var(--z-ink); }
