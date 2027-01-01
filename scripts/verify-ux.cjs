@@ -263,7 +263,7 @@ const canvas = canvasOwn + [['useShellTail', 'useShellTail.ts'], ['useHistoryVer
     /badge: \(count\) => \{ app\.dock\?\.setBadge\([^}]*\); menuBarCount\(count\) \}/.test(stores) &&
       /installMenuBar\(\(\) => state\.window, stores\.layoutStore, \(from\) => voicePanel\?\.toggle\(from\), \(\) => voicePanel\?\.closedAtWork\(\) \?\? false\)/.test(index) &&
       /send\(\.\.\.windowCommand\(settings, \{ kind: 'new-task' \}, IPC_EVENTS\.SPAWN_OPEN_SHEET, 'task'\)\)/.test(bar) && /globalShortcut\.register\(NEW_TASK_GLOBAL_CHORD, pressed\)/.test(bar) &&
-      /const pressed = \(\): void => \{ if \(usesPanel\(\)\) togglePanel\?\.\('keys'\); else newTask\(\) \}/.test(bar) && /togglePanel !== null && oneZoomOpen\(settings\)/.test(bar) &&
+      /const pressed = \(\): void => \{ if \(usesPanel\(\)\) togglePanel\?\.\('keys'\); else newTask\(\) \}/.test(bar) && /togglePanel !== null && \(oneZoomOpen\(settings\) \|\| closedAtWork\(\)\)/.test(bar) &&
       /if \(!ok\) console\.warn/.test(bar) && /n > 0 \? String\(n\) : ''/.test(bar) &&
       /if \(typeof id === 'string'\) attentionJumpRef\.current\(id\)\s*else jumpAttentionImplRef\.current\(1\)/.test(canvas),
     '')
