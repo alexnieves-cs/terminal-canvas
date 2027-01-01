@@ -613,9 +613,9 @@ export function buildMergesArgs(root: string, notIn: string): string[] {
   return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]
 }
 
-/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. */
-export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[]): string[] {
-  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
+/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. `middle` looks for the line between the two sides alone, which is all that is left when somebody took out the other two. */
+export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[], middle = false): string[] {
+  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', middle ? '^={7}[[:space:]]?$' : '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
 }
 
 /** M1111. The commit being merged in here, if a merge is under way. */
