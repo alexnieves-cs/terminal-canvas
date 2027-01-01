@@ -5,7 +5,7 @@
   On a Mac: Actions, `bench-panels`, `what: one` (add `base: dev` to compare with dev). The numbers are in `docs/build-log/m1271-the-covered-canvas.md`.
 - M1271: the covered canvas draws nothing, and thirty agents no longer stop the app. At rest it is at the goal but for its longest frames; movement is not.
 
-**Paused by Alex, 2026-12-24 04:06Z. Start again only when Alex says so. Where to pick up:**
+**Resumed by Alex, 2027-01-01. Picked up from here:**
 1. The first pull request (M1270, M1271) is ready but not opened. The source was attacked and read cold at a2ded3c, nothing left to fix; since then only documents and a merge of `dev`.
    `npm run check` on the merge: 134 of 136, and the two red ones (`verify:toolbox`, `verify:rd-l-f`) are red in the container on `dev` too. Still to do: the window suites on the merge, then open, then merge.
 2. M1272 (floor words, agent names) and M1273 (camera numbers) are two patches in the project files, `2026-12-24-ys-speed-lane/`, made on a2ded3c. `git am` them on this branch after the first pull request. M1272 passes `verify:one-floor` and types; M1273 passes `verify:one-floor` and builds, and has not been measured on a Mac. Nobody has reviewed either.
