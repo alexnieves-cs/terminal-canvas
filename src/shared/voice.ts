@@ -2,6 +2,7 @@ import type { AnswerMark } from './answers'
 import type { DecideAct, DecideShort } from './decide'
 import { LEAD_GOAL_MAX } from './lead/plan'
 import { ROOM_TEXT_MAX } from './rooms'
+import type { Heard, ListenAnswer, QuickVoice, VoiceAct } from './voice-speech'
 
 /**
  * M1260. WHAT THE MENU BAR PANEL AND THE APP'S OWN WINDOW SAY TO EACH OTHER.
@@ -92,9 +93,11 @@ export interface QuickPanelState {
   view: QuickView | null
   /** The window has just been closed with work going on: said once. */
   stayed: boolean
+  /** M1262. Whether it can be talked to. */
+  voice: QuickVoice
 }
 
-/** All the panel can do: hear where things stand, ask for a few things, close itself and say how tall it is. */
+/** All the panel can do: hear where things stand, ask for a few things, close itself, say how tall it is, and hand over what the microphone hears while it is open. */
 export interface QuickBridge {
   hello(): Promise<QuickPanelState>
   ask(ask: QuickAsk): Promise<QuickAnswer>
@@ -103,6 +106,15 @@ export interface QuickBridge {
   onState(listener: (state: QuickPanelState) => void): () => void
   /** It has just been opened: the keyboard goes to the prompt. */
   onShown(listener: () => void): () => void
+  /** It has just been put away: nothing listens or speaks after this. */
+  onGone(listener: () => void): () => void
+  voice(act: VoiceAct): void
+  /** Before the microphone is opened. The words come by `onHeard`, under this name. */
+  listen(id: string): Promise<ListenAnswer>
+  sound(id: string, samples: Float32Array): void
+  done(id: string): void
+  drop(id: string): void
+  onHeard(listener: (heard: Heard) => void): () => void
 }
 
 export const QUICK_TEXT_MAX = LEAD_GOAL_MAX

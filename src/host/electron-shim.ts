@@ -471,6 +471,18 @@ class PowerMonitor extends EventEmitter {
 }
 export const powerMonitor = new PowerMonitor()
 
+/**
+ * M1262. INERT: a hosted canvas has no menu bar panel, so nothing here ever
+ * opens a microphone or starts the process that turns sound into text.
+ */
+export const systemPreferences = {
+  getMediaAccessStatus: (): string => 'denied',
+  askForMediaAccess: (): Promise<boolean> => Promise.resolve(false)
+}
+export const utilityProcess = {
+  fork: (): never => { throw new Error('A hosted canvas does not turn speech into text.') }
+}
+
 const sessionStub = {
   setPermissionRequestHandler: (): void => {},
   setPermissionCheckHandler: (): void => {},
@@ -546,5 +558,6 @@ export { hub as __hubForVerify }
 
 export default {
   app, ipcMain, BrowserWindow, webContents, dialog, shell, clipboard, nativeImage, Menu, MenuItem,
-  Tray, Notification, ShareMenu, globalShortcut, screen, powerSaveBlocker, powerMonitor, session, net, safeStorage
+  Tray, Notification, ShareMenu, globalShortcut, screen, powerSaveBlocker, powerMonitor, session, net, safeStorage,
+  systemPreferences, utilityProcess
 }

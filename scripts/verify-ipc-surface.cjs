@@ -410,7 +410,7 @@ app.whenReady().then(() => {
   // `verify:meta` ipc-count.1 checks this number on every pull request.
   // +1: env:engines (M1251), what each agent CLI says about itself: models,
   // a sign-in as yes or no, plan use. No model is run and no account named.
-  const EXPECTED_CHANNELS = 255
+  const EXPECTED_CHANNELS = 256
   ok(`1 every contract channel has a main-process handler (${channels.length} channels)`,
     missing.length === 0 && channels.length === EXPECTED_CHANNELS,
     missing.length ? `unhandled: ${missing.join(', ')}` : `count=${channels.length}`)

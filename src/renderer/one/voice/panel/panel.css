@@ -88,3 +88,18 @@ html[data-eight], html[data-eight] body { margin: 0; background: transparent; ov
 @keyframes quick-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes quick-beat { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { [data-eight] .quick__rooms i[data-on] { animation: none; } }
+
+/* M1262. Talking. */
+[data-eight] .quick__said .z8-btn { margin-inline-start: var(--z-2); }
+[data-eight] .quick__wait:empty { display: none; }
+[data-eight] .quick__setup { display: flex; flex-direction: column; gap: var(--z-3); padding: var(--z-4); border-radius: var(--z-r-l); background: var(--z-solid); animation: quick-in var(--z-t-3) var(--z-ease); }
+[data-eight] .quick .quick__setup h2 { margin: 0; font-size: var(--z-fs-body); color: var(--z-ink); }
+[data-eight] .quick__setup p { color: var(--z-ink-2); font-size: var(--z-fs-small); }
+[data-eight] .quick__setup .quick__not { color: var(--z-fail-ink); }
+[data-eight] .quick__setup progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: var(--z-r-full); overflow: hidden; background: var(--z-tone); }
+[data-eight] .quick__setup progress::-webkit-progress-bar { background: var(--z-tone); }
+[data-eight] .quick__setup progress::-webkit-progress-value { background: var(--z-pri); border-radius: var(--z-r-full); transition: inline-size var(--z-t-2) var(--z-ease); }
+[data-eight] .quick__setup small { color: var(--z-ink-3); font-variant-numeric: tabular-nums; }
+[data-eight] .quick__backhead { display: flex; align-items: center; justify-content: space-between; }
+/* Heard by a screen reader, and seen in the field already. */
+[data-eight] .quick__heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

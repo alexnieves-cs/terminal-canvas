@@ -167,6 +167,7 @@ import type { MachineCostSnapshot, MachineCostTarget } from './machine-cost'
 import type { PoolNode } from './workflow-nodes'
 import type { JobAccount, RecoveryChoice } from './job-journal'
 import type { QuickAnswer, QuickNews, QuickToWindow } from './voice'
+import type { ModelAct, SpeechModel } from './voice-speech'
 
 /** M93. A snapshot's metadata: the stamp is the file's name and the restore's key. */
 export interface SnapshotMeta { at: number; bytes: number; workspaces: number; panels: number }
@@ -746,6 +747,8 @@ export const IPC = {
   LEAD_PLAN: 'lead:plan',
   /** M1260. The app's window tells main what the menu bar panel shows, and whether work is going on that would stop with it (main/voice-panel.ts). */
   QUICK_VIEW: 'quick:view',
+  /** M1262. The speech model on this Mac, for the settings: look, get it, stop getting it, remove it (main/voice-model.ts). */
+  VOICE_MODEL: 'voice:model',
   /** M1231. A question and the lines of some cards in, sentences that each name a card out: one headless run with no tools. */
   LEAD_ANSWER: 'lead:answer',
   /** M48. The environment report: what main found at startup, key names only. */
@@ -2226,6 +2229,8 @@ export interface CanvasBridge {
     news(news: QuickNews | null): Promise<void>
     onAsk(answer: (ask: QuickToWindow) => Promise<QuickAnswer>): () => void
   }
+  /** M1262. The settings' half of talking. What is said in the panel never comes here. */
+  voice: { model(act: ModelAct): Promise<SpeechModel> }
   /** M1031. A workspace's rooms. The window goes through `renderer/rooms/rooms-client.ts`, which does a change again when it was `stale`. */
   room: {
     list(workspaceId: string): Promise<Room[]>
