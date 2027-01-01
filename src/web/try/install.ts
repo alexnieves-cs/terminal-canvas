@@ -8,7 +8,9 @@ const HOME = '/Users/you'
 // What the lead kept is about rooms that ended with the last visit.
 try { for (const key of Object.keys(window.localStorage)) if (key.startsWith('tc-lead:')) window.localStorage.removeItem(key) } catch { /* nothing kept, nothing to clear */ }
 
-const practice = createPractice({ home: HOME })
+/** `?first`: nothing is here yet, to look at the first ten minutes. `&pace=` is for the check that drives it. */
+const ask = new URLSearchParams(location.search)
+const practice = createPractice({ home: HOME, empty: ask.has('first'), pace: Number(ask.get('pace')) || 1 })
 const demo = createDemoBridge({ cast: { workspace: 'Practice', tasks: [] }, shapes, notice: () => {}, home: HOME, appVersion: __TC_VERSION__, over: practice.doors, canvas: practice.canvas })
 window.canvas = demo.bridge
 void demo.bridge.settings.set('labs.oneZoom', true)

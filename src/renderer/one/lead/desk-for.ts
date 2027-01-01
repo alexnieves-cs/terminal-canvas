@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { LeadFacts } from '@shared/lead'
+import { takesWork, type LeadFacts } from '@shared/lead'
 import { busyWith, waitingFor, type AgentId, type Room } from '@shared/rooms'
 import { TEAMMATES_MAX, type PersistedTeammate } from '@shared/teammates'
 import { WORK_ITEM_STATES, type PersistedWorkItem } from '@shared/work-items'
@@ -89,6 +89,7 @@ export function factsFor(engine: OneEngine, teammates: readonly PersistedTeammat
     task: (id) => { const w = items.find((i) => i.id === id); return w === undefined ? undefined : { title: w.title, checks: w.checks ?? [] } },
     roster: (room) => { const folder = placeOf(room); return teammates.slice(0, TEAMMATES_MAX).map((t) => handOf(t, folder)) },
     folder: placeOf,
+    takes: (agent) => takesWork(agent, (id) => teammates.some((t) => t.id === id)),
     working: (agent) => panelsOf(engine, agent, teammates).some(inTurn) || (engine.rooms.get() ?? []).some((r) => busyWith(r, agent) !== undefined),
     nameOf: (agent) => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent',
     limit

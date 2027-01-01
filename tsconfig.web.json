@@ -20,5 +20,5 @@
       "@renderer/*": ["./src/renderer/*"]
     }
   },
-  "include": ["./src/renderer/**/*", "./src/shared/**/*", "./src/preload/index.ts", "./src/web/**/*", "./src/main/world-sim.ts", "./src/host-web/**/*", "./src/host/wire.ts"]
+  "include": ["./src/renderer/**/*", "./src/shared/**/*", "./src/preload/index.ts", "./src/web/**/*", "./src/phone/**/*", "./src/main/world-sim.ts", "./src/host-web/**/*", "./src/host/wire.ts"]
 }
