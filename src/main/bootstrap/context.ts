@@ -45,6 +45,8 @@ import type { WatchRunner } from '../watch-runner'
 export interface MainState {
   /** The shell window, or null between a close and the next `createWindow`. */
   window: BrowserWindow | null
+  /** M1260. Told of every window `createWindow` makes: closing it may have to hide it (main/voice-panel.ts). Null until the panel exists. */
+  windowMade: ((window: BrowserWindow) => void) | null
   /**
    * Which backend spawns panels. A DirectBackend until the startup probe
    * reassigns it, so a `pty:create` that somehow arrives before the probe
@@ -123,6 +125,7 @@ export interface MainState {
 export function createMainState(): MainState {
   return {
     window: null,
+    windowMade: null,
     backend: createDirectBackend('startup: tmux not probed yet'),
     loginEnv: {},
     gitPath: null,
