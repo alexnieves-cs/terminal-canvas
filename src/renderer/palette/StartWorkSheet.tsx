@@ -11,7 +11,8 @@ import { applyRecipe, type Recipe } from '@shared/recipes'
 import { setupLine } from '@shared/repo-setup'
 import type { SetupReadResult } from '@shared/ipc-contract'
 import { startAgentName, startWorkBackendFit, startWorkBackendRows, startWorkNeeds, startWorkRefusal, startWorkRoot, startWorkSummary, startWorkSwarmRefusal, startWorkWho, type StartWorkRepo } from './start-work'
-import { DEFAULT_BACKEND, type AgentBackend } from '@shared/agent-backends'
+import { backendOf, DEFAULT_BACKEND, type AgentBackend } from '@shared/agent-backends'
+import { ownEngine } from '@shared/agent-engine'
 import { fitSummary } from '@shared/backend-fit'
 import { effectivePermissionMode, fitPermissionMode, permissionModeLine, type EffectiveMode, type ToolInventoryResult } from '@shared/toolbox'
 import { preflightTools, recipePreflight, recipeTexts, type Preflight } from '@shared/recipe-portability'
@@ -337,7 +338,11 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   }, [ctxBase, modeRead, modeCwd])
   const backendRows = startWorkBackendRows(baseChoice, ctx, taskText)
   // M403. The installed engine (the launcher's answer) before the default.
-  const backend = backendPick ?? preselectBackend(backendRows, [model.backend, last?.backend, installedFirstBackend(model.available), DEFAULT_BACKEND])
+  const forTask = backendPick ?? preselectBackend(backendRows, [model.backend, last?.backend, installedFirstBackend(model.available), DEFAULT_BACKEND])
+  // M1254. What was chosen for the agent comes before the task's, so the sheet judges and names what will really run.
+  const whoFirst = startWorkWho({ ...baseChoice, backend: forTask }, ctx, prefer === '' ? undefined : prefer)
+  const own = whoFirst.kind === 'picked' || whoFirst.kind === 'reuse' ? ownEngine(whoFirst.mate) : undefined
+  const backend = own === undefined ? forTask : backendOf(own)
   const choice = { ...baseChoice, ...(backend === DEFAULT_BACKEND ? {} : { backend }) }
   const needs = startWorkNeeds(choice, ctx)
   const blocking = startWorkRefusal(choice, ctx)
@@ -478,7 +483,8 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       title: title.trim(), root: chosenRoot, ...(swarm === '' ? {} : { swarm }),
       ...(teammateId === '' ? {} : { teammateId }),
       ...(teammateId === '' && who.kind === 'reuse' ? { preferTeammateId: who.mate.id } : {}),
-      ...(backend === DEFAULT_BACKEND ? {} : { backend }),
+      // The task keeps its own: it may be given to another agent later.
+      ...(forTask === DEFAULT_BACKEND ? {} : { backend: forTask }),
       ...(recipe === undefined || Object.keys(params).length === 0 ? {} : { recipeParams: params }),
       ...(issue === undefined ? {} : { issue }),
       ...(brief.trim() === '' ? {} : { brief: brief.trim() }),
@@ -488,7 +494,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       if (result.kind === 'refused') { setRefusal(result.reason); return }
       // M323. Started: the draft is spent, and what it used is the next start's preselection.
       if (plainDoor) startDraftStore.clear()
-      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, backend })
+      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, backend: forTask })
       onDone()
     })
   }
@@ -627,15 +633,18 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             not, in the vendor's own words. Stated before a session exists. */}
         <label className="sheet__field">
           <span className="sheet__label">Backend</span>
-          <select className="sheet__select" data-start-backend value={backend} aria-label="backend"
+          <select className="sheet__select" data-start-backend value={backend} aria-label="backend" disabled={own !== undefined}
             onChange={(e) => { setBackendPick(e.target.value as AgentBackend); setRefusal(null) }}>
-            {backendRows.map((r) => (
+            {/* A program that is switched off or not found has no row of its own, and the first row would stand in for it. */}
+            {own !== undefined && <option value={backend}>{backendLabel}</option>}
+            {own === undefined && backendRows.map((r) => (
               <option key={r.backend} value={r.backend} disabled={r.fit.verdict === 'refused'} data-start-backend-row={r.backend} data-start-backend-fit={r.fit.verdict}>
                 {r.label}{r.fit.verdict === 'fits' ? ', which can do everything this task needs' : r.fit.verdict === 'refused' ? ` (cannot: ${r.fit.refusal ?? ''})` : `, without ${r.fit.rows.filter((x) => !x.ok).length} of what this task asks`}
               </option>
             ))}
           </select>
         </label>
+        {own !== undefined && mate !== undefined && <span className="sheet__defaults" data-start-own-engine>{teammateWord(mate)} runs on {backendLabel}{own.model === undefined ? '' : ` with the model ${own.model}`}. You can change that in its profile.</span>}
         <div className="sheet__field sheet__field--how" data-start-fit={fit.verdict}>
           <span className="sheet__label">This task</span>
           <span className="sheet__defaults sheet__fit">
@@ -652,7 +661,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             what stops a person hunting for a knob that is not here. */}
         <div className="sheet__field sheet__field--how">
           <span className="sheet__label">Runtime</span>
-          <span className="sheet__defaults" data-start-defaults>{runtimeDefaultsLine(backendLabel, {})} · {plan === null ? 'in its own worktree' : `${plan.line} · the person opens the pull request`}</span>
+          <span className="sheet__defaults" data-start-defaults>{runtimeDefaultsLine(backendLabel, own?.model === undefined ? {} : { model: own.model })} · {plan === null ? 'in its own worktree' : `${plan.line} · the person opens the pull request`}</span>
         </div>
         {/* The route to the grant, named — never a widening from inside a start. */}
         <button type="button" className="pf__verb pf__verb--word" data-start-open-teammates
