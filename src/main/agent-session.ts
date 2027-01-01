@@ -32,6 +32,7 @@ import type {
   AgentSessionEvent,
   FolderChange,
   HandedBack,
+  InterruptWhy,
   WithYou,
   QueuedMessage,
   SendResult,
@@ -164,8 +165,8 @@ export interface AgentSessionDeps {
    * claim. Absent means `env` for every session (every pre-M102 check).
    */
   envFor?: (id: string) => Record<string, string>
-  /** M1201. The person stopped this agent's turn: said at once, before the CLI has answered. */
-  onInterrupt?: (id: string) => void
+  /** M1201. This agent's turn is being stopped, and why: said at once, before the CLI has answered. */
+  onInterrupt?: (id: string, why: InterruptWhy) => void
   /** M1201. Where this agent's browser puts its pictures, when it has a browser. Asked at every spawn. */
   browserDir?: (id: string, cwd: string, order: string | undefined) => string | undefined
   newSessionId: () => string
@@ -533,7 +534,7 @@ export class AgentSessionManager {
     session.queue.splice(at < 0 ? session.queue.length : at, 0, { ...entry, correction: true })
     this.emitQueue(session)
     // M1122. Already being stopped, at a place where that breaks nothing.
-    return { result, interrupted: session.withYou === undefined && this.interrupt(id) }
+    return { result, interrupted: session.withYou === undefined && this.interrupt(id, 'correction') }
   }
 
   /**
@@ -676,7 +677,7 @@ export class AgentSessionManager {
   }
 
   /** True when a request was written; false with no turn in flight. */
-  interrupt(id: string): boolean {
+  interrupt(id: string, why: InterruptWhy = 'stop'): boolean {
     const session = this.sessions.get(id)
     if (!session || !session.inFlight || !session.proc) return false
     // M90. codex has no interrupt door: the only stop is a kill, which the
@@ -689,7 +690,7 @@ export class AgentSessionManager {
     const requestId = `tc-int-${++this.requestSeq}`
     session.proc.write(BACKEND_ADAPTERS[session.backend].encodeInterrupt?.(session, requestId) ?? interruptLine(requestId))
     session.interrupting = true
-    this.deps.onInterrupt?.(id)
+    this.deps.onInterrupt?.(id, why)
     this.clearInterruptTimer(session)
     const proc = session.proc
     session.interruptTimer = setTimeout(() => {
@@ -778,7 +779,7 @@ export class AgentSessionManager {
     if (session.interrupting) { this.cutting(session, taken); return }
     const asking = [...session.pending.values()].filter((p) => !session.external.has(p.requestId))
     const busy = session.awaitingHandshake ? undefined : busyWith(session.turns, asking)
-    if (row.interrupts && (now || busy === undefined) && this.interrupt(session.id)) {
+    if (row.interrupts && (now || busy === undefined) && this.interrupt(session.id, 'taken')) {
       taken.stopped = true
       session.stoppedForYou = true
       this.cutting(session, taken)
@@ -1699,7 +1700,7 @@ export class AgentSessionManager {
     if (session.inFlight) {
       if (!BACKENDS[session.backend].interrupts) {
         if (session.proc) { session.abortReason = 'cap'; session.proc.kill() }
-      } else this.interrupt(session.id)
+      } else this.interrupt(session.id, 'limit')
     }
     if (session.auto !== undefined) this.resolveAuto(session, 'stuck', 'cap')
     this.meterChanged(session)
@@ -1755,7 +1756,7 @@ export class AgentSessionManager {
         if (s.proc) { s.abortReason = 'budget'; s.proc.kill(); interrupted += 1 }
         continue
       }
-      if (this.interrupt(s.id)) interrupted += 1
+      if (this.interrupt(s.id, 'limit')) interrupted += 1
     }
     for (const s of this.sessions.values()) {
       this.emit({ id: s.id, type: 'budget', spent: crossing.spent, limit: crossing.limit, interrupted, unit: crossing.unit })

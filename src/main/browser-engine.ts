@@ -6,7 +6,7 @@ import { outward } from '../shared/outward'
 import { redactSecrets } from '../shared/redact'
 import { BROWSER_READ_MAX_BYTES, browserHost, normaliseTypedUrl } from '../shared/browser-panel'
 import {
-  BROWSER_KEYS, enterWouldPay, fieldKind, paysByWords, isLoopbackHost, judgeSite, questionShort, quoted, saysPay, siteOf, sums, wouldPay, writeOut, pageWords,
+  BROWSER_KEYS, asksForMore, boxPays, enterWouldPay, fieldKind, isLoopbackHost, judgeSite, paymentShown, questionShort, quoted, saysPay, siteOf, steady, wouldPay, writeOut, pageWords,
   type AxNode, type BrowserAct, type BrowserAnswer, type BrowserCommand, type BrowserQuestion, type ElementFacts, type OwnServer, type SiteVerdict
 } from '../shared/browser-agent'
 import { createBrowserProxy, type BrowserProxy } from './browser-proxy'
@@ -150,6 +150,8 @@ const LATE = 'the page is not answering. Close it and open it again'
 const FAR = 'the keyboard is in a frame this browser cannot read, so nothing was pressed'
 const OFF = 'it is switched off on the page'
 /** What Enter would press, for a person to read. */
+/** What stands beside the button that would be pressed: in a field, Enter presses its form's. */
+const BESIDE = (f: ElementFacts, sends: boolean): { near: string; after: string } => sends && f.editable ? { near: f.sendNear ?? '', after: f.sendAfter ?? '' } : { near: f.near ?? '', after: f.after ?? '' }
 const SENDS = (f: ElementFacts): string => (f.editable ? f.formSend : f.label) || 'a button'
 
 interface Described { backendNodeId: number; localName: string; frameId?: string; shadowRootType?: string; shadowRoots?: Described[]; children?: Described[] }
@@ -173,7 +175,7 @@ class AgentBrowser {
   private questions = 0
 
   /** The command in hand. What a page does with no command running is noted and refused, never put to the person. */
-  private busy: { does: BrowserCommand['do']; notes: string[]; wants: { key: string; question: BrowserQuestion; again?: string; then?: () => Promise<string> }[]; ok: boolean; paid: Set<string> } | null = null
+  private busy: { does: BrowserCommand['do']; notes: string[]; wants: { key: string; question: BrowserQuestion; again?: string; then?: () => Promise<string> }[]; ok: boolean; paid: Map<string, string> } | null = null
   private notes: string[] = []
   private readonly blocked = new Map<string, number>()
   /** Frames Chromium keeps in a process of their own, by session, with the session each one came from. Nothing in them is read here. */
@@ -440,9 +442,9 @@ class AgentBrowser {
     if (method === 'Page.javascriptDialogOpening') {
       const { type, message } = params as unknown as { type: string; message: string }
       // "Pay $5?" after the person said yes to that press is the same question. By itself it is one they were not asked.
-      // A sum the person was not shown is another question too, whatever words come with it.
-      const allowed = [...this.busy?.paid ?? []]
-      const paying = (paysByWords(message) && allowed.length === 0) || (allowed.length > 0 && sums(message).some((s) => !allowed.some((a) => sums(a).includes(s))))
+      // One that names a number the person's card did not show is another question too, whatever words come with it.
+      const shown = [...this.busy?.paid.values() ?? []].join(' ')
+      const paying = shown === '' ? boxPays(message) : asksForMore(message, shown)
       const yes = type === 'alert' || type === 'beforeunload' || (type === 'confirm' && this.busy?.ok === true && !paying)
       void page.debugger.sendCommand('Page.handleJavaScriptDialog', { accept: yes }, from || undefined).catch(() => undefined)
       if (type === 'beforeunload') return
@@ -483,7 +485,7 @@ class AgentBrowser {
       await this.load(url)
       return ''
     // The press is not repeated to hear the answer: it may have sent something.
-    }, `Do not press it again. Open ${url.slice(0, 1000)} to wait for the answer`)
+    }, `Do not press it again. Open ${address(url)} to wait for the answer`)
   }
 
   private popUp(url: string): void {
@@ -541,7 +543,7 @@ class AgentBrowser {
 
   private async one(command: BrowserCommand): Promise<BrowserAnswer> {
     if (this.over.signal.aborted) return { ok: false, why: this.why }
-    const busy: NonNullable<AgentBrowser['busy']> = { does: command.do, notes: this.notes.splice(0), wants: [], ok: 'ok' in command && command.ok === true, paid: new Set() }
+    const busy: NonNullable<AgentBrowser['busy']> = { does: command.do, notes: this.notes.splice(0), wants: [], ok: 'ok' in command && command.ok === true, paid: new Map() }
     this.busy = busy
     if (/^(?:click|type|press)$/.test(command.do)) this.pressed = Date.now()
     else if (command.do !== 'wait' && command.do !== 'read' && command.do !== 'picture' && command.do !== 'status') this.pressed = 0
@@ -777,13 +779,16 @@ class AgentBrowser {
     if (byName || yes(f)) {
       const button = byName ? named : says(f)
       const on = await this.where(node)
-      const key = `pay ${this.page} ${node} ${JSON.stringify([on, button, f.near ?? ''])}`
+      const beside = BESIDE(f, yes === enterWouldPay)
+      const whole = steady(JSON.stringify([on, button, beside]))
+      const key = `pay ${this.page} ${node} ${whole}`
       if (this.busy?.paid.has(key) === true) return f
-      await this.person(key, { kind: 'pay', button: scrub(button), on, near: scrub(f.near ?? '') }, undefined, `pay ${on} ${button} ${f.near ?? ''}`)
-      this.busy?.paid.add(key)
+      const question: BrowserQuestion = { kind: 'pay', button: scrub(button), on, near: scrub(beside.near), after: scrub(beside.after) }
+      await this.person(key, question, undefined, `pay ${whole}`)
+      this.busy?.paid.set(key, paymentShown(question))
       const again = await this.facts(node)
       if (says(again) !== says(f)) throw new No('the words on the button changed while the person was reading, so it was not pressed. If it counts down, wait until it has ended. Read the page again')
-      if ((again.near ?? '') !== (f.near ?? '') || await this.where(node) !== on) throw new No('the words beside the button changed while the person was reading, so it was not pressed. Read the page again')
+      if (steady(JSON.stringify(BESIDE(again, yes === enterWouldPay))) !== steady(JSON.stringify(beside)) || await this.where(node) !== on) throw new No('the words beside the button changed while the person was reading, so it was not pressed. Read the page again')
     }
     return f
   }
@@ -852,7 +857,7 @@ class AgentBrowser {
     const now = await this.facts(ref.node)
     if (!secret) secret = await this.secrets(ref.node, now, called, text.length)
     // The yes was for the field with that name. It may have got another one with the keyboard, or while an Enter was asked about.
-    else if (called(now) !== field || await this.where(ref.node) !== on) throw new No(RENAMED)
+    else if (called(now) !== field || now.label !== f.label || await this.where(ref.node) !== on) throw new No(RENAMED)
     // A page can pass the focus on when a field gets it. What is typed goes where the focus IS.
     const kept = await this.focused()
     if (kept !== ref.node && !(kept !== null && await this.holds(ref.node, kept))) throw new No('the page moved the typing somewhere else, so nothing was typed. Read the page again')
@@ -868,9 +873,10 @@ class AgentBrowser {
     if (fieldKind(f) === 'plain' && !this.secret.has(node)) return false
     const on = await this.where(node)
     const field = called(f)
-    await this.person(`secret ${this.page} ${node} ${JSON.stringify([on, field, letters])}`, { kind: 'password', field: scrub(field), letters, on }, undefined, `secret ${on} ${field}`)
+    await this.person(`secret ${this.page} ${node} ${JSON.stringify([on, field, f.label, letters])}`, { kind: 'password', field: scrub(field), letters, on }, undefined, `secret ${on} ${field}`)
     this.secret.add(node)
-    if (called(await this.facts(node)) !== field || await this.where(node) !== on) throw new No(RENAMED)
+    const again = await this.facts(node)
+    if (called(again) !== field || again.label !== f.label || await this.where(node) !== on) throw new No(RENAMED)
     return true
   }
 

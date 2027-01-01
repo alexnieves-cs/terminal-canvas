@@ -124,6 +124,8 @@ export interface AgentSessionSnapshot {
  * from anyone waits.
  */
 export interface WithYou { since: number; state: 'stopping' | 'yours'; busy?: string; /** It has been told to stop, and is about to. */ cut?: true }
+/** M1201. Why an agent's turn is being stopped: Stop, a limit, a correction that goes first, or a person taking it over. */
+export type InterruptWhy = 'stop' | 'limit' | 'correction' | 'taken'
 
 /** M1122. One file that is different after a person had the folder. */
 export interface FolderChange { path: string; what: 'added' | 'changed' | 'deleted' }

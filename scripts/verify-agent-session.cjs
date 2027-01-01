@@ -2006,7 +2006,7 @@ const isResult = (l) => l.includes('"type":"result"')
   /* M1201 — external.2, external.3. What an agent's browser leans on. */
   {
     const heard = []
-    const { manager, events } = makeManager({ onInterrupt: (id) => heard.push(id) })
+    const { manager, events } = makeManager({ onInterrupt: (id, why) => heard.push(`${id} ${why}`) })
     manager.create({ id: 'x2', cwd: '/repo' })
     manager.send('x2', 'hello')
     const enough = new AbortController()
@@ -2018,7 +2018,10 @@ const isResult = (l) => l.includes('"type":"result"')
     await tick(5)
     ok('external.2 a question whose asker gave up leaves the card and counts as a no', before === 1 && answer === false && manager.get('x2').pending.length === 0 && events.some((e) => e.type === 'permission-answered' && e.allow === false), JSON.stringify({ before, answer, after: manager.get('x2').pending.length }))
     manager.interrupt('x2')
-    ok('external.3 Stop is told to whoever else works for this agent, at once', JSON.stringify(heard) === '["x2"]', JSON.stringify(heard))
+    ok('external.3 Stop is told to whoever else works for this agent, at once', JSON.stringify(heard) === '["x2 stop"]', JSON.stringify(heard))
+    for (const [id, go] of [['x3', (m) => m.sendCorrection('x3', 'no, this way')], ['x4', (m) => m.takeOver('x4', true)]]) { manager.create({ id, cwd: '/repo' }); manager.send(id, 'hello'); await tick(5); go(manager) }
+    ok('external.4 a correction and a take over say that they are not Stop', JSON.stringify(heard.slice(1)) === '["x3 correction","x4 taken"]', JSON.stringify(heard))
+    for (const id of ['x3', 'x4']) manager.dispose(id)
     manager.dispose('x2')
   }
 

@@ -66,6 +66,15 @@ const load = (file, name) => {
   ok('one-browser.pay.1 a button that says it pays, or sends a form with a card in it, stops; so does Enter in that form; ordinary buttons do not',
     pay.length === 0 && not.length === 0 && A.wouldPay(b('Continue', { formCard: true })) && !A.wouldPay(b('Show help', { type: 'button', formCard: true })) && A.enterWouldPay(f({ formSend: 'Pay now' })) && A.enterWouldPay(f({ formSend: 'Send $50' })) && !A.enterWouldPay(f({ formSend: 'Search' })) && A.paysByWords('Send $50?') && A.paysByWords('Do you want to transfer 100 EUR?') && !A.paysByWords('Send the message?'), JSON.stringify({ pay, not }))
 
+  const distant = 'yearly plan is $9,000' + ' and some more words that fill the space in between'.repeat(3)
+  const shown = A.paymentShown({ kind: 'pay', button: 'Pay $5', on: 'http://localhost:9000', near: `${distant} for one mug`, after: 'Ships on 12 May' })
+  const more = ['Pay $9,000?', 'Pay USD 9000?', 'Pay 9000 dollars?', 'Pay $9 million?', 'Pay $5 thousand?', 'Pay 90,000 kr?', 'Pay five hundred?', 'Pay 5k?', 'Pay $5 000?', 'Pay \uff19\uff10?', 'Pay \u20ac5?', 'Pay 5 BTC?']
+  const same = ['Pay $5?', 'Pay $5.00 now?', 'Are you sure?', 'Ships on 12 May. Go on?', 'Pay for one mug?']
+  const passed = [...more.filter((m) => !A.asksForMore(m, shown)), ...same.filter((m) => A.asksForMore(m, shown))]
+  ok('one-browser.pay.2 a box after a yes is the same question only when every number and coin in it was on the card the person saw', passed.length === 0, JSON.stringify({ passed, shown }))
+  const money = ['Your card will be charged $90,000. Go on?', 'This costs 20 EUR', 'USD 5 will be taken'].filter((m) => !A.boxPays(m)), free = ['Delete 3 files?', 'Leave this page?'].filter((m) => A.boxPays(m))
+  ok('one-browser.pay.3 a box that names money is not answered OK without the person', money.length === 0 && free.length === 0 && A.steady('ends in 09:59') === A.steady('ends in 09:58') && A.steady('$5') !== A.steady('$6'), JSON.stringify({ money, free }))
+
   // ---- writing a page out ----
   const ax = (nodeId, role, name, childIds = [], more = {}) => ({ nodeId, role: { value: role }, name: { value: name }, childIds, backendDOMNodeId: Number(nodeId), ...more })
   let n = 0

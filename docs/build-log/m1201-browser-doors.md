@@ -19,9 +19,18 @@ new: `tc` alone prints the help it did before, and the MCP tool and the command 
 **A question** goes on the agent's own card, named `Browser asks`. It counts as high risk, so a room on Go ahead still
 puts it to the person. It has a new name each time, so no earlier yes answers it. The card shows the question in
 words. When the browser is closed or stopped, the question leaves the card. One that is open when the agent's turn ends
-stays, and a yes to it counts in the next turn. It counts for what the card said and no more:
-the words beside the button, the name of the field and its site are part of the question, and are read again after the
-yes. A sum the page asks about afterwards is a new question unless the card showed it.
+stays, and a yes to it counts in the next turn. It counts for what was asked:
+the words on a paying button and the nearest words before and after it, the name of a field, and the site. Main reads
+them again after the yes, and asks again when one has changed. Enter in a field presses its form's button, so the words
+are the ones beside that button. A clock that ticks beside it is not a change.
+
+After a yes to a payment many pages ask once more in a box. That box is answered OK only when every number, coin and
+number word in it was on the card. Any other is answered Cancel, and the agent hears why; nobody is asked. So is a box
+that names money before any yes.
+
+**What this does not see.** A price that is not near the button, one drawn by the page's style, a number in another
+field (how many), a heading above a password field, and a sum spelled out in another language. The card says what
+stands beside the button and nothing about the rest of the page.
 
 **Where things are.** Allowed sites are in `browser-sites.json` in the app's own data, for each room, and not in the
 room: a room can be sent to somebody else, and a yes must not go with it. Pictures are in `browser/`, in a folder
@@ -33,7 +42,10 @@ name and the task it was for.
 - An agent whose turn is over has no browser. A program it left running does not go on using the page.
 - A room's first builder is started a moment before it has its seat. Its folder is a lane, so any chat
   in a lane is told it has a browser while it works in a room. One that is in no room is refused when it asks.
-- A no holds until the agent's turn is over. Whoever sends it on may have changed their mind.
+- A no holds until the agent's turn is over. Whoever sends it on may have changed their mind. It is a no to that
+  question: the same button with other words beside it is asked about again, three open questions at most.
+- Stop, and a limit the agent runs into, close the page. Taking the agent over or correcting it does not: the page stays
+  as it is, and the agent may not touch it until it is handed back or hears the correction.
 - When main has not kept a room's end (its last agent leaves, its plan is all done), the page closes and with it
   everything the browser held.
 

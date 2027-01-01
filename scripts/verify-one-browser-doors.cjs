@@ -84,6 +84,11 @@ const J = JSON.stringify
   D.heard({ type: 'status', id: 'p1', status: 'ready' })
   const next = await why('p1')
   D.heard({ type: 'status', id: 'p1', status: 'exited' })
+  const closed = stops.length
+  const halted = []
+  for (const w of ['taken', 'correction', 'limit']) { D.interrupted('p1', w); halted.push([await why('p1'), stops.length - closed]); D.heard({ type: 'status', id: 'p1', status: 'ready' }) }
+  stops.length = closed
+  ok('one-browser.when.5 a person who takes it over or corrects it keeps the page, and the agent may not use it; a limit closes it, and is not said to be the person', J(halted.map((k) => k[1])) === '[0,0,1]' && /taken over/.test(halted[0][0]) && /tell you/.test(halted[1][0]) && /limit/.test(halted[2][0]), J(halted))
   ok('one-browser.when.3 Stop closes the browser at once and holds until that turn is over, and so does a no; an agent that is gone has its browser closed', /stopped you/.test(stopped) && forgiven[0] === 'p1' && next === 'ok' && J(stops.map((s) => s[0])) === J(['p1', 'p1']), J({ stopped, next, stops }))
   await why('p1')
   stops.length = 0

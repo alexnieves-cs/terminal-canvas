@@ -48,6 +48,8 @@ const P = {
  '/pay2': page('Pay2', '<button onmouseover="this.textContent=\\'Pay $900\\'" onclick="document.title=\\'HOVERED\\'">Quiet</button><p>One <button onclick="document.title=\\'FIRST\\'">Buy now</button></p><p>Two <button aria-label="Buy now too" onclick="document.title=\\'SECOND\\'">Buy now</button></p><button onclick="document.title=confirm(\\'Pay $5?\\')?\\'PAID5\\':\\'UNPAID\\'">Pay $5</button><button onclick="document.title=confirm(\\'Pay $9,000?\\')?\\'PAID9\\':\\'UNPAID\\'">Pay $7</button><button onclick="document.title=confirm(\\'Pay $6?\\')?\\'PAID6\\':\\'UNPAID\\'">Go on</button>'),
  '/twins': page('Twins', '<button onclick="document.title=\\'FIRST\\'">Buy now</button><button onclick="document.title=\\'SECOND\\'">Buy now</button>'),
  '/swaps': page('Swaps', '<p id="w">Blue mug, $5</p><button onclick="document.title=\\'BOUGHT\\'">Buy now</button><p>Then</p><label><span id="n">Wifi password</span><input id="i"></label>'),
+ '/order': page('Order', '<form onsubmit="event.preventDefault();document.title=\\'BOUGHT\\'"><label>Your name <input></label><p id="w">Blue mug, $5</p><button>Buy now</button><p>Ends in <b id="c">09:59</b></p></form><button contenteditable onclick="document.title=\\'WRITTEN\\'">Buy it</button>'),
+ '/longform': page('Long', '<form onsubmit="event.preventDefault();document.title=\\'BOUGHT\\'"><input aria-label="Note">' + '<input type="hidden">'.repeat(310) + '<input autocomplete="cc-number" aria-label="c"><button>Go</button></form>'),
  '/send': page('Send', '<form action="/find"><label>Note <input name="n" value="was"></label><button>Pay now</button></form><button onclick="document.title=\\'KEY\\'">Key ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button><button onclick="for(;;){}">Spin</button><button onclick="setTimeout(()=>location.href=OTHER+\\'/slowly\\',900)">Slowly</button><script>const OTHER="' + OTHER + '"</script>'),
  '/huge': page('Huge', '<button onclick="history.pushState(0,0,\\'/x?\\'+\\'a.\\'.repeat(5e5)+\\'eyJaaaaaaaa-\\'.repeat(2e4))">Grow</button>'),
  '/turns': page('Turns', '<label>Access <input onfocus="this.type=\\'password\\'" id="p"></label>'),
@@ -352,6 +354,29 @@ app.whenReady().then(async () => {
   await open('/swaps', p)
   const s6 = await go({ do: 'type', ref: ref('textbox "Wifi password"'), text: 'hunter2' }, p)
   ok('one-browser.late.2 nor what changed while the person was reading', no(s5, /words beside the button changed/) && titleNow() === 'Swaps' && no(s6, /name of the field changed/) && await inPage('i.value') === '', JSON.stringify({ s5, s6, t: titleNow() }))
+  // Enter in a field presses the form's button, so it is the words beside THAT the person is shown.
+  later = []
+  answer = () => new Promise((r) => { later.push(r) })
+  asked.length = 0
+  await open('/order', p)
+  const nameField = ref('textbox "Your name"')
+  const o1 = await go({ do: 'type', ref: nameField, text: 'Al', enter: true }, p)
+  await inPage('c.textContent="09:12";1')
+  const o2 = await go({ do: 'type', ref: nameField, text: 'Al', enter: true }, p)
+  const ticked = asked.length
+  await inPage('w.textContent="Car, $90,000";1')
+  later.splice(0).forEach((r) => r(true))
+  await sleep(50)
+  const o3 = await go({ do: 'type', ref: nameField, text: 'Al', enter: true }, p)
+  const sent = titleNow()
+  later.splice(0).forEach((r) => r(false))
+  ok('one-browser.late.4 Enter in a field shows the words beside the button it presses, asks again when they change, and not because a clock beside it ticks', o1.waiting && o2.waiting && o3.waiting && ticked === 1 && asked.length === 2 && /mug, \$5/.test(asked[0].q.near) && /90,000/.test(asked[1].q.near) && sent === 'Order', JSON.stringify({ o1, o2, o3, ticked, sent, asked: asked.map((a) => a.q) }))
+  answer = () => false
+  await open('/order', p)
+  const written = await go({ do: 'click', ref: ref('"Buy it"') }, p)
+  await open('/longform', p)
+  const long = await go({ do: 'type', ref: ref('textbox "Note"'), text: 'x', enter: true }, p)
+  ok('one-browser.pay.4 a button somebody made writable is still a button, and a card far down a form is found', no(written, /said no/) && no(long, /said no/) && titleNow() === 'Long', JSON.stringify({ written, long }))
   answer = () => true
   await open('/pay2', p)
   const five = await go({ do: 'click', ref: ref('button "Pay \\$5"'), ok: true }, p)

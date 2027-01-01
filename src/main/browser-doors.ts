@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { questionText, siteOf, type BrowserAct, type BrowserAnswer, type BrowserCommand, type BrowserQuestion } from '../shared/browser-agent'
 import { isRecord } from '../shared/guards'
 import { handoverOpen, handoverState, type Room } from '../shared/rooms'
-import type { AgentSessionEvent, AgentSessionSnapshot } from '../shared/agent-session'
+import type { AgentSessionEvent, AgentSessionSnapshot, InterruptWhy } from '../shared/agent-session'
 import { writeFileAtomic } from './atomic-file'
 import type { BrowserEngine, BrowserEngineDeps } from './browser-engine'
 
@@ -34,8 +34,11 @@ export interface BrowserDoors {
   start(engine: BrowserEngine): void
   run(panelId: string, command: BrowserCommand): Promise<BrowserAnswer>
   heard(event: AgentSessionEvent): void
-  /** The person pressed stop on this agent. */
-  interrupted(panelId: string): void
+  /**
+   * This agent's turn is being stopped. Stop, or a limit it ran into, ends the page as well. A person who takes the
+   * agent over, or sends it a correction, wants the page as it stands.
+   */
+  interrupted(panelId: string, why?: InterruptWhy): void
   /** The room this agent works in now. */
   roomOf(panelId: string): Room | undefined
   /** Take a site off a room's list. Connections to it are cut. */
@@ -43,6 +46,11 @@ export interface BrowserDoors {
 }
 
 const SITES_MOST = 200
+
+const WHY: Record<InterruptWhy, string> = {
+  stop: 'the person stopped you', limit: 'you reached a limit on what you may use', correction: 'the person has something to tell you first',
+  taken: 'the person has taken over. Wait until they hand it back'
+}
 
 /** The room an agent is at work in: lent out, it works where it was lent to. */
 export function roomAtWork(rooms: readonly Room[], panelId: string): Room | undefined {
@@ -82,7 +90,7 @@ function sitesIn(file: string, warn: (why: string) => void) {
 export function createBrowserDoors(deps: BrowserDoorsDeps): BrowserDoors {
   const sites = sitesIn(deps.sitesFile, deps.warn)
   /** Told to stop, and its turn has not ended yet. */
-  const stopped = new Set<string>()
+  const stopped = new Map<string, string>()
   let engine: BrowserEngine | null = null
   let asked = 0
   let unwatch: (() => void) | null = null
@@ -105,7 +113,8 @@ export function createBrowserDoors(deps: BrowserDoorsDeps): BrowserDoors {
     const agent = deps.agent(panelId)
     if (agent === undefined) return 'this agent is not running'
     if (agent.withYou !== undefined) return 'the person has taken over. Wait until they hand it back'
-    if (stopped.has(panelId)) return 'the person stopped you'
+    const why = stopped.get(panelId)
+    if (why !== undefined) return why
     // A program an agent left behind does not get to go on using the page after it.
     if (agent.status !== 'streaming' && agent.status !== 'starting') return 'your turn is over'
     return null
@@ -151,9 +160,10 @@ export function createBrowserDoors(deps: BrowserDoorsDeps): BrowserDoors {
       if (event.status !== 'streaming' && event.status !== 'starting') { stopped.delete(event.id); engine?.forgive(event.id) }
       if (event.status === 'exited' || event.status === 'disposed') void engine?.stop(event.id, 'the agent is gone')
     },
-    interrupted: (panelId) => {
-      stopped.add(panelId)
-      void engine?.stop(panelId)
+    interrupted: (panelId, why = 'stop') => {
+      const said = WHY[why]
+      stopped.set(panelId, said)
+      if (why === 'stop' || why === 'limit') void engine?.stop(panelId, said)
     },
     roomOf,
     forbid: (roomId, site) => {

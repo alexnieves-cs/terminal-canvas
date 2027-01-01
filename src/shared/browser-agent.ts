@@ -112,6 +112,10 @@ export interface ElementFacts {
   formSend: string
   /** What stands around it, so a person can tell one "Buy now" from the next. */
   near?: string
+  after?: string
+  /** The same for the button that would send its form: Enter in a field presses that one. */
+  sendNear?: string
+  sendAfter?: string
 }
 
 const PASSWORD_WORDS = /pass[\s_-]?(?:word|code|phrase)|\bpwd\b|passwd|\bpin\b(?! (?:(?:a|an|the|this|it|note|board|post|tab)\b|to (?:a|the|my|top|board|profile)\b))|one[\s_-]?time|\botp\b|verification[\s_-]?code|security[\s_-]?code|\b2fa\b|\bmfa\b|\btotp\b|api[\s_-]?key|secret[\s_-]?key|recovery[\s_-]?(?:code|phrase)|\btoken\b(?! (?:limit|count|usage|budget|type|price)\b)|\bsecret\b|private[\s_-]?key|seed[\s_-]?phrase|authenticator|\d[\s_-]?digit[\s_-]?(?:\w+[\s_-])?(?:code|pin|number from)|\b[4-8][\s_-]?digit[\s_-]?number|^digit \d|security (?:answer|question)|\b(?:sms|login|access|auth(?:entication)?|sign[\s_-]?in)[\s_-]?code\b|\bssn\b|social[\s_-]?security/im
@@ -149,9 +153,31 @@ export function fieldKind(f: ElementFacts): FieldKind {
 
 export const saysPay = (label: string): boolean => PAY_WORDS.test(plain(label))
 /** The words of something that is pressed to do it: a button, or a box that asks for a yes. */
-/** The sums of money in some words, written one way: "$ 1,200.00" and "1200 USD" are both 1200. */
-export const sums = (words: string): string[] => [...plain(words).matchAll(/[$€£¥] ?(\d[\d.,]*)|(\d[\d.,]*) ?(?:(?:usd|eur|gbp)\b|€|£)/gi)].map((m) => (m[1] ?? m[2]).replace(/,(?=\d{3})/g, '').replace(/[.,]+$/, '').replace(/[.,]00$/, ''))
 export const paysByWords = (label: string): boolean => saysPay(label) || PAYS_SUM.test(plain(label))
+
+const COINS = '(?:usd|eur|gbp|chf|cad|aud|jpy|kr|sek|nok|dkk|dollars?|euros?|pounds?|francs?|yen|yuan|rupees?|btc|eth|bitcoins?|ether|coins?|credits?|cents?)'
+const MONEY = new RegExp(`\\p{Sc} ?\\p{N}|\\p{N}[\\p{N}.,]* ?(?:\\p{Sc}|${COINS}\\b)|\\b${COINS} ?\\p{N}`, 'iu')
+/** Does a box a page shows speak of paying? Nobody pressed anything that says so, and "Your card will be charged $9" does. */
+export const boxPays = (message: string): boolean => paysByWords(message) || MONEY.test(plain(message.normalize('NFKC')))
+
+const NUMBER_WORD = new RegExp(`\\p{Sc}|\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|grand|dozen|${COINS})\\b`, 'giu')
+const amounts = (text: string): string[] => {
+  const flat = plain(text.normalize('NFKC')).toLowerCase()
+  // Letters that hang on a number belong to it: 5k is not 5.
+  const numbers = [...flat.matchAll(/\p{N}[\p{N}.,]*\p{L}*/gu)].map((m) => m[0].replace(/,(?=\d{3})/g, '').replace(/[.,]+$/, '').replace(/[.,]00$/, ''))
+  return [...numbers, ...(flat.match(NUMBER_WORD) ?? [])]
+}
+/**
+ * After a yes to a payment the page often asks once more. That is the same question only when every number, coin and
+ * number word in it was on the person's card: this does not try to read a sum, because a page can spell one in any way.
+ */
+export const asksForMore = (message: string, shown: string): boolean => {
+  const seen = new Set(amounts(shown))
+  return amounts(message).some((a) => !seen.has(a))
+}
+
+/** The same words with a clock in them: an offer that counts down is one offer. */
+export const steady = (words: string): string => words.replace(/\b\d{1,3}(?::\d{2}){1,2}\b/g, '0:00')
 
 /** Would pressing this pay for something, as far as the page lets it be known? */
 export function wouldPay(f: ElementFacts): boolean {
@@ -171,7 +197,7 @@ export type BrowserQuestion =
   | { kind: 'download'; name: string; from: string; bytes: number }
   | { kind: 'upload'; name: string; path: string; bytes: number; to: string }
   | { kind: 'password'; field: string; letters: number; on: string }
-  | { kind: 'pay'; button: string; on: string; near?: string }
+  | { kind: 'pay'; button: string; on: string; near?: string; after?: string }
 
 /** A page's words inside a sentence of ours: one line, short, and in quotes it cannot close. */
 export function quoted(text: string, most = 80): string {
@@ -182,13 +208,18 @@ export function quoted(text: string, most = 80): string {
 
 const size = (bytes: number): string => bytes <= 0 ? 'size not given' : bytes < 1024 ? `${bytes} bytes` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`
 
+/** The end of what stands before a button is the part next to it. */
+const before = (words = ''): string => quoted(words.length > 80 ? `…${words.slice(-79)}` : words)
+/** The page's words a person saw before saying yes to a payment, and nothing else from the card. */
+export const paymentShown = (q: BrowserQuestion): string => q.kind === 'pay' ? [quoted(q.button), before(q.near), quoted(q.after ?? '')].join(' ') : ''
+
 export function questionText(q: BrowserQuestion): string {
   switch (q.kind) {
     case 'site': return `Let this room's browsers open ${q.site}? ${isLoopbackHost(new URL(q.site).hostname) ? 'It is on this computer, and this room did not start it.' : 'It is not on this room\'s list.'}`
     case 'download': return `Save a file from ${q.from}? It is called ${quoted(q.name)} (${size(q.bytes)}).`
     case 'upload': return `Give ${q.to} the file ${quoted(q.path, 400)} (${size(q.bytes)})?`
     case 'password': return `Type ${q.letters} letters into ${quoted(q.field)} on ${q.on}? It looks like a password, a code or a card number.`
-    case 'pay': return `Press ${quoted(q.button)} on ${q.on}? It looks like a payment.${q.near === undefined || q.near === '' ? '' : ` The page's words before it: ${quoted(q.near.slice(-80))}.`}`
+    case 'pay': return `Press ${quoted(q.button)} on ${q.on}? It looks like a payment.${(q.near ?? '') === '' ? '' : ` The page's words before it: ${before(q.near)}.`}${(q.after ?? '') === '' ? '' : ` The words after it: ${quoted(q.after ?? '')}.`}`
   }
 }
 

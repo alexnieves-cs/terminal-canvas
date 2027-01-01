@@ -39,36 +39,48 @@ export const FACTS_FN = `function () {
     const said = is(e, 'input') ? (/^(submit|button|reset|image)$/.test(e.type) ? [e.value, attr(e, 'alt')] : []) : is(e, 'textarea,select') ? [] : [text(e)]
     return [attr(e, 'aria-label'), ...by, ...tied, ...said, ...pictures, attr(e, 'title')].filter(Boolean).join(' ').trim().slice(0, 600)
   }
+  // The words in front of it and after it, which is where a page says what a button is for.
+  const beside = (e) => {
+    const said = (next) => {
+      let words = ''
+      for (let from = e, i = 0; from && i < 5 && words.length < 25; from = hostOf(from), i++) {
+        const walk = document.createTreeWalker(from.getRootNode(), 4)
+        walk.currentNode = from
+        for (let n = walk[next](), k = 0; n && k < 400 && words.length < 25; n = walk[next](), k++) {
+          const p = n.parentElement
+          if (from.contains(n) || !p || is(p, 'script,style,noscript,template') || String(n.data).trim() === '') continue
+          const part = (next === 'nextNode' ? String(n.data).slice(0, 200) : String(n.data).slice(-200)).replace(/\\s+/g, ' ').trim()
+          words = (next === 'nextNode' ? words + ' ' + part : part + ' ' + words).trim()
+        }
+      }
+      return words
+    }
+    return [said('previousNode'), said('nextNode')]
+  }
   const form = el.form || null
+  let sendBeside = ['', '']
   let formCard = false
   let formSend = ''
   if (form) {
     const all = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get.call(form)
-    const list = Array.prototype.slice.call(all, 0, 300)
-    formCard = list.some((f) => /\\bcc-|card.?(number|no\\b)|\\bcv[vc]\\b|cardnumber/i.test([attr(f, 'autocomplete'), attr(f, 'name'), attr(f, 'id'), attr(f, 'placeholder'), attr(f, 'aria-label'), f.labels ? [...f.labels].map(text).join(' ') : ''].join(' ')))
+    // Hidden ones hold no card a person gave. A form too long to look through is treated as one that pays.
+    const list = Array.prototype.slice.call(all, 0, 5000).filter((f) => f.type !== 'hidden')
+    formCard = all.length > 5000 || list.some((f) => /\\bcc-|card.?(number|no\\b)|\\bcv[vc]\\b|cardnumber/i.test([attr(f, 'autocomplete'), attr(f, 'name'), attr(f, 'id'), attr(f, 'placeholder'), attr(f, 'aria-label'), f.labels ? [...f.labels].map(text).join(' ') : ''].join(' ')))
     const send = list.find((f) => H(f, 'button input') && (f.type === 'submit' || f.type === 'image'))
     formSend = send ? label(send) : ''
+    if (send) sendBeside = beside(send)
   }
-  // The words in front of it, which is where a page says what a button is for.
-  let near = ''
-  for (let from = el, i = 0; from && i < 5 && near.length < 25; from = hostOf(from), i++) {
-    const root = from.getRootNode()
-    const walk = document.createTreeWalker(root, 4)
-    walk.currentNode = from
-    for (let n = walk.previousNode(), k = 0; n && k < 200 && near.length < 25; n = walk.previousNode(), k++) {
-      const p = n.parentElement
-      if (p && !is(p, 'script,style,noscript,template') && String(n.data).trim() !== '') near = (String(n.data).slice(-200).replace(/\\s+/g, ' ').trim() + ' ' + near).trim()
-    }
-  }
+  const around = beside(el)
   const style = getComputedStyle(el)
   const typed = H(el, 'input') && !/^(submit|button|reset|image|checkbox|radio|file|hidden)$/.test(el.type)
   return {
     tag: el.localName, type: is(el, 'input,button') ? String(el.type) : '', autocomplete: attr(el, 'autocomplete'),
     names: attr(el, 'name') + ' ' + attr(el, 'id'), label: label(el), placeholder: attr(el, 'placeholder'),
     masked: (style.webkitTextSecurity || 'none') !== 'none',
-    editable: typed || H(el, 'textarea select') || el.isContentEditable === true,
+    // A button somebody made writable is still a button.
+    editable: typed || H(el, 'textarea select') || (el.isContentEditable === true && !H(el, 'button summary') && !is(el, '[role=button]')),
     disabled: is(el, ':disabled') || attr(el, 'aria-disabled') === 'true', href: H(el, 'a') ? String(el.href).slice(0, 400) : '',
-    formCard, formSend, near
+    formCard, formSend, near: around[0], after: around[1], sendNear: sendBeside[0], sendAfter: sendBeside[1]
   }
 }`
 

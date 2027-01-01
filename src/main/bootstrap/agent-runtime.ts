@@ -165,7 +165,7 @@ export function startAgentRuntime(state: MainState, stores: Stores, tokens: Pane
     // created after the manager (it subscribes to it), so a captured
     // reference here would be null for the life of the app.
     // M1201. Its browser stops with it, at once, and it is told that it has one.
-    onInterrupt: (id) => state.browsers?.interrupted(id),
+    onInterrupt: (id, why) => state.browsers?.interrupted(id, why),
     browserDir: (id, cwd, order) => state.browsers?.dirFor(id, cwd, order),
     preAnswer: (id, toolName, input) => state.approvals?.granted(id, toolName, input) ?? false
     ,

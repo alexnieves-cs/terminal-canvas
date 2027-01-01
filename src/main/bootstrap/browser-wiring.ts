@@ -89,7 +89,7 @@ export function createBrowserWiring(state: MainState, stores: Stores, tokens: Pa
   return {
     run: (panelId, command) => doors.run(panelId, command),
     heard: (event) => doors.heard(event),
-    interrupted: (panelId) => doors.interrupted(panelId),
+    interrupted: (panelId, why) => doors.interrupted(panelId, why),
     forbid: (roomId, site) => doors.forbid(roomId, site),
     dirFor: (panelId, cwd, order) => {
       // A room's first builder is started a moment before it has its seat. Its folder says it: a lane is a room's.
