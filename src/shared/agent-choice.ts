@@ -40,7 +40,7 @@ export function engineProblem(facts: readonly EngineFacts[], backend: AgentBacke
 }
 
 /** Ready beyond doubt: only then does the lead give it to an agent on its own. */
-const sure = (facts: readonly EngineFacts[], b: AgentBackend, optIn: boolean): boolean => {
+export const sure = (facts: readonly EngineFacts[], b: AgentBackend, optIn: boolean): boolean => {
   const f = factsOf(facts, b)
   return f !== undefined && engineProblem(facts, b, optIn) === null && (f.signedIn === true || f.signIn === 'found')
 }
@@ -48,11 +48,13 @@ const sure = (facts: readonly EngineFacts[], b: AgentBackend, optIn: boolean): b
 /** The maker says it is for small work. Words like "fast" alone are not that: makers say it of their main model too. */
 const LIGHT = /\b(simple|simpler|easy|easier|quick|quicker|small|smaller|light|lighter)\s+(\w+\s+)?(tasks?|work|answers?|jobs?|edits?|changes?)\b/i
 const OLD = /\b(legacy|previous|older)\b/i
+/** The maker has a newer one in its place. */
+export const isOld = (m: EngineModel): boolean => m.older === true || OLD.test(m.says)
 
 /** The first current model the maker calls right for small work. None when the standard one already is that. */
 export function lightModel(f: EngineFacts | undefined): EngineModel | undefined {
   if (f === undefined || f.models.kind === 'none' || !BACKENDS[f.backend].takesModel) return undefined
-  const fits = (m: EngineModel): boolean => m.older !== true && LIGHT.test(m.says) && !OLD.test(m.says)
+  const fits = (m: EngineModel): boolean => !isOld(m) && LIGHT.test(m.says)
   return f.models.models.some((m) => m.standard === true && fits(m)) ? undefined : f.models.models.find(fits)
 }
 

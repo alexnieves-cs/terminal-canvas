@@ -12,7 +12,7 @@ const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const out = join(ROOT, 'out/verify/one-lead-desk.cjs')
 buildSync({
-  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport { nowLine, stepOf } from './src/renderer/one/lead/words'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
+  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport { likelyRepository, repositoryOf } from './src/renderer/one/lead/folder'\nexport { nowLine, stepOf } from './src/renderer/one/lead/words'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], tsconfig: join(ROOT, 'tsconfig.web.json')
 })
 const M = require(out)
@@ -41,6 +41,7 @@ function world(answers = [planOf([T('a'), T('b', ['a'])])]) {
     w.desk = M.createDesk({
       rooms, keptMs: 15, patience: 150, here: () => w.open, plan: async (req) => { w.asked.push(req); const a = answers[Math.min(w.asked.length - 1, answers.length - 1)]; return typeof a === 'function' ? a() : structuredClone(a) },
       teammates: { list: () => w.list(), save: (t) => w.saveMate(t) },
+      repositoryOf: async (f) => { if (w.copies === undefined) throw new Error('no list'); return M.repositoryOf(f, w.copies) },
       engines: async () => { w.probed = (w.probed ?? 0) + 1; if (w.engines === undefined) throw new Error('no such door'); return { facts: typeof w.engines === 'function' ? await w.engines() : w.engines, optIn: false } },
       addTask: (t) => { w.items = M.upsertWorkItem(w.items, { ...t, state: 'todo' }, 1) },
       removeTask: (id) => { const r = M.removeWorkItem(w.items, id, { starting: false, onCanvas: false, inCloud: false }); if (r.kind === 'refused') return r; w.items = r.items; return { kind: 'ran' } },
@@ -196,6 +197,21 @@ check('desk.staff.11 a profile that could not be saved leaves no choice on anoth
   w.saveMate = async (t) => { if (++n === 2) throw new Error('The disk is full'); return save(t) }
   const r = await w.desk.begin(draftId)
   return !r.ok && /disk is full/.test(r.reason) && eq(madeBy(w), [null, null, null]) && w.rooms.get()[0].team.length === 0 || [r, w.team]
+})
+check('desk.folder.1 an agent’s own copy is never the repository a goal starts in: it counts for the one it was made from', async () => {
+  const copies = [{ path: '/app/worktrees/r/a', root: '/repo' }, { path: '/app/worktrees/r/b', root: '/repo' }, { path: '/app/worktrees/r/c', root: '/app/worktrees/r/a' }, { path: '/private/w/d', root: '/repo' }]
+  const git = async (d) => (d === '/tmp' ? null : d === '/link/d' ? '/private/w/d' : d.startsWith('/other') ? '/other' : d), list = async () => copies
+  const of = (dirs, l = list) => M.likelyRepository(dirs, git, l)
+  const got = [await of(['/app/worktrees/r/a', '/app/worktrees/r/b/src', '/other']), await of(['/app/worktrees/r/a', '/app/worktrees/r/b', '/app/worktrees/r/c', '/other', '/other']), await of(['/link/d']), await of(['/tmp', '/tmp', '/other/x']),
+    await of(['/app/worktrees/r/a'], async () => { throw new Error('gone') }), await of([]), await of(['/app/worktrees/r/ab']), await M.likelyRepository(['/l'], git, async () => [{ path: '/l', root: '/m' }, { path: '/m', root: '/l' }]) !== undefined]
+  return eq(got, ['/repo', '/repo', '/repo', '/other', undefined, undefined, '/app/worktrees/r/ab', true]) || got
+})
+check('desk.folder.2 a new room asked for in a copy works in its repository, also when the copy was kept from before, and a room already in one goes on there', async () => {
+  const w = await world().make(), a = await ask(w, { folder: '/wt/a' }), before = [w.desk.get().folders[a.roomId], w.desk.get().folder]
+  w.copies = [{ path: '/wt/a', root: '/repo' }]
+  await ask(w, { folder: '/wt/a', roomId: a.roomId }); const more = [w.desk.get().folders[a.roomId], w.desk.get().folder, w.desk.get().drafts.at(-1).folder]
+  const b = await ask(w, { folder: '/wt/a' })
+  return eq(before, ['/wt/a', '/wt/a']) && eq(more, ['/wt/a', '/repo', '/wt/a']) && w.desk.get().folders[b.roomId] === '/repo' && w.desk.get().drafts.at(-1).folder === '/repo' && w.asked.at(-1).cwd === '/repo' || [before, more, w.desk.get()]
 })
 check('desk.undo.1 taking back every move leaves the room as it was, and the board without its tasks', async () => {
   const w = await world().make(), { roomId, draftId } = await ask(w), was = bare(w.room(roomId))
