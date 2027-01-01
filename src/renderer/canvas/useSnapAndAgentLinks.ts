@@ -77,10 +77,10 @@ export function useSnapAndAgentLinks(deps: UseSnapAndAgentLinksDeps) {
   // replaces a snapshot only when its content changed — never the registry's
   // version counter, which a busy agent's tool calls would otherwise drive.
   //
-  // useChatsVersion bumps on EVERY chat state replacement, streamed deltas
-  // included; the turns array is replaced only when a turn lands. So each
+  // useChatsVersion bumps on every chat state replacement but the words of a
+  // live answer; the turns array is replaced only when a turn lands. So each
   // agent's links are recomputed only when its turns array or the set of
-  // objects (a path, a draft) actually changed — otherwise a streaming reply
+  // objects (a path, a draft) actually changed — otherwise a tool call
   // would re-index every transcript on the canvas several times a second.
   // Its own name: Canvas's `chatsVersion` is declared far below, and a dependency
   // array is evaluated during render, so borrowing it here would throw.
