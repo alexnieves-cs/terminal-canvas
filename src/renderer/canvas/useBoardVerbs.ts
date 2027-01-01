@@ -1,3 +1,4 @@
+import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
 import { useCallback, useMemo, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import type { PlaceFn } from './place-new'
 import {
@@ -128,6 +129,7 @@ export interface BoardVerbsDeps {
   mergedRef: MutableRefObject<boolean>
   nextIdRef: MutableRefObject<number>
   commitHistory: (next: Panel[]) => void
+  switchesRef: MutableRefObject<number>
   joinPanels: (change: (panels: Panel[]) => Panel[]) => void
 
   /* ---- selection, focus and the camera ---- */
@@ -199,10 +201,12 @@ export interface BoardVerbsDeps {
  * nodes reach the verbs through it. Those assignments are ORDER-SENSITIVE
  * statements, not effects — moving this call moves them.
  */
+const NOT_SENT_YET = 'the lane and the conversation are ready, but the first message has not been sent yet'
+
 export function useBoardVerbs(deps: BoardVerbsDeps) {
   const {
     panels, setPanels, panelsRef, displayPanelsRef, groups, setWorkItems, workItemsRef,
-    boardVerbsRef, mergedRef, nextIdRef, commitHistory, joinPanels,
+    boardVerbsRef, mergedRef, nextIdRef, commitHistory, joinPanels, switchesRef,
     selectedIds, selectedIdsRef, selectOnly, focusedId, focusedIdRef, onFocusPanel,
     viewportRef, hostRef, placer, frameRects, palette, setInputMode,
     presetRowsRef, teammatesRef, credentialRows,
@@ -225,8 +229,10 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
    * effect above), never the click's.
    */
   const dispatchAttemptsRef = useRef<Map<string, Promise<StartWorkOutcome>>>(new Map())
+  const firstSentRef = useRef(new Set<string>())
   const dispatchWorkItemAttempt = useCallback(async (itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string, quiet?: true): Promise<StartWorkOutcome> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
+    const same = sameWorkspace(switchesRef), moved: StartWorkOutcome = { kind: 'refused', reason: ANOTHER_WORKSPACE }
     const item = workItemsRef.current.find((i) => i.id === itemId)
     if (item === undefined) return { kind: 'refused', reason: `no work item is called ${itemId}; it may have been closed` }
     const patch = (fields: Partial<PersistedWorkItem> & { anchor?: PersistedWorkItem['anchor']; note?: string }): PersistedWorkItem | undefined => {
@@ -253,8 +259,10 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // retries a message through an existing conversation.
     // The em-dash form is what builds before M647 wrote; a card saved then still retries.
     const refusedSend = (n: string | undefined): boolean => n !== undefined && /^the lane and the conversation are ready, but the first message was refused(: | — )/.test(n)
+    // M1408. It was sent, and only the card was not told: another workspace was open by then.
+    if (standingPanel !== undefined && firstSentRef.current.has(chatId) && item.note === NOT_SENT_YET) { patch({ note: undefined }); return { kind: 'started', itemId, panelId: chatId } }
     const retryingSend = refusedSend(item.note) ||
-      item.note === 'the lane and the conversation are ready, but the first message has not been sent yet'
+      item.note === NOT_SENT_YET
     // M319. The card's backend (absent is claude). The sheet judged it against
     // the task; this is the executor's own gate for the doors with no sheet
     // (the one-gesture drop, a re-dispatch): a CLI discovery did not find, or
@@ -269,8 +277,12 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       return { kind: 'refused', reason }
     }
     const repo = item.key === undefined ? null : repoOfKey(item.key)
+    // M1408. The lane is made under this id, so the card names it first: left for another workspace in the middle of it,
+    // the next start finds the same lane and does not make a second.
+    if (item.panelId === undefined) patch({ panelId: chatId })
     const lane = await window.canvas.board.lane({ itemId, chatPanelId: chatId, teammateId, ...(repo === null ? {} : { repo }), ...(root === undefined ? {} : { root }) })
-    if (lane.kind === 'refused') { patch({ note: lane.reason }); return { kind: 'refused', reason: lane.reason } }
+    if (!same()) return moved
+    if (lane.kind === 'refused') { patch({ panelId: item.panelId, note: lane.reason }); return { kind: 'refused', reason: lane.reason } }
     // Revalidate the requested teammate/root through main before calling a
     // standing dispatch complete. A different teammate may not inherit this
     // lane merely because the conversation already exists.
@@ -291,6 +303,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     if (panel === undefined) {
       patch({ note: 'preparing the lane with the repository setup…' })
       const read = await window.canvas.setup.read(lane.path).catch(() => null)
+      if (!same()) return moved
       setup = read?.kind === 'saved' ? read.setup : null
       // M321. PREFLIGHT, the executor's own gate — the sheet ran the same
       // check, but the one-gesture drop and a re-dispatch open no sheet. The
@@ -304,6 +317,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       const probe = typeof window.canvas.setup.preflight === 'function'
         ? await window.canvas.setup.preflight({ root: lane.path, tools: wanted.map((t) => t.tool) }).catch(() => null)
         : null
+      if (!same()) return moved
       const pre = recipePreflight({
         checks: card.checks ?? [],
         ...(card.recipeUsed === undefined ? {} : { recipe: card.recipeUsed.definition }),
@@ -320,6 +334,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       }
       if (setup !== null) {
         prepared = await window.canvas.setup.prepare({ lane: lane.path }).catch((e: unknown) => ({ kind: 'unreadable' as const, detail: e instanceof Error ? e.message : String(e) }))
+        if (!same()) return moved
         const failed = prepareFailureLine(prepared)
         if (failed !== null) {
           patch({ note: failed })
@@ -347,6 +362,8 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       // message instead (below). The sheet said so before the start.
       const lanePrompt = swarm === undefined ? DISPATCH_PROMPT : swarmSystemPrompt(swarm, SUPERVISOR_PROMPT)
       const created = await window.canvas.agentSession.create({ id: chatId, cwd: lane.path, sessionId, teammateId, ...start, ...(BACKENDS[backend].appendsPrompt ? { appendSystemPrompt: lanePrompt } : {}) })
+      // Nobody would see it where it is now, and its task would be given to another.
+      if (!same()) { if (created.kind !== 'refused') void window.canvas.agentSession.dispose({ id: chatId, drop: true }).catch(() => undefined); return moved }
       if (created.kind === 'refused') { patch({ note: `the lane is ready, but the conversation was refused: ${created.reason}` }); return { kind: 'refused', reason: created.reason } }
       const GAP = 48
       // The card and the offset are computed HERE, from the ref, not inside
@@ -371,7 +388,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       panelsRef.current = next
       setPanels(() => { if (quiet === true) joinPanels(withIt); else commitHistory(next); return next })
       panel = chatPanel
-      patch({ anchor, note: 'the lane and the conversation are ready, but the first message has not been sent yet' })
+      patch({ anchor, note: NOT_SENT_YET })
       if (quiet !== true) selectOnly(chatId)
     }
     // M310. The brief and the criteria ride the first message: an agent told
@@ -382,6 +399,8 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // read from the item as it stands now — the sheet wrote them after mint.
     const current = workItemsRef.current.find((i) => i.id === itemId) ?? item
     const saved = current.recipeId?.startsWith('mine-') === true ? await window.canvas.recipes.list().catch(() => []) : []
+    // Its panel is where it belongs, and the card says that the first message is still to come.
+    if (!same()) return moved
     const composed = dispatchMessage(current, [recipeMessage(current, saved), setupBrief(setup, prepared), note ?? ''])
     // M319. The lane's rules as the message's first section where the CLI
     // has no appended prompt — weaker (no deny list comes with it), and the
@@ -398,6 +417,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     // note says the send did not happen, which is the recoverable state.
     const sent = await window.canvas.agentSession.send(chatId, message, [])
     const notSent = sendRefusalSentence(sent)
+    if (notSent === null) firstSentRef.current.add(chatId)
     if (notSent !== null) {
       patch({ note: `the lane and the conversation are ready, but the first message was refused: ${notSent}` })
       return { kind: 'refused', reason: notSent }
@@ -832,7 +852,9 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
         // Main first, then the run, THEN the panel: the node's own create on
         // mount is idempotent at the id, and a run asked for before main knew
         // the watcher would be dropped with no word.
+        const same = sameWorkspace(switchesRef)
         const made = await window.canvas.watcher.create({ id: watcherId, cwd: lane.path, command: argv.command, args: argv.args, trigger, armed: false })
+        if (!same()) { void window.canvas.watcher.dispose(watcherId).catch(() => undefined); return ANOTHER_WORKSPACE }
         if (!made.ok) return made.reason
         void window.canvas.watcher.run(watcherId)
         const chat = it.panelId === undefined ? undefined : panelsRef.current.find((p) => p.rect.id === it.panelId)

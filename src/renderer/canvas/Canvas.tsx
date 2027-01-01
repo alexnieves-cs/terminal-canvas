@@ -207,7 +207,7 @@ export function Canvas({
   })
 
   // M1020. The mirror refs listeners read, and the group repair, lifted into useCanvasMirrors.ts at exactly this position.
-  const { focusedIdRef, selectedIdRef, lastFocusedAtRef, noteRootRef, preMergeRef, displayPanelsRef, transitionRef } = useCanvasMirrors({
+  const { focusedIdRef, selectedIdRef, lastFocusedAtRef, noteRootRef, preMergeRef, displayPanelsRef, transitionRef, switchesRef } = useCanvasMirrors({
     displayPanels, focusedId, panels, selectedId, setGroups, registry
   })
 
@@ -294,7 +294,7 @@ export function Canvas({
     switchWorkspace, resolveDormant, toggleMerged, movePanelsToWorkspace,
     deleteWorkspaceRef, reloadWorkspacesRef
   } = useWorkspaceVerbs({
-    registry, transitionRef, mergedRef, preMergeRef, panelsRef, groupsRef, bookmarksRef, runsRef, annotationsRef, setAnnotations, starterRef, setStarter, orchestrateRef, setOrchestrate, retainedOutcomesRef, setRetainedOutcomes, workItemsRef, setWorkItems,
+    registry, transitionRef, switchesRef, mergedRef, preMergeRef, panelsRef, groupsRef, bookmarksRef, runsRef, annotationsRef, setAnnotations, starterRef, setStarter, orchestrateRef, setOrchestrate, retainedOutcomesRef, setRetainedOutcomes, workItemsRef, setWorkItems,
     viewportRef, nextIdRef, toggleMergedImplRef, restoreCamera, selectedId,
     focusedId, selectOnly, linkDraw, setPanels, setGroups, setBookmarks, setRuns, forgetOpenRuns,
     setDormantIds, setFocusedId, setSelectedIds, setHistory, setMerged,
@@ -526,7 +526,7 @@ export function Canvas({
   })
   // M1020. Starting a chat, lifted into useNewChat.ts at exactly this position.
   const { beginNewChat } = useNewChat({
-    beginNewChatRef, commitHistory, joinPanels, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
+    beginNewChatRef, commitHistory, joinPanels, switchesRef, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
   })
   /**
    * M114/M115/M202/M204. The board's verbs — dispatch a work item into a lane,
@@ -544,7 +544,7 @@ export function Canvas({
     patchWorkItem, taskContextFor, markDone, frameItem, arrangeItem, fitTaskContext
   } = useBoardVerbs({
     panels, setPanels, panelsRef, displayPanelsRef, groups, setWorkItems, workItemsRef,
-    boardVerbsRef, mergedRef, nextIdRef, commitHistory, joinPanels,
+    boardVerbsRef, mergedRef, nextIdRef, commitHistory, joinPanels, switchesRef,
     selectedIds, selectedIdsRef, selectOnly, focusedId, focusedIdRef, onFocusPanel,
     viewportRef, hostRef, placer, frameRects, palette, setInputMode,
     presetRowsRef, teammatesRef, credentialRows,

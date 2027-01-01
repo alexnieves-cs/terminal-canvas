@@ -27,6 +27,7 @@ export interface WorkspaceVerbsDeps {
    * refused, never queued.
    */
   transitionRef: RefObject<boolean>
+  switchesRef: RefObject<number>
   mergedRef: RefObject<boolean>
   preMergeRef: RefObject<{
     camera: Viewport
@@ -121,7 +122,7 @@ export interface WorkspaceVerbs {
  */
 export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
   const {
-    registry, transitionRef, mergedRef, preMergeRef, panelsRef, groupsRef, bookmarksRef, runsRef, annotationsRef, retainedOutcomesRef, workItemsRef,
+    registry, transitionRef, switchesRef, mergedRef, preMergeRef, panelsRef, groupsRef, bookmarksRef, runsRef, annotationsRef, retainedOutcomesRef, workItemsRef,
     viewportRef, nextIdRef, toggleMergedImplRef, restoreCamera, selectedId,
     focusedId, selectOnly, linkDraw, setPanels, setGroups, setBookmarks, setRuns, setAnnotations, setRetainedOutcomes, setWorkItems, starterRef, setStarter, orchestrateRef, setOrchestrate, forgetOpenRuns,
     setDormantIds, setFocusedId, setSelectedIds, setHistory, setMerged,
@@ -178,6 +179,7 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
       // switch is the resurrection bug that ordering exists to prevent.
       if (transitionRef.current) return false
       transitionRef.current = true
+      switchesRef.current += 1
       /**
        * A SWITCH WHILE MERGED LEAVES THE MERGED VIEW FIRST, and it happens
        * HERE rather than in the chord that made it a one-keystroke gesture:
@@ -370,6 +372,7 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
         reloadWorkspacesRef.current?.()
         return true
       } finally {
+        switchesRef.current += 1
         transitionRef.current = false
       }
     },

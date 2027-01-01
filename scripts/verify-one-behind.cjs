@@ -5,7 +5,7 @@
    answers by what it was asked (`AGENT`); all else is the app.
    Run with: npm run build && xvfb-run -a node scripts/verify-one-behind.cjs */
 'use strict'
-const { readFileSync, writeFileSync, chmodSync } = require('node:fs')
+const { readFileSync, writeFileSync, chmodSync, rmSync } = require('node:fs')
 const { execFileSync } = require('node:child_process')
 const { join } = require('node:path')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
@@ -52,14 +52,28 @@ async function run(v) {
   await until(() => p.js(`document.querySelector('.quick').innerText.includes('Works in recipes')`))
   await p.js(typed('Let members export their recipes')); await sleep(200); await p.js(press('Start'))
   await until(() => p.js(`document.querySelector('.quick').innerText.includes('The plan is ready to read')`))
+  const slow = join(v.repo, '.git', 'hooks', 'post-checkout')
+  writeFileSync(slow, '#!/bin/sh\nsleep 5\n'); chmodSync(slow, 0o755)
   await p.js(press('Read it')); await sleep(300); await p.js(press('Start it'))
-  const begun = await until(() => chats().length === 1)
-  ok('one-behind.ran.1 the room gave its first task to an agent', begun === true, say({ events: events(), chats: chats(), said: await said() }))
-
-  // ── And goes on from the canvas ──
+  // The moment it starts, to the canvas. Its folder takes five seconds to make (`slow`), as one with an install does.
+  await until(() => events().includes('assigned'))
   await v.js(`document.querySelector('.one__leave').click()`)
   const left = await until(async () => (await v.js(`document.querySelector('.one') === null`)) && (await said()).includes('Work in your rooms goes on'))
   ok('one-behind.go.1 on the way out it says that they go on', left === true, await said())
+
+  // ── To another workspace while the agent is being opened, and back ──
+  const home = await v.js(`window.canvas.workspace.list().then((l) => l.find((w) => w.active).id)`)
+  const early = chats().length
+  await v.js(`window.__m7aWorkspace().createAndSwitch('Other')`); await sleep(8000)
+  const there0 = { early, chats: chats(), dom: await v.js(`document.querySelectorAll('[data-panel-id]').length`), sessions: await v.js(`window.canvas.agentSession.list().then((l) => l.length)`) }
+  ok('one-behind.other.1 an agent that was being opened does not turn up in the workspace you went to', say(there0) === say({ early: 0, chats: [], dom: 0, sessions: 0 }), say(there0))
+  rmSync(slow)
+  await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`)
+  const begun = await until(() => chats().length === 1)
+  const lanes = await v.js(`window.canvas.worktree.list().then((l) => l.length)`)
+  ok('one-behind.other.2 back there, the room starts it once, in the folder it had begun', begun === true && lanes === 1 && !events().includes('blocked'), say({ events: events(), chats: chats(), lanes, said: await said() }))
+
+  // ── And goes on from the canvas ──
   const edit = JSON.parse(await v.js(`(() => { const b = window.__m408HistoryDepth(); window.__m13Open(${say(join(v.repo, 'package.json'))}); return JSON.stringify({ b }) })()`))
   const mine = await until(() => panels().find((x) => x.kind === 'file' && !chats().includes(x.id))?.id)
   await v.js(`new Promise((r) => setTimeout(r, 300))`)

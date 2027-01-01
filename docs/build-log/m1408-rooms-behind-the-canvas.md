@@ -19,6 +19,10 @@ room, and not with every workspace open at once.
 - A room's agent arrived the way a panel you open does: it took the selection, and it was an edit. The next ⌘Z, meant for a
   drag, took the agent away in the middle of its work. Nobody saw it while the canvas was covered. A room's agents now arrive
   `quiet`, and join every state of the undo stack (`joinHistory`) instead of being pushed on it.
+- Opening an agent waits for git, an install and a process. Switch workspace in that time, which is ordinary on the canvas, and
+  the agent turned up in the other one while its task was given to a second agent. Whoever waits asks after each wait whether
+  it is still the same workspace (`same-workspace.ts`); if not, what it opened is closed, and the room starts the task again
+  when you are back, in the folder it had begun.
 - A starter caption's undo knows its moment by the state itself, and joining makes every state a new one. They are moved along
   (`joinedState`), or ⌘Z would skip the caption and take back an older edit.
 - The switch is off until the settings are read, which looks the same as "the canvas is in front". Mounting on that would start a
@@ -37,6 +41,7 @@ that the page's stand-in did not give. It has one now. Two window suites were re
 
 **Not done**
 
+- A closed window hides for work that only waits for your decision too, as it did from the rooms.
 - What waits is said once and then goes. Nothing on the canvas keeps showing that a room waits for you.
 - With every workspace open at once the rooms wait, because no agent can be opened there.
 - A room of another workspace than the open one waits, as it does in the window.

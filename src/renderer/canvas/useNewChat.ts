@@ -1,3 +1,4 @@
+import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
 import { useCallback, type RefObject, type Dispatch, type SetStateAction } from 'react'
 import type { AgentOptions } from '@shared/cost'
 import type { AgentBackend } from '@shared/agent-session'
@@ -22,6 +23,7 @@ import type { PlaceFn } from './place-new'
 export interface UseNewChatDeps {
   beginNewChatRef: ReturnType<typeof useLateRefs>['beginNewChatRef']
   commitHistory: (next: Panel[]) => void
+  switchesRef: RefObject<number>
   joinPanels: (change: (panels: Panel[]) => Panel[]) => void
   focusedIdRef: RefObject<string | null>
   hostRef: RefObject<HTMLDivElement | null>
@@ -36,7 +38,7 @@ export interface UseNewChatDeps {
 
 export function useNewChat(deps: UseNewChatDeps) {
   const {
-    beginNewChatRef, commitHistory, joinPanels, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
+    beginNewChatRef, commitHistory, joinPanels, switchesRef, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
   } = deps
   // M73. Mint a chat panel. The CLI session id is minted HERE so the panel
   // record is complete before any invoke resolves; main's agent:create is
@@ -44,6 +46,7 @@ export function useNewChat(deps: UseNewChatDeps) {
   // name with no panel minted, and the hook's later create is idempotent.
   const beginNewChat = useCallback(async (opts?: { cwd?: string; title?: string; agentOptions?: AgentOptions; appendSystemPrompt?: string; message?: string; backend?: AgentBackend; teammateId?: string; sandbox?: true; routine?: true; at?: Point; /** M1408. Nobody asked for it just now: it takes no selection, and is not an edit to undo. */ quiet?: true }): Promise<SpawnResult> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
+    const same = sameWorkspace(switchesRef)
     const focused = focusedIdRef.current
     const focusedPanel = focused === null ? undefined : panelsRef.current.find((p) => p.rect.id === focused)
     const fallback = focusedPanel !== undefined && isTerminalPanel(focusedPanel)
@@ -71,6 +74,7 @@ export function useNewChat(deps: UseNewChatDeps) {
     const sandbox = opts?.sandbox === true ? { sandbox: true as const } : {}
     const result = await window.canvas.agentSession.create({ id, cwd, sessionId, ...backend, ...identity, ...sandbox, ...(agentOptions === undefined ? {} : { agentOptions }), ...(opts?.appendSystemPrompt === undefined ? {} : { appendSystemPrompt: opts.appendSystemPrompt }) })
     if (result.kind === 'refused') return { kind: 'refused', reason: result.reason }
+    if (!same()) { void window.canvas.agentSession.dispose({ id, drop: true }).catch(() => undefined); return { kind: 'refused', reason: ANOTHER_WORKSPACE } }
     const title = (opts?.title ?? '').trim()
     // The navigation cluster and the command pill float over the host's edges;
     // a chat cascaded beneath them put its Send under the minimap, a covered
