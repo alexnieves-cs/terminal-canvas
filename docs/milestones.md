@@ -653,6 +653,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1242 | What a room has learned is a sheet you read in one look and change in place. [Log](build-log/m1242-memory-sheet.md). | ✅ done |
 | M1243 | An agent that waits for its turn gets it, a renamed clash is still a clash, and a room holds what you opened yourself. [Log](build-log/m1243-room-holds.md). | ✅ done |
 | M1244 | The room's rough corners: where the keyboard goes, four screens in a small window, and limits by the names you know. [Log](build-log/m1244-room-corners.md). | ✅ done |
+| M1246 | A clash where only git's middle line is left is still a clash. [Log](build-log/m1246-middle-line.md). | ✅ done |
 | M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
 | M1251 | The app asks each agent program for its models and your plan's use, and can say who should run on what. [Log](build-log/m1251-model-lists-and-plan-use.md). | ✅ done |
 | M1252 | Every agent has a profile, opened from its shape anywhere, where you choose what it runs on. [Log](build-log/m1252-agent-profile.md). | ✅ done |
