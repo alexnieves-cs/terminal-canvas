@@ -14,7 +14,7 @@ key at the cut is not shown, saved or sent.
 | A page or an address fetched, the agents' browser | the end was cut | the same, for the end |
 | A tool's line in a chat when it is too long for a row, the return card, the list of questions | clipped first, or never scrubbed | `outwardClip` |
 | The title made from a pasted error, a first task, a step, a night's or a tournament's task; a lesson's checks | the first 80 letters, kept as the title and sent on | `outwardClip` |
-| The log of a terminal with no line end in 64 KB, a diff over 512 KB | read from the middle of a word, or cut in one | the word, or the last line, goes |
+| The log of a terminal with no line end in 64 KB, a diff over 512 KB | read from the middle of a word, or cut in one | the word, or the last line, goes; the lines a diff leaves out are counted |
 | A secret you saved, in an answer longer than the limit | cut before the secret was looked for | looked for first |
 | What a lesson's check printed | saved with no scrub at all | scrubbed |
 
@@ -27,10 +27,12 @@ back empty, and after the word `Bearer` at a line's end each showed the words of
 they were not shown, or comment on the wrong line. Now nothing is moved, and a line that held part of a key says so.
 
 A lock file's `sha512-` hash and an `ssh-ed25519` public key are no longer taken for a private key. Diffs are full of them.
-An address such as `localhost:5173` at a cut keeps its port. It looked like half a password.
+An address such as `localhost:5173` at a cut keeps its port. It looked like half a password. So one is taken for an address: `postgres://amy.lee:12345` cut before its `@` shows up to five digits.
 
-What it costs: any other run of 40 mixed letters in a diff, such as an id in an address, is called a private key. On a
+What it costs: in a diff, lines between a key's header and footer in strings go when a run of 40 mixed letters stands there too. Any other run of 40 mixed letters in a diff, such as an id in an address, is called a private key. On a
 session's page a word like `npm_config` shows when its line ends, not while it is typed.
+
+Still shown: the short last row of an OpenSSH key, up to 40 letters, when it stands alone at the edge of a diff or twice in a row. The handoff's count leaves out a key that only the end of a cut turn held.
 
 Not changed: a short tool line in a chat is shown as it was asked; a terminal and a watcher show their own output as it is, on your own screen. `Authorization: Basic` still has no rule.
 

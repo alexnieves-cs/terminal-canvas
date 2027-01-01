@@ -18,6 +18,7 @@ buildSync({
     export { WATCH_TAIL_BYTES } from './src/shared/watch-trigger'
     export { taskSeedFromPaste } from './src/shared/paste-task'
     export { stepTitle } from './src/shared/agent-run'
+    export { parseDiffLines } from './src/main/git-args'
     export * as fit from './src/shared/backend-fit'
   `, resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', logLevel: 'error',
@@ -32,15 +33,16 @@ const letters = (set, n) => Array.from({ length: n }, () => { seed = (seed * 110
 const ALNUM = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
 const secret = letters(ALNUM, 40), key = `gh${'p_'}${secret}`
 const row = () => letters(`${ALNUM}+/`, 64)
-const body = Array.from({ length: 12 }, row), pem = ['-----BEGIN OPENSSH PRIVATE KEY-----', ...body, '-----END OPENSSH PRIVATE KEY-----']
+const body = Array.from({ length: 12 }, row), pem = ['-----BEGIN OPENSSH PRIVATE KEY-----', ...body, 'q0QWyx7Kd9PvLm3sTa8R/b+=', '-----END OPENSSH PRIVATE KEY-----']
 const shows = (text, s) => { for (let i = 0; i + 6 <= s.length; i++) if (text.includes(s.slice(i, i + 6))) return true; return false }
-const showsPem = (text) => body.some((r) => shows(text, r))
+const showsPem = (text) => [...body, 'q0QWyx7Kd9PvLm3sTa8R/b+='].some((r) => shows(text, r))
 
 const clip = []
 for (let n = 0; n < 130; n++) {
   const t = `${'a '.repeat(n)}${key} and the rest of it, at some length, past every limit here ${'word '.repeat(30)}`
   if (shows(M.outwardClip(t, 80), secret)) clip.push(`clip ${n}`)
   for (const input of [{ command: t }, { description: t }, { plan: t }]) { const shown = M.toolArgument(input); if (shows(shown, secret) || !shown.startsWith('a') && n > 0) clip.push(`tool ${n} ${shown}`) }
+  if (/\[[^\]]*…$/.test(M.outwardClip(t, 80))) clip.push(`half a placeholder ${n}`)
   const pasted = M.taskSeedFromPaste(`Error: ${t}`)
   if (pasted === null || shows(pasted.title, secret)) clip.push(`pasted ${n}`)
   if (shows(M.stepTitle(t), secret)) clip.push(`step ${n}`)
@@ -78,6 +80,10 @@ if (shows(other[0], secret) || !other[0].startsWith('+token = [redacted') || oth
 ok('scrub-places.lines.1 a diff drawn line by line shows no part of a private key, wherever the diff begins or ends, and every other line comes back as it was at its own place: with blank and repeated lines, two keys, code about keys, and 4,000 random mixes', lines.length === 0, `${lines.length} ${say(lines)}`)
 const lock = ['    "node_modules/a": {', `      "integrity": "sha512-${letters(ALNUM, 86)}==",`, `ssh-ed25519 AAAA${letters(ALNUM, 64)} amy@laptop`, `256 SHA256:${letters(ALNUM, 43)} amy (ED25519)`, '    }']
 ok('scrub-places.lines.2 a lock file\'s hashes and a public key stay as they are', M.outwardLines(lock).join('\n') === lock.join('\n'), say(M.outwardLines(lock)))
+
+const big = (...l) => M.parseDiffLines(['@@ -1 +1 @@', ...l].join('\n') + '\n'), wide = 'x'.repeat(600 * 1024)
+const d1 = big(`-${wide}`, `+${wide}`), d2 = big(' a', `+${wide}`, '+b', '+c'), d3 = big(' a', '+b')
+ok('scrub-places.lines.3 a diff over the limit ends at a whole line, and the lines it left out are counted, so that the page says there are more', d1.lines.length === 1 && d1.truncated === 2 && d2.lines.length === 2 && d2.truncated === 3 && d3.lines.length === 3 && d3.truncated === 0, say([d1, d2, d3].map((d) => [d.lines.length, d.truncated])))
 
 const seam = []
 for (let n = 0; n < key.length + 4; n++) {

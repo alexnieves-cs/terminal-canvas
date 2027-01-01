@@ -74,6 +74,7 @@ const json = JSON.stringify({ a: 1, key: pem, b: 'after' })
 for (let n = 40; n < json.length - 20; n += 7) if (shows(redactCut(json.slice(0, n), { end: true }).text, inside) || shows(redactCut(json.slice(n), { start: 'word' }).text, inside)) wrong.push(`json ${n}`)
 const LINE = { returns: `before\r${pem.replace(/\n/g, '\r')}\rafter`,  spaces: `export KEY="${pem.replace(/\n/g, ' ')}"`, unbroken: `KEY=${pem.replace(/Proc.*|DEK.*/g, '').replace(/\n/g, '')}` }
 for (const [name, text] of Object.entries(LINE)) for (let n = 160; n < text.length - 100; n += 7) if (shows(redactCut(text.slice(0, n), { end: true }).text, inside) || shows(redactCut(text.slice(n), { start: 'word' }).text, inside)) wrong.push(`${name} ${n}`)
+if (/\/a\+/.test(redactCut('x\nq0QWyx7Kd9/a+\n=ikJ/\n-----END PGP PRIVATE KEY BLOCK-----', { start: 'line' }).text)) wrong.push('the last row over a checksum')
 for (const c of [{ start: 'word' }, { start: 'line' }, { end: true }]) if (shows(redactCut(inside.split('\n').slice(1).map((l) => `"${l}" +`).join('\n'), c).text, inside)) wrong.push(`joined, from a row ${say(c)}`)
 // One fixed key cannot see a mistake that one key in fifty has.
 for (let n = 0; n < 1500; n++) {

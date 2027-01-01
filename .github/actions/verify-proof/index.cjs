@@ -318,6 +318,10 @@ function rowsOf(lines) {
       const over = bare(i - 1, foot);
       if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j);
       else if (isPart(over) && (over.endsWith("=") || over.length >= 12 && isRow(over))) all(i - 1);
+      else if (/^=[A-Za-z0-9+/]{4}$/.test(over) && /PGP/.test(at(i))) {
+        all(i - 1);
+        if (isPart(bare(i - 2, foot))) all(i - 2);
+      }
     }
   }
   for (let i = 1; i <= last; i++) if (gone.has(i - 1) && !gone.has(i) && isFooter(i)) {

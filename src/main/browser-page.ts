@@ -52,7 +52,7 @@ export const FACTS_FN = `function () {
   // The words in front of it, which is where a page says what a button is for.
   let near = ''
   // A word the cut fell in goes: it could be the end of a key.
-  const tail = (t) => t.length > 200 ? t.slice(-200).replace(/^\\S+/, '') : t
+  const tail = (t) => t.length > 200 ? t.slice(-200).replace(/^[\\x21-\\x7e]+/, '') : t
   for (let from = el, i = 0; from && i < 5 && near.length < 25; from = hostOf(from), i++) {
     const root = from.getRootNode()
     const walk = document.createTreeWalker(root, 4)

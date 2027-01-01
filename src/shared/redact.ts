@@ -323,6 +323,8 @@ function rowsOf(lines: readonly string[]): Gone {
       if (k < 0 && i > 0) for (let j = 0; j < i; j++) all(j)
       // Right over a footer a part that no word looks like is the last row, whatever stands above it.
       else if (isPart(over) && (over.endsWith('=') || (over.length >= 12 && isRow(over)))) all(i - 1)
+      // PGP's last row stands over a checksum.
+      else if (/^=[A-Za-z0-9+/]{4}$/.test(over) && /PGP/.test(at(i))) { all(i - 1); if (isPart(bare(i - 2, foot))) all(i - 2) }
     }
   }
   // The footer of what is gone goes with it.
