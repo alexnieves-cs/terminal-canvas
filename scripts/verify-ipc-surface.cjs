@@ -150,7 +150,7 @@ app.whenReady().then(() => {
     file: join(tmpdir(), 'tc-verify-ipc-cloud-lanes.json')
   }).stop()
   // M1260. The menu bar panel holds `quick:view`. Nothing is opened: it makes its window when it is asked for.
-  installVoicePanel({ window: () => null, openHidden: () => {}, settings: { getSetting: () => undefined }, tray: () => null, file: join(tmpdir(), 'tc-verify-ipc-voice.json') })
+  installVoicePanel({ window: () => null, openHidden: () => {}, settings: { getSetting: () => undefined }, decide: { for: () => ({}), changed: () => {} }, tray: () => null, file: join(tmpdir(), 'tc-verify-ipc-voice.json') })
 
   const channels = Object.values(IPC)
   const missing = channels.filter((c) => !isHandled(c))

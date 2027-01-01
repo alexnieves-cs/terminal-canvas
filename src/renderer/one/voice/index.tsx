@@ -86,6 +86,7 @@ async function answer({ engine, go }: PartProps, seen: QuickView | null, ask: Qu
         const s = await sayToLead(engine, { text: ask.text })
         return s.kind === 'answer' ? { ok: true, said: '', told: toldOf(ask.text, s.said, s.cards) } : s.kind === 'refused' ? no(s.reason) : { ok: true, said: 'It has a room' }
       }
+      if (ask.question) return { ok: false, work: true, reason: 'I read that as work and not as a question, so nothing has started. Press Start if you want it done' }
       if (ask.folder === undefined) { unsentOf(engine.workspaceId).back([ask.text], []); go({ level: 'floor' }); return { ok: true, said: '', open: true } }
       // The panel is a page: what it may start work in is a repository this window offered it, and no other path.
       if (seen?.folder?.path !== ask.folder) return no('The repository is another one now. Look which, and press Start again')

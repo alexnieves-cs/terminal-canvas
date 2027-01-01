@@ -37,6 +37,7 @@ html[data-eight], html[data-eight] body { margin: 0; background: transparent; ov
 /* On a small screen the window is lower than all of this, and the answers must not be what is cut off. */
 [data-eight] .quick__look .quick__acts { position: sticky; bottom: 0; margin-bottom: calc(-1 * var(--z-4)); padding-bottom: var(--z-4); background: var(--z-solid); border-radius: 0 0 var(--z-r-m) var(--z-r-m); }
 [data-eight] .quick__proof { display: flex; flex-direction: column; gap: var(--z-4); max-height: 240px; padding-inline-end: var(--z-2); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--z-rule) transparent; border-radius: var(--z-r-s); outline-offset: 4px; }
+[data-eight] .quick__proof[data-more] { mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
 [data-eight] .quick__proof:focus-visible { outline: 2px solid var(--z-pri); }
 [data-eight] .quick__proof section { display: flex; flex-direction: column; gap: var(--z-1); }
 [data-eight] .quick__proof section > .z8-btn { align-self: start; margin-inline-start: calc(-1 * var(--z-2)); }

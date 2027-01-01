@@ -14,7 +14,11 @@ work or an agent's request is read and answered in it, with the app's window hid
 - **Opening the panel again closes what was read,** unless an answer to it is on its way. It may have moved, and its key runs out after ten minutes.
 - **One thing is read at a time.** The rest of the panel steps aside, so the answers fit on the screen under the proof.
 - **A question needs no repository.** With none known the panel used to hand every sentence to the app. Now the app's window reads it first, and comes forward only when it is work.
-- **The word on the button is a guess, and only the word.** The panel does not know the names of your agents, so the app's window decides what is a question.
+- **The word on the button is a guess, and it is kept to.** The panel does not know the names of your agents, so the app's window reads the sentence again. Work that was sent with Ask starts nothing: it comes back, and the button says Start.
+- **An answer that arrives never moves the keyboard.** You can be typing about the next thing by then. It used to send the keyboard to the top field, where the rest of a Send back sentence and Enter would have started work.
+- **What stops waiting closes by itself.** With a sentence begun it stays, says that it changed and cannot be sent, so the next letters do not land in the top field.
+- **A long command is allowed only once its end was on the screen.** The end can be the part that matters.
+- **An app that loads again is not waited for.** The panel says to look there, because an accept can have gone through.
 - **A new file has no line counts until it is committed,** and the panel says that and not "0 added".
 
 ## What it does not do

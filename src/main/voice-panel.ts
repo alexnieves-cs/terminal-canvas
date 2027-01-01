@@ -70,6 +70,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   let stayedTimer: ReturnType<typeof setTimeout> | null = null
   const waiters = new Set<() => void>()
   const asking = new Map<string, Promise<QuickAnswer>>()
+  /** Answers that are waited for from the app's page. */
+  const waited = new Set<() => void>()
   const door = deps.decide.for('the menu bar', QUICK_ACTS)
 
   const appWindow = (): BrowserWindow | null => { const w = deps.window(); return w === null || w.isDestroyed() ? null : w }
@@ -97,6 +99,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (first && watching) watch(true)
     if (first) tellUnseen()
     if (read()) for (const fn of [...waiters]) fn()
+    if (next === null) for (const fn of [...waited]) fn()
     lateness()
     tell()
   }
@@ -154,16 +157,26 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     win.focus()
   }
 
+  /** A page that is gone or loads again answers nobody, and an accept would be waited for for minutes. */
+  async function orGone(answer: Promise<QuickAnswer>): Promise<QuickAnswer> {
+    let over = (): void => undefined
+    const gone = new Promise<QuickAnswer>((done) => { over = () => done({ ok: false, reason: 'The app started again before it answered. Look there at whether that went through before you ask again' }) })
+    waited.add(over)
+    try { return await Promise.race([answer, gone]) } finally { waited.delete(over) }
+  }
   async function carry(ask: QuickAsk): Promise<QuickAnswer> {
     // Its rooms do not come, so it is opened as it is, for the person to see.
     if (late && ask.kind === 'go') { if (appWindow() === null) openHidden(); forward(); return { ok: true, said: '' } }
     const win = await ready()
     if (win === null) return { ok: false, reason: 'The app has not opened its rooms. Open Terminal Canvas and look there' }
-    if (ask.kind === 'look') { const r = await door.show(ask.id); return r.ok ? { ok: true, said: '', look: { short: r.short, key: r.key } } : { ok: false, reason: r.reason } }
-    if (ask.kind === 'decide') { const r = await door.answer(ask.key, ask.act, ask.words); return r.ok ? { ok: true, said: r.said } : { ok: false, reason: r.reason } }
-    const answer = await toWindow(win.webContents, ask, ask.kind === 'say' ? SAY_MS : ANSWER_MS)
+    const answer = await orGone(pass(win, ask))
     if (answer.ok && (ask.kind === 'go' || ask.kind === 'hand' || answer.open === true)) forward()
     return answer
+  }
+  async function pass(win: BrowserWindow, ask: QuickAsk): Promise<QuickAnswer> {
+    if (ask.kind === 'look') { const r = await door.show(ask.id); return r.ok ? { ok: true, said: '', look: { short: r.short, key: r.key } } : { ok: false, reason: r.reason } }
+    if (ask.kind === 'decide') { const r = await door.answer(ask.key, ask.act, ask.words); return r.ok ? { ok: true, said: r.said } : { ok: false, reason: r.reason } }
+    return toWindow(win.webContents, ask, ask.kind === 'say' ? SAY_MS : ANSWER_MS)
   }
   /** The same ask again before the first is answered is one ask: two presses must not make two rooms. */
   function ask(what: QuickAsk): Promise<QuickAnswer> {

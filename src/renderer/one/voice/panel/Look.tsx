@@ -1,4 +1,4 @@
-import { useState, type JSX, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { Button, Chip } from '@renderer/eight'
 import { riskWords } from '@shared/approval-risk'
 import { QUICK_BACK_MAX, type QuickAct, type QuickLook, type QuickTold } from '@shared/voice'
@@ -13,10 +13,12 @@ import { QUICK_BACK_MAX, type QuickAct, type QuickLook, type QuickTold } from '@
 export interface LookProps {
   look: QuickLook
   /** The answer that is on its way. */
-  sending: QuickAct | null
+  sending: QuickAct | undefined
+  /** It stopped waiting since this was read. */
+  stale: boolean
   /** Kept by the panel: an answer that was refused must not cost what was typed. */
-  words: string | null
-  onWords: (words: string | null) => void
+  words: string | undefined
+  onWords: (words: string | undefined) => void
   onAnswer: (act: QuickAct, words?: string) => void
   onOpen: () => void
 }
@@ -27,23 +29,33 @@ const FILES = 4
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 const RAN: Record<string, string> = { passed: 'passed', failed: 'failed', running: 'still running', 'not-run': 'not run', stale: 'on an earlier version' }
 
-export function Look({ look: { short: s }, sending, words, onWords, onAnswer, onOpen }: LookProps): JSX.Element {
+export function Look({ look: { short: s }, sending, stale, words, onWords, onAnswer, onOpen }: LookProps): JSX.Element {
   const [all, setAll] = useState(false)
   const c = s.changed, files = c?.list ?? [], shown = all ? files : files.slice(0, FILES)
-  const can = (act: QuickAct): boolean => s.can.includes(act)
+  const can = (act: QuickAct): boolean => !stale && s.can.includes(act)
+  const [writing, setWriting] = useState(words !== undefined)
+  const proof = useRef<HTMLDivElement>(null)
+  // The end of a long command can be the part that matters, and a thin scrollbar says too little about it.
+  const [end, setEnd] = useState(false)
+  const reached = (): void => { const el = proof.current; if (el !== null && el.scrollHeight - el.clientHeight - el.scrollTop < 8) setEnd(true) }
+  useEffect(reached)
+  // Said aloud when it arrives, and then the arrows scroll it. Only from the button that opened it, never out of a field.
+  useEffect(() => { if (!writing && document.activeElement?.getAttribute('aria-expanded') === 'true') proof.current?.focus({ preventScroll: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const notNow = (): void => { setWriting(false); if (words === '') onWords(undefined) }
   const label = (act: QuickAct, word: string, going: string): string => (sending === act ? going : word)
   const keys = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
-    // Only out of the words. Escape again closes the look.
+    // Only out of the words, which are kept. Escape again closes the look. While they are being sent it does neither.
     e.preventDefault()
-    onWords(null)
+    if (sending === undefined) notNow()
   }
   // No count is not nought: a file that is new and not committed has none yet.
   const uncounted = files.some((f) => f.note === 'new' && f.added + f.removed === 0)
+  const text = words ?? ''
   const more = files.length - shown.length + (c?.more ?? 0)
   return (
-    <div className="quick__plan quick__look" aria-busy={sending !== null}>
-      <div className="quick__proof" tabIndex={0} role="group" aria-label={s.item.title}>
+    <div className="quick__plan quick__look" aria-busy={sending !== undefined}>
+      <div className="quick__proof" ref={proof} data-more={!end || undefined} onScroll={reached} tabIndex={0} role="group" aria-label={s.item.title}>
         {s.request !== undefined && (
           <>
             <p className="quick__head"><b>{s.request.tool}</b><Chip mark={s.request.risk === 'high' ? 'fail' : s.request.risk === 'medium' ? 'need' : 'idle'}>{riskWords(s.request.risk)}</Chip></p>
@@ -57,7 +69,7 @@ export function Look({ look: { short: s }, sending, words, onWords, onAnswer, on
           <section>
             <h3>What changed</h3>
             <p>{uncounted ? `${count(c.files, 'file')}. Lines in a new file are counted once it is committed` : `${count(c.files, 'file')}, ${c.added} ${c.added === 1 ? 'line' : 'lines'} added, ${c.removed} removed`}</p>
-            <ul className="quick__files">{shown.map((f) => <li key={f.path}><code title={f.path}>{f.path.slice(f.path.lastIndexOf('/') + 1)}<i>{f.path.slice(0, Math.max(0, f.path.lastIndexOf('/')))}</i></code><span>{[f.note, f.note === undefined || f.added + f.removed > 0 ? `+${f.added} −${f.removed}` : undefined].filter((x) => x !== undefined).join(' ')}</span></li>)}</ul>
+            <ul className="quick__files">{shown.map((f) => <li key={f.path}><code title={f.path}>{f.path.slice(f.path.lastIndexOf('/') + 1)}{' '}<i>{f.path.slice(0, Math.max(0, f.path.lastIndexOf('/')))}</i></code><span>{[f.note, f.note === undefined || f.added + f.removed > 0 ? `+${f.added} −${f.removed}` : undefined].filter((x) => x !== undefined).join(' ')}</span></li>)}</ul>
             {more > 0 && (files.length > shown.length ? <Button look="quiet" onClick={() => setAll(true)}>{`${more} more`}</Button> : <p>{`And ${count(more, 'more file')}, in the app`}</p>)}
           </section>
         )}
@@ -71,24 +83,27 @@ export function Look({ look: { short: s }, sending, words, onWords, onAnswer, on
         {s.asked !== undefined && <section><h3>What was asked</h3><p className="quick__long">{s.asked}</p></section>}
         {s.costUsd !== undefined && <small>{`Cost ${s.costPartial === true ? 'at least ' : ''}$${s.costUsd.toFixed(2)}`}</small>}
       </div>
-      {words !== null && can('send-back') ? (
+      {writing && (stale || can('send-back')) ? (
         <div className="quick__back" onKeyDown={keys}>
           <label htmlFor="quick-back">What should change?</label>
-          <textarea id="quick-back" rows={2} value={words} autoFocus readOnly={sending !== null} onChange={(e) => onWords(e.target.value)} />
-          {words.length > QUICK_BACK_MAX && <p className="quick__not">{`That is ${words.length - QUICK_BACK_MAX} more letters than the room keeps`}</p>}
+          <textarea id="quick-back" rows={2} value={text} autoFocus readOnly={sending !== undefined} onChange={(e) => onWords(e.target.value)} />
+          {stale && <p className="quick__not">It has changed since you read it, so this was not sent. Close it and read it again. Your words are kept</p>}
+          {text.length > QUICK_BACK_MAX && <p className="quick__not">{`That is ${text.length - QUICK_BACK_MAX} more letters than the room keeps`}</p>}
           <div className="quick__acts">
-            <Button look="main" disabled={words.trim() === '' || words.length > QUICK_BACK_MAX} onClick={() => onAnswer('send-back', words.trim())}>{label('send-back', 'Send it back', 'Sending it back')}</Button>
-            <Button onClick={() => onWords(null)}>Not now</Button>
+            <Button look="main" disabled={stale || text.trim() === '' || text.length > QUICK_BACK_MAX} onClick={() => onAnswer('send-back', text.trim())}>{label('send-back', 'Send it back', 'Sending it back')}</Button>
+            <Button disabled={sending !== undefined} onClick={notNow}>Not now</Button>
           </div>
         </div>
       ) : (
         <>
+          {stale && <p className="quick__not">It has changed since you read it. Close it and read it again</p>}
+          {can('allow') && !end && <p className="quick__not">There is more of it. Scroll to the end before you allow it</p>}
           {s.cannot !== undefined && <p className="quick__not">{s.cannot}</p>}
           {can('accept') && s.landing !== undefined && <p>{s.landing}</p>}
           <div className="quick__acts">
             {can('accept') && <Button look="main" onClick={() => onAnswer('accept')}>{label('accept', 'Accept', 'Accepting')}</Button>}
-            {can('allow') && <Button look="main" onClick={() => onAnswer('allow')}>{label('allow', 'Allow once', 'Allowing')}</Button>}
-            {can('send-back') && <Button onClick={() => onWords('')}>Send back</Button>}
+            {can('allow') && <Button look="main" disabled={!end} onClick={() => onAnswer('allow')}>{label('allow', 'Allow once', 'Allowing')}</Button>}
+            {can('send-back') && <Button onClick={() => { onWords(text); setWriting(true) }}>Send back</Button>}
             {can('deny') && <Button onClick={() => onAnswer('deny')}>{label('deny', 'Deny', 'Denying')}</Button>}
             <Button look="quiet" onClick={onOpen}>See all of it in the app</Button>
           </div>

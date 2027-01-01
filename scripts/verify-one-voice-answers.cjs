@@ -38,6 +38,16 @@ async function inTheApp(v) {
   await p.js(press('Ask'))
   ok('one-voice.told.2 it is answered in the panel, starts nothing and leaves the app where it was', await until(() => p.js(`document.querySelector('.quick__answer')?.innerText.length > 10`), 15000) && await shown('panel') && v.stored().length === 0 && await p.js(`document.querySelector('.quick textarea').value === ''`), await words(p))
 
+  const asWork = await p.js(`window.quick.ask({ kind: 'say', text: 'Let members export their recipes', question: true })`)
+  ok('one-voice.told.6 work that was sent with Ask starts nothing, and says what to press', asWork.ok === false && asWork.work === true && /Press Start/.test(asWork.reason) && v.stored().length === 0 && await shown('panel'), say(asWork))
+  // ── The app's page loads again with an answer on its way, which then never comes ──
+  await v.inApp(`(w) => { const c = w.webContents, send = c.send.bind(c); c.send = (ch, ...a) => { if (ch === 'quick:ask' && JSON.stringify(a).includes('"say"')) { c.send = send; return } send(ch, ...a) } }`)
+  const began = Date.now(), lost = p.js(`window.quick.ask({ kind: 'say', text: 'What is going on?', question: true })`)
+  await sleep(300); await v.app.page.send('Page.reload')
+  const gone = await Promise.race([lost, sleep(20000)])
+  ok('one-voice.gone.1 an app that loads again is not waited for, and it says to look before you ask again', gone?.ok === false && /Look there/.test(gone.reason) && Date.now() - began < 15000, say([gone, Date.now() - began]))
+  await sleep(1500)
+
   await v.folder()
   await v.tray(); if (!await shown('panel')) { await sleep(500); await v.tray() }
   await has(p, 'Works in recipes')
@@ -139,7 +149,7 @@ async function byItself() {
   const read = await words()
   ok('one-voice.request.1 what an agent asks to do is shown whole with its risk, and only what may be answered here is a button', read.includes('git push --force origin main') && read.includes('"timeout": 5') && read.includes('High risk') && say(await at()) === say(['Allow once', 'Deny', 'See all of it in the app']), read)
   ok('one-voice.request.2 one thing is read at a time', !read.includes('Bo asks') && !read.includes('What is going on'), read)
-  ok('one-voice.request.3 no answer has the keyboard, so Enter alone allows nothing', await js(`!document.activeElement.closest('.quick__look')`))
+  ok('one-voice.request.3 no answer has the keyboard, so Enter alone allows nothing', await js(`document.activeElement.closest('.quick__look button') === null`))
   await shot('panel-request')
   await js('t.hold = true'); await push('Deny'); await push('Allow once'); await sleep(150)
   const sent = (await asks()).filter((a) => a.kind === 'decide')
@@ -173,14 +183,77 @@ async function byItself() {
   await js('t.on.shown()'); await sleep(150)
   ok('one-voice.look.6 opened again, nothing is shown that was read before', (await at()).length === 0 && !(await words()).includes('Reading how it is'), await words())
 
+  // ── Two things, one after the other, with the first still on its way ──
+  const open = async (i) => { await js(`[...document.querySelectorAll('.quick__waits .quick__row button')][${i}].click()`); await sleep(120) }
+  const field = () => js(`(() => { const e = document.activeElement; return [e.id || e.tagName, e.value ?? null] })()`)
+  const settle = (i, x) => js(`t.held.splice(${i}, 1)[0](${say(x)})`)
+  const lookOf = (x, k) => ({ ok: true, said: '', look: { ...x, key: k } })
+  const fresh = (id, line, o = {}) => wait({ id, line, decide: `work/${id}`, ...o })
+  const pair = state({ waits: [fresh('c', 'Cy is done'), fresh('d', 'Di is done')] })
+  await tell(pair); await js('t.held = []; t.hold = false'); await answers({ look: lookOf(work, 'kc') })
+  await open(0); await until(async () => (await at()).includes('Accept'))
+  await js('t.hold = true'); await push('Accept'); await sleep(80); await push('Close'); await sleep(80)
+  await js('t.hold = false'); await answers({ look: lookOf(work, 'kd') }); await open(1); await until(async () => (await at()).includes('Send back'))
+  await push('Send back'); await sleep(150); await w.webContents.insertText('Delete the old'); await sleep(100)
+  await settle(0, { ok: true, said: 'Merged.' }); await sleep(150); await w.webContents.insertText(' one too'); await sleep(100)
+  ok('one-voice.two.1 an answer that arrives leaves the next one open, and the keyboard in its sentence', say(await field()) === say(['quick-back', 'Delete the old one too']) && await js(`document.querySelector('.quick textarea').value === ''`) && (await words()).includes('Merged.'), say([await field(), await words()]))
+  await push('Not now'); await sleep(100); await push('Send back'); await sleep(150)
+  ok('one-voice.back.3 Not now puts the sentence away and keeps it', say(await field()) === say(['quick-back', 'Delete the old one too']), say(await field()))
+  await js('t.hold = true'); await push('Send it back'); await sleep(80); await js(`document.querySelector('#quick-back').focus()`); await key('Escape'); await push('Not now'); await sleep(80)
+  ok('one-voice.back.4 while it is being sent neither Escape nor Not now takes it away', (await at()).includes('Sending it back') && await js(`document.querySelector('#quick-back').value`) === 'Delete the old one too', say(await at()))
+  await settle(0, { ok: true, said: 'Sent back.' }); await until(async () => (await at()).length === 0)
+
+  // ── A look that comes late ──
+  await js('t.held = []; t.hold = true'); await open(0); await push('Close'); await sleep(80); await open(0)
+  await settle(0, { ok: false, reason: 'Old' }); await sleep(120)
+  const waits2 = (await words()).includes('Reading how it is now')
+  await settle(0, lookOf(work, 'new')); await until(async () => (await at()).includes('Accept')); await push('Accept'); await sleep(80)
+  ok('one-voice.look.7 opened again before the first look came, the first changes nothing and the second is the one answered', waits2 && (await asks()).at(-1).key === 'new', say([waits2, (await asks()).at(-1)]))
+  await settle(0, { ok: true, said: '' }); await sleep(100); await js('t.hold = false')
+
+  // ── It stops waiting while it is open ──
+  await open(0); await until(async () => (await at()).includes('Accept')); await tell(state({ waits: [fresh('d', 'Di is done')] }))
+  ok('one-voice.stale.1 what stopped waiting closes by itself', (await at()).length === 0 && (await words()).includes('Di is done'), await words())
+  await tell(pair); await sleep(100)
+  ok('one-voice.stale.2 and is not open again when it comes back', (await at()).length === 0, say(await at()))
+  await open(0); await until(async () => (await at()).includes('Send back')); await push('Send back'); await sleep(150); await w.webContents.insertText('Half a sen'); await sleep(80)
+  await tell(state({ waits: [] })); await w.webContents.insertText('tence'); await sleep(100)
+  ok('one-voice.stale.3 with a sentence begun it stays, says it changed and cannot be sent', say(await field()) === say(['quick-back', 'Half a sentence']) && (await words()).includes('It has changed since you read it') && await js(`[...document.querySelectorAll('.quick__look button')].find((b) => b.textContent === 'Send it back').disabled`), await words())
+  await tell(pair)
+  ok('one-voice.stale.4 also when it waits again: that is another version', await js(`[...document.querySelectorAll('.quick__look button')].find((b) => b.textContent === 'Send it back').disabled`), say(await at()))
+  await push('Close'); await sleep(100)
+
+  // ── A command longer than the box it is in ──
+  const long = { short: { ...request.short, request: { tool: 'Bash', action: Array.from({ length: 60 }, (_, i) => `echo ${i}`).join('\n') + '\nrm -rf build', risk: 'high' } } }
+  await tell(state()); await answers({ look: lookOf(long, 'kl') }); await open(1); await until(async () => (await at()).includes('Allow once'))
+  const allow = () => js(`[...document.querySelectorAll('.quick__look button')].find((b) => b.textContent === 'Allow once').disabled`)
+  const before = [await allow(), (await words()).includes('Scroll to the end')]
+  await shot('panel-request-long')
+  await js(`(() => { const e = document.querySelector('.quick__proof'); e.scrollTop = e.scrollHeight })()`); await sleep(200)
+  ok('one-voice.request.7 a long command is allowed only once its end was on the screen', say(before) === '[true,true]' && await allow() === false && !(await words()).includes('Scroll to the end'), say([before, await allow()]))
+  await push('Close'); await sleep(100)
+
+  // ── Work that was taken for a question ──
+  const all2 = () => js(`[...document.querySelectorAll('.quick button')].map((b) => b.textContent)`)
+  await answers({ say: { ok: false, work: true, reason: 'I read that as work' } })
+  await js(typed('What is Ann doing?')); await sleep(100); const was = (await all2()).includes('Ask')
+  await push('Ask'); await sleep(200)
+  ok('one-voice.told.7 work that was asked comes back with its words, and the button says Start', was && (await asks()).at(-1).question === true && (await all2()).includes('Start') && await js(`document.querySelector('.quick textarea').value`) === 'What is Ann doing?', say([was, await all2()]))
+  await push('Start'); await sleep(100)
+  ok('one-voice.told.8 and then it goes as work', (await asks()).at(-1).kind === 'say' && (await asks()).at(-1).question === undefined, say((await asks()).at(-1)))
+
   // ── An answer ──
+  await answers({ look: lookOf(work, 'kw') }); await open(1); await until(async () => (await at()).length > 0)
   await tell(state({ theme: 'dark' }))
   await answers({ say: { ok: true, said: '', told: { asked: 'What failed today?', said: 'npm test failed twice on “Write it”. Ann has it again.', cards: [{ id: 'c', title: 'Write it', line: 'npm test failed 4 minutes ago', mark: 'fail', place: { level: 'proof', roomId: 'r', itemId: 't' } }] } } })
   await js(typed('What failed today?')); await sleep(100); await push('Ask'); await until(async () => (await words()).includes('failed twice'))
+  ok('one-voice.told.9 an answer is not left under what was being read', (await at()).length === 0, say(await at()))
   await shot('panel-told-dark')
   await js(`document.querySelector('.quick__told .quick__rooms button').click()`); await sleep(100)
   ok('one-voice.told.3 each card of an answer opens the thing it is about', say((await asks()).at(-1)) === say({ kind: 'go', place: { level: 'proof', roomId: 'r', itemId: 't' } }), say((await asks()).at(-1)))
-  await push('Done'); await sleep(100)
+  await js('t.on.shown()'); await sleep(100); const old = (await words()).includes('failed twice')
+  await js(typed('What failed today?')); await sleep(100); await push('Ask'); await until(async () => (await words()).includes('failed twice')); await push('Done'); await sleep(100)
+  ok('one-voice.told.10 an old answer is gone when the panel is opened again', !old)
   ok('one-voice.told.4 and Done puts the answer away', !(await words()).includes('failed twice'))
   await answers({ look: { ok: true, said: '', look: work } }); await push('Read it'); await until(async () => (await at()).length > 0); await shot('panel-work-dark')
   w.destroy()
@@ -188,9 +261,11 @@ async function byItself() {
 
 self.whenReady().then(async () => {
   let v
-  try { v = await openVoiceApp(); await inTheApp(v) } catch (e) { ok('one-voice.answers.0 the app was driven to the end', false, String(e?.stack ?? e)) }
+  // `TC_VOICE_PART=app` or `=page`: one half by itself, while working on it. Without it both run.
+  const part = process.env.TC_VOICE_PART
+  if (part !== 'page') try { v = await openVoiceApp(); await inTheApp(v) } catch (e) { ok('one-voice.answers.0 the app was driven to the end', false, String(e?.stack ?? e)) }
   try { if (v) await v.end() } catch (e) { console.log('end:', e?.message) }
-  try { await byItself() } catch (e) { ok('one-voice.answers.00 the page was driven to the end', false, String(e?.stack ?? e)) }
+  if (part !== 'app') try { await byItself() } catch (e) { ok('one-voice.answers.00 the page was driven to the end', false, String(e?.stack ?? e)) }
   clearTimeout(watchdog)
   const bad = results.filter((r) => !r.pass)
   done = true

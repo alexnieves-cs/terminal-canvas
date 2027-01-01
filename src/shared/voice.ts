@@ -71,8 +71,8 @@ export interface QuickLook { short: DecideShort; key: string }
 export interface QuickTold { asked: string; said: string; cards: { id: string; title: string; line: string; mark: AnswerMark; place: QuickPlace }[] }
 
 export type QuickAsk =
-  /** A question is answered. Anything else is a new room, in `folder`: the repository that was on the panel, and another one by then is refused. Absent: the app asks for it. */
-  | { kind: 'say'; text: string; folder?: string }
+  /** A question is answered. Anything else is a new room, in `folder`: the repository that was on the panel, and another one by then is refused. Absent: the app asks for it. `question`: the button said Ask, so nothing may start from it. */
+  | { kind: 'say'; text: string; folder?: string; question?: true }
   /** The words go to the app's own prompt bar, and the app comes forward: it can ask for what the panel cannot. */
   | { kind: 'hand'; text: string }
   | { kind: 'begin'; draftId: string; version: string }
@@ -80,7 +80,7 @@ export type QuickAsk =
   /** These two are main's own, through the door for answers from outside the window. */
   | { kind: 'look'; id: string }
   | { kind: 'decide'; key: string; act: QuickAct; words?: string }
-export type QuickAnswer = { ok: true; said: string; /** The app has something to ask, so it comes forward. */ open?: true; told?: QuickTold; look?: QuickLook } | { ok: false; reason: string }
+export type QuickAnswer = { ok: true; said: string; /** The app has something to ask, so it comes forward. */ open?: true; told?: QuickTold; look?: QuickLook } | { ok: false; reason: string; /** It was asked as a question and is work. */ work?: true }
 
 /** Main to the app's window. `watch`: somebody is looking at the panel, or has stopped. */
 export type QuickToWindow = { kind: 'watch'; on: boolean } | /** Whether nobody sees that window. */ { kind: 'away'; on: boolean } | QuickAsk
@@ -128,8 +128,9 @@ export function parseQuickAsk(v: unknown): QuickAsk | null {
   if (!isRecord(v)) return null
   if (v.kind === 'say') {
     if (typeof v.text !== 'string' || v.text.trim() === '' || v.text.length > QUICK_TEXT_MAX) return null
-    if (v.folder === undefined) return { kind: 'say', text: v.text }
-    return typeof v.folder === 'string' && v.folder !== '' && v.folder.length <= 4096 ? { kind: 'say', text: v.text, folder: v.folder } : null
+    const said = { kind: 'say' as const, text: v.text, ...(v.question === true ? { question: true as const } : {}) }
+    if (v.folder === undefined) return said
+    return typeof v.folder === 'string' && v.folder !== '' && v.folder.length <= 4096 ? { ...said, folder: v.folder } : null
   }
   if (v.kind === 'hand') return typeof v.text === 'string' && v.text.length <= QUICK_TEXT_MAX ? { kind: 'hand', text: v.text } : null
   if (v.kind === 'begin') return id(v.draftId) && id(v.version) ? { kind: 'begin', draftId: v.draftId, version: v.version } : null

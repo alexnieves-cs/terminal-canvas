@@ -12,6 +12,9 @@ import './panel.css'
  */
 interface Said { words: string; trouble?: true; /** It came while the panel was away, so it is kept for the next time it opens. */ missed?: true | undefined }
 
+/** M1261. What is open, as it was when it was opened. `turn` tells it from the same thing opened again. */
+interface Open { w: QuickWait; door: string; turn: number; seen?: QuickLook; /** It stopped waiting since, or became something else. Never answered. */ stale?: true }
+
 /** More than this is a list to read, and the app is where that is done. */
 const WAITS = 4
 const ROOMS = 5
@@ -23,14 +26,18 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   /* What has been asked for and not answered yet. Starting a plan takes a while, and everything else goes on meanwhile. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const pending = useRef(new Set<string>())
+  /** The plan that is being read. */
   const [reading, setReading] = useState<string | null>(null)
-  /* M1261. What was read a moment ago, of the one thing that is open. */
-  const [look, setLook] = useState<{ id: string; seen: QuickLook } | null>(null)
-  const [deciding, setDeciding] = useState<Record<string, QuickAct | null>>({})
-  const [back, setBack] = useState<Record<string, string | null>>({})
-  const [told, setTold] = useState<QuickTold | null>(null)
-  const open = useRef({ look, deciding })
-  open.current = { look, deciding }
+  /* M1261. The one thing that waits and is read here. Answers on their way and typed words are kept by the thing itself, so they outlive its card. */
+  const [open, setOpen] = useState<Open | null>(null)
+  const turns = useRef(0)
+  const [deciding, setDeciding] = useState<Record<string, QuickAct | undefined>>({})
+  const [words, setWords] = useState<Record<string, string | undefined>>({})
+  const [told, setTold] = useState<(QuickTold & { missed?: true | undefined }) | null>(null)
+  /** Words the app says are work and not a question. */
+  const [work, setWork] = useState<string | null>(null)
+  const answering = useRef(deciding)
+  answering.current = deciding
   const bar = useRef<PromptHandle>(null)
   const root = useRef<HTMLDivElement>(null)
 
@@ -39,7 +46,8 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       // What was read last time is old. What came after the panel went is not.
       setSaid((was) => (was?.missed ? { ...was, missed: undefined } : null))
       // It may have moved since, and the key it came with runs out.
-      if (open.current.look !== null && open.current.deciding[open.current.look.id] == null) { setLook(null); setReading(null) }
+      setOpen((was) => (was?.seen !== undefined && answering.current[was.door] === undefined ? null : was))
+      setTold((was) => (was?.missed ? { ...was, missed: undefined } : null))
       bar.current?.focus()
     }
     // The window has just gone away: that is the news, and not the last answer.
@@ -67,17 +75,24 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     return () => seen.disconnect()
   }, [bridge])
 
-  const close = (): void => { setReading(null); setLook(null); bar.current?.focus() }
+  const close = (): void => {
+    setReading(null)
+    setOpen(null)
+    // An empty sentence is none, and does not open the field the next time.
+    setWords((now) => Object.fromEntries(Object.entries(now).filter(([, v]) => v !== '')))
+    bar.current?.focus()
+  }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return
     e.preventDefault()
-    if (reading !== null) close(); else if (told !== null) { setTold(null); bar.current?.focus() } else bridge.close()
+    if (reading !== null || open !== null) close(); else if (told !== null) { setTold(null); bar.current?.focus() } else bridge.close()
   }
-  // A button that went away with the keyboard on it leaves it nowhere, and then not even Escape is heard.
+  // A button that went away with the keyboard on it leaves it nowhere, and then not even Escape is heard. This is also
+  // the only way an answer that arrives moves the keyboard: by then somebody can be typing about another thing.
   useEffect(() => { if (document.activeElement === document.body) bar.current?.focus() })
 
-  const ask = async (what: QuickAsk, name: string): Promise<Extract<QuickAnswer, { ok: true }> | false> => {
-    if (pending.current.has(name)) return false
+  const ask = async (what: QuickAsk, name: string): Promise<QuickAnswer | null> => {
+    if (pending.current.has(name)) return null
     pending.current.add(name)
     setBusy(new Set(pending.current))
     setSaid(null)
@@ -85,10 +100,10 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       const a = await bridge.ask(what)
       const missed = document.hidden || undefined
       setSaid(a.ok ? (a.said === '' ? null : { words: a.said, missed }) : { words: a.reason, trouble: true, missed })
-      return a.ok && a
+      return a
     } catch (e) {
       setSaid({ words: e instanceof Error ? e.message : String(e), trouble: true })
-      return false
+      return null
     } finally { pending.current.delete(name); setBusy(new Set(pending.current)) }
   }
 
@@ -99,51 +114,56 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     setSaid({ words: `Say it in under ${QUICK_TEXT_MAX} characters`, trouble: true })
     return true
   }
+  // It does not know the names here, so the app reads it again, and work under “Ask” comes back unstarted.
+  const asks = text.trim() !== '' && text !== work && readQuestion(text, [], { at: 0 }).kind !== 'work'
   const send = async (): Promise<void> => {
     if (tooLong()) return
     // Its first second: which repository is not known yet, and handing the words over would open the app for nothing.
-    if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : 'Your rooms are still opening. Press Start once it says where the work goes' }); return }
+    if (opening) { setSaid({ words: stuck ? 'Your rooms are not open, so nothing was started. Open Terminal Canvas and look there' : `Your rooms are still opening. Press ${asks ? 'Ask' : 'Start'} again in a moment` }); return }
     // Sent words stay until it is known that they arrived.
     const went = text
-    const a = await ask({ kind: 'say', text: went, ...(folder === undefined ? {} : { folder: folder.path }) }, 'say')
-    if (a === false) return
+    const a = await ask({ kind: 'say', text: went, ...(folder === undefined ? {} : { folder: folder.path }), ...(asks ? { question: true as const } : {}) }, 'say')
+    if (a?.ok === false && a.work) setWork(went)
+    if (a?.ok !== true) return
     setText((now) => (now === went ? '' : now))
-    setTold(a.told ?? null)
+    setTold(a.told === undefined ? null : { ...a.told, missed: document.hidden || undefined })
+    // It was asked for, so it is not left under something else.
+    if (a.told !== undefined) setOpen((now) => (now !== null && words[now.door] === undefined ? null : now))
   }
   const read = async (w: QuickWait): Promise<void> => {
-    if (reading === w.id) { close(); return }
-    setReading(w.id)
-    setLook(null)
-    if (w.decide === undefined) return
-    const a = await ask({ kind: 'look', id: w.decide }, `look ${w.id}`)
-    // Another one was opened while this was being read.
-    if (a !== false && a.look !== undefined) { const seen = a.look; setLook({ id: w.id, seen }) } else setReading((now) => (now === w.id ? null : now))
+    if (reading === w.id || (open !== null && open.door === w.decide)) { close(); return }
+    setReading(w.decide === undefined ? w.id : null)
+    const door = w.decide, turn = (turns.current += 1)
+    setOpen(door === undefined ? null : { w, door, turn })
+    if (door === undefined) return
+    const a = await ask({ kind: 'look', id: door }, `look ${turn}`), seen = a?.ok === true ? a.look : undefined
+    // By now it can be closed, or another one open: then this is about nothing that is on the screen.
+    setOpen((now) => (now?.turn !== turn ? now : seen === undefined ? null : { ...now, seen }))
   }
-  const decide = async (w: QuickWait, key: string, act: QuickAct, words?: string): Promise<void> => {
+  const decide = async ({ door, turn }: Open, key: string, act: QuickAct, sentence?: string): Promise<void> => {
     // One answer at a time for one thing: Accept and Send back are on the same card.
-    if (deciding[w.id] != null) return
-    setDeciding((now) => ({ ...now, [w.id]: act }))
-    const a = await ask({ kind: 'decide', key, act, ...(words === undefined ? {} : { words }) }, `decide ${w.id}`)
-    setDeciding((now) => ({ ...now, [w.id]: null }))
+    if (deciding[door] !== undefined) return
+    setDeciding((now) => ({ ...now, [door]: act }))
+    const a = await ask({ kind: 'decide', key, act, ...(sentence === undefined ? {} : { words: sentence }) }, `decide ${door}`)
+    setDeciding((now) => ({ ...now, [door]: undefined }))
     // A key is good once, so after a no it has to be read again. What was typed is kept for that.
-    if (a !== false) setBack((now) => ({ ...now, [w.id]: null }))
-    setLook((now) => (now?.seen.key === key ? null : now))
-    setReading((now) => (now === w.id ? null : now))
-    bar.current?.focus()
+    if (a?.ok === true) setWords((now) => ({ ...now, [door]: undefined }))
+    setOpen((now) => (now?.turn === turn ? null : now))
   }
   const begin = async (w: QuickWait): Promise<void> => {
     if (w.plan === undefined) return
-    if (await ask({ kind: 'begin', draftId: w.plan.draftId, version: w.plan.version }, w.id)) close()
+    if ((await ask({ kind: 'begin', draftId: w.plan.draftId, version: w.plan.version }, w.id))?.ok === true) setReading((now) => (now === w.id ? null : now))
   }
   const go = (place: QuickWait['place']): void => { void ask({ kind: 'go', place }, 'go') }
 
-  // A name it does not know here changes only the word on the button: what is a question, the app says.
-  const asks = text.trim() !== '' && readQuestion(text, [], { at: 0 }).kind !== 'work'
   const waits = view?.waits ?? [], all = view?.rooms ?? []
   // A room where everything stands still until you answer is above already.
   const rooms = all.filter((r) => r.working || !r.waits)
   // One thing is read at a time, and its answer has to fit under it: the rest waits below until it is closed.
-  const only = waits.find((w) => w.id === reading && w.decide !== undefined), listed = only === undefined ? waits.slice(0, WAITS) : [only]
+  const only = open?.w, listed = only === undefined ? waits.slice(0, WAITS) : [only]
+  const lost = open !== null && !opening && deciding[open.door] === undefined && !waits.some((w) => w.decide === open.door && w.id === open.w.id)
+  // What stopped waiting is closed, and what comes back later is read again. With a sentence begun it stays, or the next letters would land in the prompt.
+  useEffect(() => { if (lost) setOpen((now) => (now === null ? null : words[now.door] === undefined ? null : { ...now, stale: true })) }, [lost]) // eslint-disable-line react-hooks/exhaustive-deps
   const line: Said | null = said ?? (state?.stayed && only === undefined ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : null)
 
   return (
@@ -157,29 +177,29 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
         {stuck ? <>The app has not opened its rooms<Button look="quiet" onClick={() => go({ level: 'floor' })}>Open Terminal Canvas</Button></>
           : opening ? 'Opening your rooms'
           : folder === undefined ? 'The app will ask which repository this is for'
-            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { if (!tooLong()) void ask({ kind: 'hand', text }, 'say').then((ok) => { if (ok) setText('') }) }}>Somewhere else</Button></>}
+            : <>Works in <b title={folder.path}>{folder.name}</b><Button look="quiet" onClick={() => { if (!tooLong()) void ask({ kind: 'hand', text }, 'say').then((a) => { if (a?.ok === true) setText('') }) }}>Somewhere else</Button></>}
       </p>
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}</p>
 
-      {told !== null && only === undefined && <Told told={told} onOpen={go} onClose={() => { setTold(null); bar.current?.focus() }} />}
+      {told !== null && <Told told={told} onOpen={go} onClose={() => { setTold(null); bar.current?.focus() }} />}
 
-      {waits.length > 0 && (
+      {listed.length > 0 && (
         <section aria-labelledby="quick-waits">
-          <h2 id="quick-waits">{waits.length === 1 ? 'One thing needs you' : `${waits.length} things need you`}</h2>
+          <h2 id="quick-waits">{waits.length === 0 ? 'Nothing else needs you' : waits.length === 1 ? 'One thing needs you' : `${waits.length} things need you`}</h2>
           <ul className="quick__waits">
-            {listed.map((w) => (
+            {listed.map((w) => { const shown = reading === w.id || w === only; return (
               <li key={w.id}>
                 <div className="quick__row">
                   <div><span>{w.room}</span><p>{w.line}</p></div>
                   {w.plan === undefined && w.decide === undefined
                     ? <Button onClick={() => go(w.place)} aria-label={`Open: ${w.line}`}>Open</Button>
-                    : <Button aria-label={`${reading === w.id ? 'Close' : 'Read it'}: ${w.plan === undefined ? w.line : w.room}`} aria-expanded={reading === w.id} onClick={() => { void read(w) }}>{reading === w.id ? 'Close' : 'Read it'}</Button>}
+                    : <Button aria-label={`${shown ? 'Close' : 'Read it'}: ${w.plan === undefined ? w.line : w.room}`} aria-expanded={shown} onClick={() => { void read(w) }}>{shown ? 'Close' : 'Read it'}</Button>}
                 </div>
-                {w.decide !== undefined && reading === w.id && (look?.id === w.id
+                {open !== null && w === only && (open.seen !== undefined
                   ? <Look
-                      look={look.seen} words={back[w.id] ?? null} sending={deciding[w.id] ?? null}
-                      onWords={(words) => setBack((now) => ({ ...now, [w.id]: words }))} onAnswer={(act, words) => { void decide(w, look.seen.key, act, words) }} onOpen={() => go(w.place)}
+                      key={open.turn} look={open.seen} stale={open.stale === true} words={words[open.door]} sending={deciding[open.door]}
+                      onWords={(now) => setWords((all) => ({ ...all, [open.door]: now }))} onAnswer={(act, sentence) => { if (open.seen !== undefined) void decide(open, open.seen.key, act, sentence) }} onOpen={() => go(w.place)}
                     />
                   : <p className="quick__wait" role="status">Reading how it is now</p>)}
                 {w.plan !== undefined && reading === w.id && (
@@ -194,7 +214,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
                   </div>
                 )}
               </li>
-            ))}
+            ) })}
           </ul>
           {only === undefined && waits.length > WAITS && <Button look="quiet" onClick={() => go({ level: 'floor' })}>{`${waits.length - WAITS} more in the app`}</Button>}
         </section>
