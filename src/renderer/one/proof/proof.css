@@ -80,6 +80,13 @@
 [data-eight] .proof :is(.receipt__row--press, .receipt__more, .decide__button, .decide__input):focus-visible { outline: 2px solid var(--z-pri); outline-offset: 1px; }
 [data-eight] .proof .decide__button { min-height: 36px; border: 0; border-radius: var(--z-r-full); background: var(--z-tone-2); font-size: var(--z-fs-ui); font-weight: 600; }
 
+/* what was changed and run, at three depths */
+[data-eight] .proof .receipt__rows:has(.zd) { display: grid; gap: var(--z-1); }
+[data-eight] .proof .receipt__rows .zd-change b { max-width: 50%; }
+[data-eight] .proof .proof-check .receipt__row { padding: 0; align-items: center; }
+[data-eight] .proof .proof-check .receipt__command { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-eight] .proof .proof-check__all { padding: var(--z-3); background: var(--z-solid); }
+
 /* send back */
 [data-eight] .proof__back { display: grid; gap: var(--z-2); width: 100%; }
 [data-eight] .proof__back label { font-weight: 600; }
