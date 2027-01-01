@@ -21,7 +21,7 @@
  * Pure: no electron, no node. It imports the backend registry's VALUE, which
  * imports nothing back.
  */
-import { BACKENDS } from './agent-backends'
+import { BACKENDS, type AgentBackend } from './agent-backends'
 
 export interface AgentSupportRow {
   /** The built-in preset's id and the probe's name. */
@@ -53,6 +53,12 @@ export const AGENT_SUPPORT: readonly AgentSupportRow[] = [
 
 export function supportRow(id: string): AgentSupportRow | null {
   return AGENT_SUPPORT.find((row) => row.id === id) ?? null
+}
+
+/** M1251. A row of the registry as a person is told of it: "Codex", "GitHub Copilot CLI (acp)". */
+export function engineName(backend: AgentBackend): string {
+  const row = BACKENDS[backend], cli = supportRow(row.binary)
+  return cli === null ? row.label : `${cli.label}${row.label.slice(row.binary.length)}`
 }
 
 /**
