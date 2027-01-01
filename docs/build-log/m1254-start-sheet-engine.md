@@ -7,6 +7,8 @@ it showed the task's program, judged the task by it, and then another one ran.
   The picker is closed there, because what it set would not count.
 - A conversation the task has already comes before both, because the start goes on in it. The sheet says so.
 - In an arrangement only the agent who starts has its own program. The others run on Claude Code, and the sheet says that too.
+  Without Claude Code it is not started, where before it was left half made. A conversation that is there already is given no role,
+  so an arrangement around it asks nothing of its program.
 - The task keeps its own program: it may be given to another agent later. What the sheet would fall back to is not saved there,
   since nobody saw it.
 
@@ -14,5 +16,7 @@ it showed the task's program, judged the task by it, and then another one ran.
 every program in it gives its answer as text. Those that ask permission may stop for you on the way, and a command of your own
 (`acp-custom`) can do whatever it does: nothing is known of it ahead. What the room does is ask once more where a verdict cannot
 be read, and then stop with the agent named, so that you can give that side to somebody else.
+
+**Known.** An issue picked in the sheet that has a card already does not bring that card's program along, as before.
 
 Checked: `start-own.1` and `start-own.2` in `scripts/verify-first-run.cjs`.

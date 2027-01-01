@@ -353,8 +353,11 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   // M400. WHO, from the folder when nobody was picked — the launcher's answer.
   const who = startWorkWho(choice, ctx, prefer === '' ? undefined : prefer)
   const whoSeat = who.kind === 'mint' ? { name: who.name, places: who.places } : who.kind === 'reuse' ? { name: teammateWord(who.mate), places: who.mate.places } : undefined
-  const swarmBlocked = startWorkSwarmRefusal(choice, ctx, whoSeat)
-  const fit = startWorkBackendFit(choice, ctx, taskText)
+  const swarmBlocked = startWorkSwarmRefusal(choice, ctx, whoSeat) ??
+    (swarm !== '' && model.available?.[DEFAULT_BACKEND] === false && backend !== DEFAULT_BACKEND ? `The others in this arrangement run on ${startAgentName()}, which was not found. Install it, or start this task alone` : null)
+  // A conversation that is there already is given no role, so an arrangement around it asks nothing of its program.
+  const { swarm: _role, ...alone } = choice
+  const fit = startWorkBackendFit(engine.decides === 'conversation' ? alone : choice, ctx, taskText)
   const backendBlocked = fit.verdict === 'refused' ? (fit.refusal ?? fitSummary(fit)) : null
   const mate = who.kind === 'picked' || who.kind === 'reuse' ? who.mate : undefined
   const chosenRoot = startWorkRoot(choice, ctx)
@@ -460,6 +463,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   })
   // M403. One name for the agent: the who line, the Runtime line and the mint's name (the foot) all read it.
   const backendLabel = startAgentName(backend)
+  const others = swarm === '' ? '' : ` The others run on ${startAgentName()}.`
   const runsOn = `${backendLabel}${engine.model === undefined ? '' : ` with the model ${engine.model}`}`
   // What Options holds, said on its closed row so nothing set there is invisible.
   const optionsHeld = [recipe === undefined ? '' : recipe.name, swarm === '' ? '' : SWARM_PRESETS[swarm].label, brief.trim() === '' ? '' : 'outcome', criteriaText.trim() === '' ? '' : 'done when', checkLines.length === 0 ? '' : 'checks', deliverText.trim() === '' ? '' : 'hand back'].filter((x) => x !== '')
@@ -496,7 +500,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       if (result.kind === 'refused') { setRefusal(result.reason); return }
       // M323. Started: the draft is spent, and what it used is the next start's preselection.
       if (plainDoor) startDraftStore.clear()
-      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, backend: engine.keeps })
+      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, ...(engine.decides === undefined || backendPick !== null ? { backend: engine.keeps } : last?.backend === undefined ? {} : { backend: last.backend }) })
       onDone()
     })
   }
@@ -646,8 +650,8 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             ))}
           </select>
         </label>
-        {engine.decides === 'conversation' && <span className="sheet__defaults" data-start-own-engine>This task goes on in the conversation it has, which runs on {runsOn}.</span>}
-        {engine.decides === 'agent' && mate !== undefined && <span className="sheet__defaults" data-start-own-engine>{teammateWord(mate)}{swarm === '' ? '' : ', who starts,'} runs on {runsOn}. You can change that in its profile.{swarm === '' ? '' : ` The others run on ${startAgentName()}.`}</span>}
+        {engine.decides === 'conversation' && <span className="sheet__defaults" data-start-own-engine>This task goes on in the conversation it has, which runs on {runsOn}.{others}</span>}
+        {engine.decides === 'agent' && mate !== undefined && <span className="sheet__defaults" data-start-own-engine>{teammateWord(mate)}{swarm === '' ? '' : ', who starts,'} runs on {runsOn}. You can change that in its profile.{others}</span>}
         <div className="sheet__field sheet__field--how" data-start-fit={fit.verdict}>
           <span className="sheet__label">This task</span>
           <span className="sheet__defaults sheet__fit">
