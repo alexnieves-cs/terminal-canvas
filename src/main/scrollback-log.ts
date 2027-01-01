@@ -169,7 +169,7 @@ export function createScrollbackLog(o: {
           let i = 0
           while (i < buf.length && (buf[i]! & 0xc0) === 0x80) i += 1
           // M1401. Nor half a key: the word it starts in goes, where there is another.
-          const next = buf.findIndex((b, k) => k >= i && b <= 0x20)
+          const next = buf.findIndex((b, k) => k >= i && b <= 0x20 && b !== 0x1b)
           buf = buf.subarray(next === -1 ? i : next)
         }
       }
