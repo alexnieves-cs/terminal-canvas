@@ -20,10 +20,10 @@ on:
         required: false
         default: ''
       what:
-        description: 'panels: the canvas. one: the One zoom window'
+        description: 'panels: the canvas. one: the One zoom window. one-open: opening the app to its floor'
         required: false
         type: choice
-        options: [panels, one]
+        options: [panels, one, one-open]
         default: panels
       flags:
         description: 'More flags for bench-one, such as --only floor,fly'
@@ -93,7 +93,7 @@ jobs:
             (cd "$RUNNER_TEMP/base" && npx electron-vite build)
           fi
       - name: Thirty live panels
-        if: inputs.what != 'one'
+        if: inputs.what != 'one' && inputs.what != 'one-open'
         shell: bash
         run: |
           set -euo pipefail
@@ -109,6 +109,15 @@ jobs:
           args=(); if [ -n "$BASE" ]; then args=(--base "$RUNNER_TEMP/base"); fi
           read -ra more <<< "$FLAGS"
           caffeinate -dims node scripts/bench-one.cjs ${args[@]+"${args[@]}"} ${more[@]+"${more[@]}"}
+      - name: Opening to a floor with ten rooms
+        if: inputs.what == 'one-open'
+        shell: bash
+        env:
+          FLAGS: ${{ inputs.flags }}
+        run: |
+          set -euo pipefail
+          read -ra more <<< "$FLAGS"
+          caffeinate -dims node scripts/bench-one-open.cjs ${more[@]+"${more[@]}"}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

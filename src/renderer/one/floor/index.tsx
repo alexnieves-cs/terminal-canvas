@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { AgentShape, Headline, isStill, type GroundLight } from '@renderer/eight'
 import type { Room } from '@shared/rooms'
 import { stepFrom, type FloorPlan } from '../camera/levels'
@@ -78,6 +78,8 @@ function seating(card: { w: number; h: number }, count: number): { size: number;
 export default function Floor({ floor, outside, unread, rooms, plan, shown, go, hint }: FloorProps): JSX.Element {
   const [at, setAt] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
+  // M1275. When the rooms were first there to be seen, for scripts/bench-one-open.cjs. One mark for the life of the page.
+  useEffect(() => { if (floor !== null && performance.getEntriesByName('one:floor').length === 0) requestAnimationFrame(() => { performance.mark('one:floor') }) }, [floor])
   if (floor === null) return <div className="one-floor__empty">{unread === null ? <p>Reading the rooms</p> : <p role="alert">The rooms could not be read. {unread}</p>}</div>
   if (floor.length === 0) return <div className="one-floor__empty"><Headline sub={outside.needs.length === 0 ? 'A room is a team of agents with one goal.' : elsewhere(outside)}>No rooms yet.</Headline></div>
   const top = headline(floor, new Date().getHours(), outside)
