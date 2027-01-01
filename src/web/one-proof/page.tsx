@@ -149,13 +149,25 @@ if (scene === 'format') commits[0]!.files['src/export/to-csv.ts'] = blob(`// for
 const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], apart: [], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
 delete git.files['README.md']
 for (const c of commits) delete c.files['README.md']
-const seen = Object.keys(git.files).sort().map((path) => ({ path, added: 20, removed: 1, status: ' M' }))
+const seen = Object.keys(git.files).sort().map((path) => ({ path, added: diffOf(path).filter((l) => l.kind === 'add').length, removed: diffOf(path).filter((l) => l.kind === 'del').length, status: ' M' }))
+/** From its first line that is not the same to its last: close enough to git's to look at. */
+function diffOf(path: string): Array<{ kind: string; text: string }> {
+  const text = (b: string | null | undefined): string[] => { const t = b == null ? undefined : blobs[b]; return t !== undefined && 'text' in t ? t.text.replace(/\n$/, '').split('\n') : [] }
+  const was = text(git.kind === 'read' ? git.files[path] : null), now = text(commits.map((c) => c.files[path]).filter((b) => b !== undefined).at(-1))
+  let a = 0, z = 0
+  while (a < Math.min(was.length, now.length) && was[a] === now[a]) a++
+  while (z < Math.min(was.length, now.length) - a && was[was.length - 1 - z] === now[now.length - 1 - z]) z++
+  const from = Math.max(0, a - 3), to = Math.min(3, z), lines = (s: string, l: string[], kind: string): Array<{ kind: string; text: string }> => l.map((t) => ({ kind, text: s + t }))
+  return [...(was.length === 0 ? [{ kind: 'meta', text: 'new file mode 100644' }] : []), { kind: 'meta', text: was.length === 0 ? '--- /dev/null' : `--- a/${path}` }, { kind: 'meta', text: `+++ b/${path}` },
+    { kind: 'hunk', text: `@@ -${was.length === 0 ? 0 : from + 1},${was.length - z + to - from} +${from + 1},${now.length - z + to - from} @@` },
+    ...lines(' ', was.slice(from, a), 'context'), ...lines('-', was.slice(a, was.length - z), 'del'), ...lines('+', now.slice(a, now.length - z), 'add'), ...lines(' ', was.slice(was.length - z, was.length - z + to), 'context')]
+}
 window.canvas = createDemoBridge({ cast: cast as Cast, shapes, notice: () => {}, over: {
   lane: { history: async () => (scene === 'gone' ? { kind: 'gone', reason: 'The repository has moved, or it is not open in this workspace.' } : structuredClone(git)), merge: async (req: { dryRun?: boolean }) => req.dryRun === true ? { kind: 'ready', branch: 'export', into: 'main', commits: 2, head: 'c1', root: '/work/recipes', intoHead: BASE }
     : { kind: 'merged', branch: 'export', into: 'main', commits: 2, sha: merged.sha, ...(scene === 'hook' ? { hooked: ['src/ui/generated.ts'] } : {}) } },
   agentSession: { transcript: async (id: string) => ({ turns: scene === 'gone' ? [] : turns[Number(id.slice(1))] ?? [], snapshot: null }), list: async () => [], grants: async () => [] },
-  review: { identity: async () => change(2), at: async () => ({ kind: 'changes', files: seen, identity: change(2) }), across: async () => ({ kind: 'ready', files: seen }) },
-  ledger: { list: async () => [{ panelId: 'check', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, tested: change(2) }], output: async () => ({ kind: 'missing' }), event: async () => true }
+  review: { identity: async () => change(2), at: async () => ({ kind: 'changes', files: seen, identity: change(2) }), across: async () => ({ kind: 'ready', files: seen }), diff: async (q: { path: string }) => ({ kind: 'diff', lines: diffOf(q.path), truncated: 0 }) },
+  ledger: { list: async () => [{ panelId: 'check', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, outputId: 'r1', tested: change(2) }], output: async () => ({ kind: 'ok', record: { v: 1, runId: 'r1', panelId: 'check', source: 'watcher', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, signal: null, tested: change(2), elided: 0, chars: 400, tail: '', head: `> recipes@1.0.0 test\n> vitest run\n\n${['to-csv', 'download', 'RecipeList', 'search', 'login', 'api'].map((f) => ` ✓ ${f}.test.ts (3 tests)`).join('\n')}\n\n Test Files  6 passed (6)\n      Tests  18 passed (18)\n   Duration  1.94s\n` } }), event: async () => true }
 } as never }).bridge
 
 let stored = rooms
