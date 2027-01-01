@@ -115,6 +115,10 @@ check('answer.ask.9 the words of the question decide what it asks: merged, stuck
   const cart = { roomId: 'r1', itemId: 'cart' }
   return eq(got, [['changed', 'merged', { roomId: 'r1' }], ['safe', undefined, cart], ['safe', undefined, cart], ['stuck', undefined, { agentId: ADA }], ['stuck', undefined, { roomId: 'r1' }], ['stuck', undefined, { agentId: ADA }], ['safe', undefined, cart]]) || got
 })
+check('answer.ask.11 one word with a question mark is a question, and without one it may be a task', () => {
+  const at = { ...HERE, roomId: 'r1' }, got = ['Status?', 'any news?', 'Cost?', 'how much?', 'stuck?', 'anything for me?', 'any failures?'].map((x) => q(x, at).question?.topic)
+  return eq(got, ['changed', 'changed', 'cost', 'cost', 'stuck', 'waiting', 'failed']) && q('Status?', at).question.about.roomId === 'r1' && ['Status', 'Cost', 'Status page?', 'Costs table'].every((x) => q(x, at).kind === 'work') || got
+})
 check('answer.ask.10 a task called like a question does not take it, and "this" on a screen is one thing', () => {
   const named = q("What's new?", HERE, [...NAMES, { text: "What's new", kind: 'work', id: 'n' }, { text: 'What changed', kind: 'work', id: 'c' }])
   const on = q('what did this cost?', { ...HERE, agentId: ADA }).question.about, free = q('what did this cost?', { at: 1, roomId: 'r1', agentId: ADA }).question.about

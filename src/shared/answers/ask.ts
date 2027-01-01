@@ -83,6 +83,15 @@ const FORMS: readonly (readonly [Topic | 'merged' | 'landed', RegExp])[] = ([
   ['safe', 'what (?:can|should) i (?:safely )?(?:accept|merge|land)(?: now)?']
 ] as const).map(([topic, form]) => [topic, new RegExp(`^${form}$`)] as const)
 
+/** One word is enough for these, with its question mark: without one it may be the name of a task. */
+const SHORT: readonly (readonly [Topic, RegExp])[] = ([
+  ['changed', '(?:any )?(?:status|news|progress|updates?|status update)'],
+  ['cost', '(?:the )?(?:costs?|price|spend)(?: so far)?|how much(?: so far)?'],
+  ['stuck', 'stuck|blocked|any (?:problems?|trouble|blockers?)'],
+  ['waiting', 'anything (?:for me|waiting)'],
+  ['failed', 'what broke|any failures?']
+] as const).map(([topic, form]) => [topic, new RegExp(`^(?:${form})$`)] as const)
+
 const PERIOD: Record<string, Period> = { today: 'day', 'this morning': 'day', 'so far today': 'day', yesterday: 'yesterday', 'since yesterday': 'since', 'this week': 'week', lately: 'week', recently: 'week' }
 /** What these questions are about when nobody says when. */
 const USUAL: Record<Topic, Period> = { changed: 'day', failed: 'all', cost: 'all', stuck: 'all', waiting: 'all', safe: 'all' }
@@ -138,6 +147,8 @@ export function readQuestion(text: string, names: readonly Name[], here: Here): 
     const after = of === 'safe' && about.subject.agentId !== undefined && !/ (?:to |accept|merge|land)/.test(m[0])
     return { kind: 'known', question: { topic: after ? 'stuck' : topic, ...(of === 'merged' || of === 'landed' ? { only: 'merged' as const } : {}), about: about.subject, period: named ?? (of === 'landed' ? 'all' : USUAL[topic]), ...(named === undefined && of !== 'landed' ? { loose: true as const } : {}), askedAt: here.at } }
   }
+  const short = /\?\s*$/.test(said) ? SHORT.find(([, form]) => form.test(bare)) : undefined
+  if (short !== undefined && found.length === 0) return { kind: 'known', question: { topic: short[0], about: short[0] === 'waiting' || here.roomId === undefined ? {} : { roomId: here.roomId }, period: USUAL[short[0]], loose: true, askedAt: here.at } }
   // More than one sentence tells as well as asks, and what it tells may be work.
   const one = !/[.!?]\s+\S/.test(said)
   return one && !WANTS.test(bare) && !WANTS.test(masked) && (/\?\s*$/.test(said) ? ASKS.test(bare) : PLAINLY.test(bare)) ? { kind: 'judge', found: namesIn(said, names) } : { kind: 'work' }

@@ -249,6 +249,11 @@ check('lead.look.17 conversations from the canvas are not hands: somebody is bro
   return l.move?.act.kind === 'hire' && /nobody in it can be given work/.test(l.move.why) && next.ok && M.look(next.value, facts()).move === undefined &&
     M.look([gone], facts({ takes: (a) => M.takesWork(a, () => false) })).move?.act.kind === 'hire' && M.look([gone], facts()).move === undefined || [l, next]
 })
+check('lead.go.4 an agent whose profile was deleted is never offered the work, and a conversation from the canvas is offered last', () => {
+  const stuck = after(newRoom('r', { team: [...seats('t:a', 't:b', 't:gone'), { agentId: 'p:1', panelId: '1' }, ...seats('t:new')], plan: work('x') }), 'x', STUCK)
+  const has = (...ids) => (a) => M.takesWork(a, (id) => ids.includes(id)), got = [M.whoGoesOn(stuck, 'x', has('a', 'b', 'new')), M.whoGoesOn(stuck, 'x', has('a', 'b')), M.whoGoesOn(stuck, 'x')]
+  return eq(got, ['t:new', 'p:1', 't:gone']) || got
+})
 check('lead.look.18 a room with no seat left says so, and one with a seat left is given somebody', () => {
   const full = newRoom('r', { team: Array.from({ length: R.ROOM_TEAM_MAX }, (_, i) => ({ agentId: `p:${i}`, panelId: `${i}` })), plan: work('x') })
   const l = M.look([full], facts()), one = M.look([{ ...full, team: full.team.slice(1) }], facts())
