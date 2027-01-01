@@ -84,6 +84,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
         <span>{when}</span>
       </div>
       <Stop key={made.history === null ? at : undefined} made={made} at={at} nameOf={nameOf} pinned={pinned} setPinned={pin} calm={dragged || still} go={pressTo} breaks={breaks} />
+      {at === last && <More n={made.more} />}
       <div className="proof-walk__foot">
         <IconButton label={still ? 'Next step' : playing ? 'Pause' : 'Play it back'} onClick={play}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d={playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : still ? 'M6 5.2v13.6L15.500 12zM16 5h2.600v14H16z' : 'M8 5.2v13.6L19 12z'} /></svg>
@@ -106,7 +107,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
 function sentence(s: Step, made: Made, nameOf: NameOf): string {
   if (s.kind === 'edit') return `${nameOf(s.agent)} changed ${some(s.made.length === 0 ? [s.path] : s.made.map((t) => made.relative(t.path) ?? t.path))}`
   if (s.kind === 'run') return `${nameOf(s.agent)} ran a command${s.failed ? ', and it failed' : ''}`
-  if (s.kind === 'hole') return s.blind?.length === s.paths.length ? `What was typed in ${some(s.paths)} was not recorded` : `${some(s.paths)} changed, and the record does not say how`
+  if (s.kind === 'hole') return s.blind?.length === s.paths.length ? `${some(s.paths)} changed, and the text of it was not recorded` : `${some(s.paths)} changed, and the record does not say how`
   const agent = agentIn(s.event), { did } = eventWords(s.event)
   return agent === undefined ? quoted(did) : `${nameOf(agent)} ${did}`
 }
@@ -118,7 +119,7 @@ function holeWords(hole: Extract<Step, { kind: 'hole' }>, made: Made, nameOf: Na
   const { silent, blind = [] } = hole, other = hole.paths.length - blind.length
   // Nobody is said to have done it, and not when either: a commit shows what came at any time since the one before it.
   const why = [
-    ...(blind.length === 0 ? [] : [`An edit of ${one ? 'it' : other === 0 ? 'each' : some(blind)} is recorded, and not what was typed in it.`]),
+    ...(blind.length === 0 ? [] : [`An edit of ${one ? 'it' : other === 0 ? 'each' : some(blind)} is recorded, without the text it left.`]),
     ...(other === 0 ? [] : silent !== undefined ? [`${nameOf(silent.agent)} had the work, and that conversation ${made.lost(silent.panelId) === 'unread' ? 'could not be read just now' : 'was not kept'}.`]
       : [`Nothing recorded in this work says what changed ${one ? 'it' : blind.length > 0 ? 'the rest' : 'them'}. It may have been a command, or a person.`])
   ].join(' ')
@@ -188,7 +189,6 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
     return (
       <div className="proof-walk__event" tabIndex={0}><div>
         <p>{holeWords(step, made, nameOf)}</p>
-        {step.now === true && <More n={made.more} />}
         <Files paths={step.paths} open={open} />
       </div></div>
     )
@@ -211,7 +211,6 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
         {words.length === 0 && runs.length === 0 && at !== 0 && <p>{event.kind === 'accepted' ? event.by === 'outside' ? 'It was merged by something that is not this room, so the room cannot say whether that is what was read here.' : `What was merged is change ${event.change.content.slice(0, 7)}.` : 'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
         {lost !== null && <p>{lost === 'unread' ? 'Its conversation could not be read just now, so what it typed is not shown.' : 'Its conversation was not kept, so what it typed cannot be shown step by step.'}</p>}
         {last && made.squashed && <p>It landed as one commit, so the versions on the way there were not kept by git.</p>}
-        {last && <More n={made.more} />}
         {files.length > 0 && <Files paths={files} open={open} />}
         {runs.map((c, i) => <CheckRunOutput key={i} outputId={c.outputId} subject="a check" fallback={`${quoted(c.command)} ended with exit ${c.exitCode}. Its output was not kept.`} />)}
         {(broke?.fix !== undefined || answers !== undefined) && <p className="proof-walk__jump">
@@ -223,7 +222,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
   )
 }
 
-const More = ({ n }: { n: number }): JSX.Element | null => (n === 0 ? null : <p>{n.toLocaleString('en-US')} more new files lie in the folder. That is too many to look through, so they are not listed here.</p>)
+const More = ({ n }: { n: number }): JSX.Element | null => (n === 0 ? null : <p className="proof-walk__why">{n.toLocaleString('en-US')} more new files lie in the folder. That is too many to look through, so they are not listed here.</p>)
 
 function Files({ paths, open }: { paths: readonly string[]; open: (path: string) => void }): JSX.Element {
   return <ul className="proof-walk__files">{paths.slice(0, 12).map((p) => <li key={p}><button type="button" title={quoted(p)} onClick={() => open(p)}>{quoted(p)}</button></li>)}{paths.length > 12 && <li>and {paths.length - 12} more</li>}</ul>

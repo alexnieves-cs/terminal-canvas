@@ -30,6 +30,8 @@ h.holes                        // where the record does not say how a file chang
 - **A commit's time is a whole second.** An edit typed in that same second may be from before or after it, and the content decides.
 - **The other branch being brought in is not a hole.** It moves what the change is counted from. A line that neither side has is one, and
   so is a line that stands more often, or in another order, than the two account for.
+- **What git does when it brings the other branch in is no hole either:** both sides of a clash written down with marks around them, and the
+  work carried over to a file that the other branch gave another name.
 - **A hole names nobody as having done it.** A commit shows what came at any time since the one before it, and the work changes hands in
   between. Where an edit is recorded without its text (codex sends only the names), the hole says that, and not that somebody else did it.
 - **A file being written at this moment is not a hole** (`writingNow`): the edit is asked for and has no answer yet.

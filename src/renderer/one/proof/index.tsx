@@ -175,7 +175,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
           {!accepted && !offer.offer && note === null && <p className="proof__note">Accept is off: {offer.reason}.</p>}
           {receipt.change !== undefined && <span className="proof__change" title="The first letters of what the change is. Any edit gives it another.">Change {receipt.change.content.slice(0, 7)}</span>}
           <Button big ref={accepted && next === null ? main : undefined} onClick={close}>{accepted ? 'Close' : 'Later'}</Button>
-          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (performance.now() - offered.current.at > READ_MS) openNext(next.itemId) }}>Next: {next.title}</Button>}
+          {accepted && next !== null && <Button big ref={main} look="main" className="proof__next" data-proof-next={next.itemId} onKeyDown={once} onClick={() => { if (performance.now() - offered.current.at > READ_MS) openNext(next.itemId) }}>Next: {outward(next.title, 'a title').text}</Button>}
           {!accepted && room !== undefined && <Button big data-proof-send-back disabled={noBack !== null || accept.busy} title={noBack === null ? undefined : `Not now: ${noBack}`} onClick={() => setSending(true)}>Send back</Button>}
           {!accepted && <Button big ref={main} look={offer.offer && !offer.anyway ? 'main' : 'soft'} data-proof-accept={offer.offer ? (offer.anyway ? 'anyway' : 'proven') : 'blocked'} disabled={!offer.offer || accept.busy} title={offer.offer ? 'See exactly what will be merged, then confirm' : offer.reason} onKeyDown={once} onClick={() => { setBefore(null); accept.arm() }}>
             {accept.busy ? 'Reading…' : offer.offer && offer.anyway ? 'Accept anyway' : 'Accept'}
@@ -188,7 +188,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   const hops = hopsOf(events, receipt.change ?? state.change)
   const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), nameOf, room !== undefined, checks === null)
   return (
-    <Level title={item.title} onClose={close} actions={actions}>
+    <Level title={outward(item.title, 'a title').text} onClose={close} actions={actions}>
       <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>
         {receipt.asked.brief !== undefined && <p className="proof__asked">{outward(receipt.asked.brief, 'what was asked').text}</p>}
         <p className="proof__standing" data-mark={line.mark} role="status">{line.word}</p>

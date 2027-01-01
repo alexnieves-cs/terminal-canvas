@@ -179,7 +179,8 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
       const file = join(top, p)
       try {
         // What git calls gone is gone, also where a link took the place of its folder and something else is found through it.
-        if (how[1] === 'D') throw Object.assign(new Error('gone'), { code: 'ENOENT' })
+        // Not where the two sides of a merge disagree about it (`UD`): then it may well be there.
+        if (how === 'D ' || (how[1] === 'D' && how[0] !== 'U')) throw Object.assign(new Error('gone'), { code: 'ENOENT' })
         const is = await lstat(file)
         // Written, or put here, after the conversations were read: they do not have it yet, and that is no hole.
         if (Math.max(is.mtimeMs, is.ctimeMs) > read) { later.push(p); continue }

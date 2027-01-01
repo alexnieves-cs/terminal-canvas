@@ -70,7 +70,7 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
                 <label>
                   <input type="checkbox" checked={c.met} data-receipt-criterion={c.met ? 'met' : 'open'} disabled={accepted || context?.onToggleCriterion === undefined}
                     onChange={(e) => context?.onToggleCriterion?.(receipt.itemId, c.text, e.target.checked)} />
-                  <span>{c.text}</span>
+                  <span>{outward(c.text, 'what was asked').text}</span>
                 </label>
               </li>
             ))}

@@ -282,7 +282,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       const m = t.marks[i] as Mark
       if ('blob' in m.to) {
         const said = text(m.to.blob)
-        if (i > 0 && !same(was, said)) {
+        if (i > 0 && !same(was, said) && !plainer(was, said)) {
           // Typed in the same second as the commit, and after it: git has the file before those.
           const late = laterThan(t, i, said)
           if (late !== null) {
@@ -357,6 +357,24 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if ((t.marks[mid] as Mark).order <= order) lo = mid; else hi = mid - 1 }
     return lo
   }
+  // The other branch gave a file another name, and git carried the work over to it: two files that differ, and nobody did it.
+  for (const [order, paths] of holes) for (const path of paths) {
+    const here = broughtAt(path, order)
+    if (here === null || here.brought.was !== null || here.brought.is === null) continue
+    for (const [name, t] of tracks) {
+      const there = broughtAt(name, order)
+      if (there === null || there.brought.was === null || there.brought.is !== null || there.blob !== null) continue
+      if (!joined(play(t, there.i - 1), text(here.blob), text(there.brought.was), text(here.brought.is))) continue
+      for (const p of [path, name]) { paths.delete(p); const own = tracks.get(p) as Track; own.doubt = own.doubt.filter((d) => d.to !== order) }
+      if (paths.size === 0) holes.delete(order)
+      break
+    }
+  }
+  function broughtAt(path: string, order: number): { i: number; blob: string | null; brought: { was: string | null; is: string | null } } | null {
+    const t = tracks.get(path) as Track, i = t.marks.findIndex((m) => m.order === order), to = t.marks[i]?.to
+    return to !== undefined && 'blob' in to && to.brought !== undefined ? { i, blob: to.blob, brought: to.brought } : null
+  }
+
   const bases = git.commits.flatMap((c, i) => (c.base === undefined ? [] : [{ order: moments.findIndex((m) => 'commit' in m && m.commit === i), base: c.base }]))
   const nowOrder = git.commits.at(-1)?.now === true ? moments.length - 1 : -1
   let last: { path: string; i: number; was: Stood } | null = null
@@ -392,6 +410,7 @@ const lastBlob = (t: Track): string | null => { for (let i = t.marks.length - 1;
 /**
  * Whether what came of joining the two is made of the two: no line that neither has, none of ours gone that they did not take out, and
  * none of theirs gone that we did not, none more or less often than the two account for, and none in another order than either gave it.
+ * Where the two clashed, git writes both of them down with a mark around each, and then a line of both may be there twice.
  * It never says that a join was clean, only that nothing else shows in it.
  */
 function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
@@ -402,13 +421,18 @@ function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
     if (s !== null) s.text.split(/\r?\n/).forEach((l, k) => { const a = at.get(l); if (a === undefined) at.set(l, [k]); else a.push(k) })
     return at
   }
-  const o = of(ours), i = of(is), w = of(was), t = of(theirs)
+  const clash = is !== null && 'text' in is && CLASH.test(is.text)
+  const o = of(ours), i = of(clash ? { text: is.text.replace(CLASH_LINE, '') } : is), w = of(was), t = of(theirs)
   if (o === null || i === null || w === null || t === null) return false
   const often = (m: Map<string, number[]>, l: string): number => m.get(l)?.length ?? 0
   // Both may have put the same line in, and then it is there once.
-  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(a, b, both) && often(i, l) <= Math.max(a, b, both) })
+  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(a, b, both) && often(i, l) <= (clash ? a + b : Math.max(a, b, both)) })
   // By the lines that stand once in each of the two.
   const inOrder = (a: Map<string, number[]>, b: Map<string, number[]>): boolean => { let last = -1; for (const [l, at] of a) { const to = b.get(l); if (at.length !== 1 || to?.length !== 1) continue; if ((to[0] as number) < last) return false; last = to[0] as number } return true }
   return counted && (inOrder(i, o) || !inOrder(w, t)) && (inOrder(i, t) || !inOrder(w, o))
 }
+/** The marks git puts in a file where two sides clashed. All of them, and in their order: a line of `=======` alone is a heading. */
+const CLASH = /^<{7} .*\n(?:.*\n)*?={7}\r?\n(?:.*\n)*?>{7} /m, CLASH_LINE = /^(?:<{7} .*|\|{7}.*|={7}|>{7} .*)\r?\n?/gm
+/** Typed with Windows line ends, and kept by git with plain ones: the same lines, and nobody changed them. */
+const plainer = (was: Stood, said: Stood): boolean => was !== null && said !== null && 'text' in was && 'text' in said && !said.text.includes('\r\n') && was.text.includes('\r\n') && was.text.replaceAll('\r\n', '\n') === said.text
 const same = (a: Stood, b: Stood): boolean => a === null || b === null ? a === b : 'text' in a ? 'text' in b && a.text === b.text : 'not' in b && a.not === b.not && a.not !== 'lost'

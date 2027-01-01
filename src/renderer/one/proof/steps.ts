@@ -229,9 +229,9 @@ export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: stri
 export function writingNow(gos: readonly Go[], now: number, turnsOf: (panelId: string) => readonly TranscriptTurn[] | null): string[] {
   return gos.filter((g) => g.to === now).flatMap((g) => {
     const turns = turnsOf(g.panelId) ?? [], answered = new Set(turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_result' ? [b.toolUseId] : []))))
-    // Only what it asked for last: one from before that was broken off, and is not being written by anybody.
-    const last = turns.filter((t) => t.role === 'assistant').at(-1)
-    return last === undefined || last.at <= g.from ? [] : last.blocks.flatMap((b) => (b.type === 'tool_use' && !answered.has(b.id) ? typedBy(b.name, b.input, '').map((t) => t.path) : []))
+    // Since somebody last said something to it: what it had asked for before that was broken off, and is not being written by anybody.
+    const since = turns.map((t) => t.role === 'user' && t.blocks.some((b) => b.type !== 'tool_result')).lastIndexOf(true)
+    return turns.slice(since + 1).filter((t) => t.at > g.from).flatMap((t) => t.blocks).flatMap((b) => (b.type === 'tool_use' && !answered.has(b.id) ? typedBy(b.name, b.input, '').map((t) => t.path) : []))
   })
 }
 

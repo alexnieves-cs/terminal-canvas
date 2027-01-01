@@ -182,8 +182,8 @@ async function main() {
   fs.rmSync(join(od.lane, 'd'), { recursive: true }); const gate = Date.now() + 60_000; fs.utimesSync(od.lane, (gate + 5000) / 1000, (gate + 5000) / 1000)
   ok('one-replay-history.now.9 nothing is said of files that went with their whole folder after the conversations were read', !(await od.read({ read: gate })).h.paths.some((p) => p.startsWith('d/')), '')
   const away1 = join(base, 'elsewhere'); fs.mkdirSync(away1); fs.writeFileSync(join(away1, 'x.ts'), 'OUTSIDE\n'); fs.symlinkSync(away1, join(od.lane, 'd'))
-  const sly = await od.read()
-  ok('one-replay-history.link.2 a link in the place of a folder shows nothing of where it leads', sly.h.stood('d/x.ts', sly.h.moments.length - 1) === null && !say(sly.git.blobs).includes('OUTSIDE'), say(sly.h.stood('d/x.ts', sly.h.moments.length - 1)))
+  const sly = await od.read(); od.g(od.lane, 'add', '-A', 'd'); const staged = await od.read(); od.g(od.lane, 'reset', '-q')
+  ok('one-replay-history.link.2 a link in the place of a folder shows nothing of where it leads', sly.h.stood('d/x.ts', sly.h.moments.length - 1) === null && staged.h.stood('d/x.ts', staged.h.moments.length - 1) === null && !say(staged.git.blobs).includes('OUTSIDE') && !say(sly.git.blobs).includes('OUTSIDE'), say(sly.h.stood('d/x.ts', sly.h.moments.length - 1)))
   fs.unlinkSync(join(od.lane, 'd')); od.put(od.lane, 'b.ts', 'by hand\n'); fs.mkdirSync(join(od.lane, 'heap')); for (let i = 0; i < 2010; i++) fs.writeFileSync(join(od.lane, 'heap', `${i}`), '')
   od.write('mine.ts', 'mine\n')
   const heap = await od.read()
@@ -230,6 +230,31 @@ async function main() {
   so.g(so.lane, 'checkout', '-q', '-B', 'task', 'main'); so.put(so.lane, 'a.ts', 'i2\ni1\ni3\nI4\nx\ny\nZ\n'); so.commit()
   const hso = await so.read({ from: sorted })
   ok('one-replay-history.land.6 lines that only changed places are a hole too, when nobody recorded it and main was brought in', say(hso.h?.holes.map((x) => x.paths)) === say([['a.ts']]), say(hso.h?.holes ?? hso.git))
+  const cl = room('clash', { 'a.ts': '1\n2\n3\n' }), two = '<<<<<<< HEAD\ntwo\n=======\nTWO\n>>>>>>> main\n'
+  cl.edit('a.ts', '2', 'two'); cl.commit(); cl.put(cl.root, 'a.ts', '1\nTWO\n3\n'); cl.g(cl.root, 'commit', '-qam', 'theirs'); clock += 3000
+  try { cl.g(cl.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* It clashes, and the app commits it as it is. */ }
+  const marked = fs.readFileSync(join(cl.lane, 'a.ts'), 'utf8') === `1\n${two}3\n`; cl.commit(); cl.edit('a.ts', two, 'two and TWO\n'); cl.commit()
+  const hcl = await cl.read()
+  ok('one-replay-history.clash.1 a clash that bringing main in left in a file is not something nobody can explain', marked && hcl.h.holes.length === 0 && hcl.h.stood('a.ts', hcl.h.moments.length - 1).text === '1\ntwo and TWO\n3\n', say([marked, hcl.h.holes]))
+  const cl2 = room('clash and more', { 'a.ts': '1\n2\n3\n' })
+  cl2.edit('a.ts', '2', 'two'); cl2.commit(); cl2.put(cl2.root, 'a.ts', '1\nTWO\n3\n'); cl2.g(cl2.root, 'commit', '-qam', 'theirs'); clock += 3000
+  try { cl2.g(cl2.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* The same. */ }
+  cl2.put(cl2.lane, 'a.ts', `1\n${two}3\nby hand\n`); cl2.commit()
+  ok('one-replay-history.clash.2 and what somebody put in beside it is', say((await cl2.read()).h.holes.map((x) => x.paths)) === say([['a.ts']]), '')
+  const long = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n') + '\n', renamed = []
+  for (const how of ['merge', 'rebase', 'by hand']) {
+    const rn = room(`renamed ${how}`, { 'a.ts': long }); rn.edit('a.ts', 'line 3', 'LINE 3'); rn.commit(); rn.g(rn.root, 'mv', 'a.ts', 'b.ts'); rn.g(rn.root, 'commit', '-qam', 'theirs'); const on2 = rn.g(rn.root, 'rev-parse', 'HEAD'); clock += 5000
+    if (how === 'rebase') rn.g(rn.lane, 'rebase', '-q', 'main'); else rn.g(rn.lane, 'merge', '-q', '--no-ff', ...(how === 'merge' ? ['-m', 'm'] : ['--no-commit']), 'main')
+    if (how === 'by hand') { rn.put(rn.lane, 'b.ts', `${long.replace('line 3', 'LINE 3')}more\n`); rn.commit() }
+    const x = await rn.read({ from: on2 }); renamed.push([how, x.h.holes.map((q) => q.paths), x.h.stood('b.ts', x.h.moments.length - 1)?.text.includes('LINE 3')])
+  }
+  ok('one-replay-history.rename.1 work that git carried over to a file main renamed is no hole, and what was added to it is', say(renamed) === say([['merge', [], true], ['rebase', [], true], ['by hand', [['b.ts']], true]]), say(renamed))
+  const ud = room('kept', { 'a.ts': '1\n2\n', k: 'k' }); ud.edit('a.ts', '2', 'two'); ud.commit(); ud.g(ud.root, 'rm', '-q', 'a.ts'); ud.g(ud.root, 'commit', '-qm', 'theirs')
+  try { ud.g(ud.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* It clashes. */ }
+  const hud = await ud.read()
+  ok('one-replay-history.now.11 a file the two sides disagree about, and that is there, is not called gone', hud.h.stood('a.ts', hud.h.moments.length - 1)?.text === '1\ntwo\n', say(hud.h.stood('a.ts', hud.h.moments.length - 1)))
+  const wl = room('typed windows', { '.gitattributes': '*.bat text eol=crlf\n' }); wl.write('n.bat', 'a\r\nb\r\n'); const loose1 = await wl.read(); wl.commit(); const kept1 = await wl.read()
+  ok('one-replay-history.line.2 typed with Windows line ends and kept with plain ones is not a change', loose1.h.holes.length === 0 && kept1.h.holes.length === 0, say([loose1.h.holes, kept1.h.holes]))
   ok('one-replay-history.land.5 a lane that caught up with main after it landed is told as before', say(hc.h.paths) === say(['a.ts']) && hc.h.holes.length === 0 && hc.h.base('a.ts', hc.h.moments.length - 1).text === 'a\n', say([hc.h.paths, hc.h.holes]))
   const cm = room('command', { 'a.ts': 'a\n', 'b.ts': 'b\n' }); cm.put(cm.lane, 'b.ts', 'gen\n'); cm.edit('a.ts', 'a', 'A'); cm.commit(); const hcm = await cm.read()
   ok('one-replay-history.doubt.2 a file only a command changed is in doubt too, at every stop before the hand-over that shows it', hcm.h.doubt('b.ts', 0) && !hcm.h.doubt('b.ts', 1) && !hcm.h.doubt('a.ts', 0), '')
