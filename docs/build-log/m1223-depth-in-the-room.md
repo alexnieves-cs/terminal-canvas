@@ -25,5 +25,7 @@ made" is outside what folds, so it is there either way.
 - A command an agent waits to be allowed was told as "Ran git log" and "no result". It says "Wants to run git log" and
   "Waits for you" until the answer. The line under a name tells what waits before what came last: of several calls made
   at once, the one that is asked about need not be the last.
+- A card whose forms changed while it folded let go of the keyboard, and Escape reached nobody. It goes to the marks, as at
+  the end of a movement.
 
 Checks: `scripts/verify-one-depth-room.cjs` (new, in a window), `verify-one-depth-forms.cjs`, `verify-one-depth-chat.cjs`.

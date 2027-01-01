@@ -133,6 +133,8 @@ app.whenReady().then(async () => {
   ok('depth.keys.3 a mouse alone: a mark, the line, and what says how much more there is', mouse.a === 'line' && mouse.b === 'short' && mouse.c === 'full', say(mouse))
   const lost = await js(`const r = card('0:test').querySelector('.zd-lines'); r.focus(); card('0:test').querySelector('[data-mark="line"]').click(); await settled(); return document.activeElement.className`)
   ok('depth.keys.4 the keyboard is never left on something that folded away', lost === 'zd__marks', lost)
+  const stop = await js(`swap('a'); await settled(); const c = document.querySelector('[aria-label="Swapped"]'); c.scrollIntoView(); c.querySelector('[data-mark="full"]').click(); await settled(); const l = c.querySelector('.zd-lines'); l.focus(); const had = document.activeElement === l; c.querySelector('[data-mark="line"]').click(); await new Promise((r) => setTimeout(r, 60)); const moving = c.dataset.moving !== undefined; swap('less'); await settled(); const now = document.activeElement.className; swap('a'); return { had, moving, now }`)
+  ok('depth.keys.5 nor when what it shows changes while it folds', stop.had && stop.moving && stop.now === 'zd__marks', say(stop))
 
   // ── What is remembered ──
   const kept = await js(`const was = at('0:test'); card('0:plan').querySelector('[data-mark="full"]').click(); await settled(); page.go({ level: 'screen', roomId: 'web', panelId: 'x' }); await wait(1500); const inside = at('0:plan'); page.go({ level: 'room', roomId: 'web' }); await wait(1500); const back = [at('0:test'), at('0:plan')]; page.go({ level: 'floor' }); await wait(2500); page.go({ level: 'room', roomId: 'web' }); await wait(1500); return { was, inside, back, again: [at('0:test'), at('0:plan')] }`)

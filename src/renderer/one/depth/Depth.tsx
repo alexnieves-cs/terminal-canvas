@@ -226,7 +226,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
   // Gone in the middle of a movement: the list is given back as it was.
   useEffect(() => () => { const g = go.current; go.current = null; if (g !== null) { g.stop(); g.letGo() } }, [])
   // Said from outside, with everything in the room: it is simply there.
-  const halt = useRef(() => {})
+  const halt = useRef(() => {}), kept = useRef(false)
   halt.current = () => {
     const g = go.current
     if (g === null) return
@@ -234,6 +234,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     g.stop(); go.current = null; heading.current = null
     clear()
     g.letGo()
+    kept.current = g.keys
     setPair(null)
   }
   // Another thing in its place is not what was moving. More of the same thing, with another form: it stops, but at what was asked for.
@@ -244,7 +245,13 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     halt.current()
     if (aim !== null) setDepth(room, id, aim)
   }, [level, id, has.join()])
-  useLayoutEffect(() => { if (pair === null) heading.current = null }, [pair])
+  useLayoutEffect(() => {
+    if (pair !== null) return
+    heading.current = null
+    // Stopped on its way, what had the keyboard may have gone with its form, as at the end of one.
+    if (kept.current && (document.activeElement === null || document.activeElement === document.body)) slider.current?.focus({ preventScroll: true })
+    kept.current = false
+  }, [pair])
   useImperativeHandle(ref, () => ({ to: (d) => acts.current.step(nearest(d)) }))
 
   const onKey = (e: KeyboardEvent): void => {
