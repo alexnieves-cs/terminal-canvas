@@ -27,6 +27,7 @@
 
 import type { EventRow, OrchEventKind, OrchEventSource } from '@shared/run-ledger'
 import type { ReviewIdentity } from '@shared/review-identity'
+import { outwardClip } from '@shared/outward'
 import { announceRecordLanded } from './record-landed'
 
 /**
@@ -160,7 +161,8 @@ export function permissionRecordTitle(allow: boolean, scope: 'session' | undefin
   if (asked === undefined) return allow ? 'Allowed a request' : 'Denied a request'
   const verb = !allow ? 'Denied' : scope === 'session' ? 'Allowed for this session:' : 'Allowed'
   const arg = asked.argument.replace(/\s+/g, ' ').trim()
-  const clipped = arg.length > 80 ? `${arg.slice(0, 79)}…` : arg
+  // M1401. It is saved, so it is scrubbed here, before the clip leaves half a key.
+  const clipped = outwardClip(arg, 80)
   return `${verb} ${asked.toolName}${clipped === '' ? '' : ` — ${clipped}`}`
 }
 

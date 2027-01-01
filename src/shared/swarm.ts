@@ -389,7 +389,7 @@ export function swarmPlan(preset: SwarmPreset, input: { maxConcurrent: number; l
   const queued = Number.isFinite(room) ? Math.max(0, agents - room) : 0
   const ceilingLine = queued === 0
     ? ''
-    : `${queued} of these ${agents} agents will queue behind the ceiling of ${input.maxConcurrent} (${input.liveAgents} live now${waiting > 0 ? `, ${waiting} already waiting` : ''}). Raise agents.maxConcurrent, or choose a smaller arrangement`
+    : `${queued} of these ${agents} agents will queue behind the ceiling of ${input.maxConcurrent} (${input.liveAgents} live now${waiting > 0 ? `, ${waiting} already waiting` : ''}). Raise “Agents working at once” in Settings, or choose a smaller arrangement`
   const parts = [
     `${agents} conversation${agents === 1 ? '' : 's'}`,
     ...(terminals === 0 ? [] : [`${terminals} terminal${terminals === 1 ? '' : 's'}`]),

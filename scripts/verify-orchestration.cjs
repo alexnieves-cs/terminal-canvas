@@ -811,7 +811,7 @@ ok('orch-live.frame.1 the Watch scene keeps the demand frameloop and asks for fr
 // reads the page as the pair, so the gate cannot be walked around by the split.
 const benchSrc = readFileSync(join(root, 'src/renderer/orchestration/OrchWorkbench.tsx'), 'utf8')
 ok('orch.gate.3 OrchestrationView scrubs a pending request\'s argument and every diff line through outward(), and reads review only through window.canvas.review.*',
-  /outward\(p\.argument/.test(viewSrc) && /outward\(line\.text/.test(benchSrc) &&
+  /outward\(p\.argument/.test(viewSrc) && (benchSrc.match(/\{scrubbedLine\(all, i\)/g) ?? []).length === 2 && /outwardLines\(lines\.map/.test(benchSrc) && !/\{line\.text\}/.test(benchSrc) &&
     /canvas\.review\.panel\(/.test(benchSrc) && /canvas\.review\.diff\(/.test(benchSrc) &&
     !/review\.(commit|discard)\(/.test(viewSrc + benchSrc) &&
     // M290. The two writes moved into ONE named module; every other file under orchestration/ stays write-free.

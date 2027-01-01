@@ -30,6 +30,12 @@ import type { MainState } from './context'
 /** M322. What a relaunch says about a message that was still waiting when the app closed. */
 const NOT_DELIVERED_CLOSED = 'not delivered: the app closed before this message was sent'
 
+/** The program behind each row of the registry, as the probe found it. */
+export function cliPathOf(state: MainState, backend: AgentBackend): string | null {
+  const paths: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath, gemini: state.geminiPath, opencode: state.opencodePath, 'acp-custom': customAcpCommand()?.command ?? null }
+  return paths[backend]
+}
+
 /**
  * M73. The chat panel's verbs over the runtime and the transcript log.
  *
@@ -66,10 +72,10 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       const windowPct = Number(layoutStore.getSetting('agents.budgetWindowPercent')) || 0
       const util = windowUtilization(state.agents?.rateLimit() ?? RATE_LIMIT_NONE)
       if (windowPct > 0 && util !== undefined && util >= windowPct / 100) {
-        return { refused: `over the ${windowPct}% usage-window budget for this canvas; raise agents.budgetWindowPercent in settings, or wait for a window to reset` }
+        return { refused: `over the ${windowPct}% usage-window budget for this canvas; raise “Stop at this % of the usage window” in Settings, or wait for a window to reset` }
       }
       const limit = Number(layoutStore.getSetting('agents.budgetUsd')) || 0
-      return { refused: `over the $${limit.toFixed(2)} budget for this canvas; raise it in settings, or start a new canvas` }
+      return { refused: `over the $${limit.toFixed(2)} budget for this canvas; raise “Budget for this canvas” in Settings, then send again` }
     }
     // M350. This agent's own cap, in the figures that crossed it.
     if (answer === 'refused-cap') {
@@ -86,8 +92,7 @@ export function createAgentHandlers(state: MainState, stores: Stores, places: Pl
       // M99. Refused by the backend's ROW: the probe's path for that binary,
       // and the row's own `noCli` sentence. A lookup, never a switch.
       const backend = backendOf(spec)
-      const cliPath: Record<AgentBackend, string | null> = { claude: state.claudePath, codex: state.codexPath, copilot: state.copilotPath, acp: state.copilotPath, 'codex-app': state.codexPath, gemini: state.geminiPath, opencode: state.opencodePath, 'acp-custom': customAcpCommand()?.command ?? null }
-      if (cliPath[backend] === null) return { kind: 'refused', reason: BACKENDS[backend].reasons.noCli }
+      if (cliPathOf(state, backend) === null) return { kind: 'refused', reason: BACKENDS[backend].reasons.noCli }
       // M120. A chat with NO place: the app's own folder, made here; the Places
       // gate is bypassed BY CONSTRUCTION (the folder is the app's), and a
       // teammate beside it is refused first — a teammate has places.

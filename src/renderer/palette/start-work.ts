@@ -40,7 +40,9 @@ import { shortPath } from '@shared/display-path'
 import { teammateWord, type PersistedTeammate } from '@shared/teammates'
 import { teammateRefusal, workItemRefusal, type WorkItemState } from '@shared/work-items'
 import { SWARM_PRESETS, swarmRefusal, type SwarmPresetId } from '@shared/swarm'
-import { BACKENDS, BACKEND_IDS, DEFAULT_BACKEND, type AgentBackend } from '@shared/agent-backends'
+import { BACKENDS, BACKEND_IDS, DEFAULT_BACKEND, type AgentBackend, backendOf } from '@shared/agent-backends'
+import { ownEngine } from '@shared/agent-engine'
+import type { EngineChoice } from '@shared/teammates'
 import { FIRST_LAUNCH_ENGINES, DESCRIBE_FIRST, folderTeammatePlan, isFirstLaunchBackend, placeContains } from '@shared/onboarding'
 import type { PermissionMode } from '@shared/cost'
 import { backendFit, briefIsReadOnly, briefWantsImages, taskRequirements, type BackendFit, type TaskRequirement } from '@shared/backend-fit'
@@ -294,6 +296,17 @@ export function startWorkRequirements(choice: StartWorkChoice, ctx: StartWorkCon
     images: briefWantsImages(words),
     readOnly: briefIsReadOnly(words)
   })
+}
+
+/**
+ * M1254. What will really run, and the program the task keeps. A conversation the task has already goes on with what it
+ * began with, then comes what was chosen for the agent, then the task's own (`startOn` and the dispatch, in that order).
+ * `decides` is absent where the picker does. What the sheet fell back to for a task is not saved where nobody saw it.
+ */
+export function startWorkEngine(a: { standing: EngineChoice | undefined; mate: PersistedTeammate | undefined; picked: AgentBackend | null; card: AgentBackend | undefined; fallback: AgentBackend }): { runs: AgentBackend; model?: string; decides?: 'conversation' | 'agent'; keeps: AgentBackend } {
+  const own = a.standing ?? ownEngine(a.mate)
+  if (own === undefined) return { runs: a.fallback, keeps: a.fallback }
+  return { runs: backendOf(own), ...(own.model === undefined ? {} : { model: own.model }), decides: a.standing === undefined ? 'agent' : 'conversation', keeps: a.picked ?? a.card ?? DEFAULT_BACKEND }
 }
 
 /** M319. The chosen backend's fit — the sheet's rows, its disabled Start and the executor's last gate read this one answer. */

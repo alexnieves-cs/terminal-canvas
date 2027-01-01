@@ -75,9 +75,9 @@ function runnerOf(turn, spawns) {
       // And in a folder that is no repository it starts nothing without this, in any turn.
       if (!fs.existsSync(join(spec.cwd, '.git')) && !spec.args.includes('--skip-git-repo-check')) { await sleep(1); exit(1); return }
       const sandbox = resumed ? /sandbox_mode="([^"]*)"/.exec(spec.args.join(' '))?.[1] : flag('--sandbox')
-      const text = await go(resumed ? spec.args[at + 2] : spec.args.at(-1), sandbox === 'workspace-write')
+      const text = await go(spec.args.at(-1), sandbox === 'workspace-write')
       let k = 0 // codex counts from 0 in every process
-      emit({ type: 'thread.started', thread_id: resumed ? spec.args[at + 1] : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
+      emit({ type: 'thread.started', thread_id: resumed ? spec.args.at(-2) : `thread-${spawns.length}` }); emit({ type: 'turn.started' })
       if (rec.wrote.length > 0) emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'file_change', changes: rec.wrote.map((path) => ({ path, kind: 'update' })), status: 'completed' } })
       emit({ type: 'item.completed', item: { id: `item_${k++}`, type: 'agent_message', text } })
       emit({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 0, output_tokens: 1 } }); exit(0)
@@ -244,7 +244,13 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
   })
   await check('one-agents.sandbox.1 a codex chat with no folder stays read-only after its first message, by a flag codex has there', () => {
     const args = (resume) => M.BACKEND_ADAPTERS.codex.args({ cwd: '/w', text: 'x', sessionId: 's', resume, sandbox: true, agentOptions: { sandbox: 'workspace-write' } }).join(' ')
-    return { pass: args(false).includes('--sandbox read-only x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
+    return { pass: args(false).includes('--sandbox read-only -- x') && !args(false).includes('workspace-write') && args(true).includes('-c sandbox_mode="read-only"') && !args(true).includes('--sandbox') && args(true).includes('--skip-git-repo-check'), first: args(false), later: args(true) }
+  })
+
+  await check('one-agents.dash.1 a message that begins with a dash reaches codex as words, and one that is only a dash is not taken for stdin', () => {
+    const args = (text, resume) => M.BACKEND_ADAPTERS.codex.args({ cwd: '/w', text, sessionId: 's', resume })
+    const got = [false, true].flatMap((r) => ['--help me', '-'].map((t) => args(t, r)))
+    return { pass: got.every((a) => a.at(-1) !== '-' && a.indexOf('--') >= 0 && a.indexOf('--') < a.length - 1) && got[0].at(-1) === '--help me' && got[2].at(-1) === '--help me', got }
   })
 
   await check('one-agents.record.2 what codex changed, called and did not say is in its conversation, and its second answer does not take the place of its first', () => {
@@ -297,6 +303,15 @@ const said = (w) => ({ kinds: w.kinds(), blocked: w.state().blocked, spawns: w.s
   await check('one-agents.door.1 the canvas\'s dispatch, which starts the building, asks the agent first (read from its source: the stand-in for it above does not run it)', () => {
     const verbs = fs.readFileSync(join(ROOT, 'src/renderer/canvas/useBoardVerbs.ts'), 'utf8').split('const dispatchWorkItemAttempt')[1].split('const dispatchWorkItem =')[0]
     return { pass: verbs.includes('backendOf(standingPanel === undefined ? start : standingPanel.chat)') && /const start = startOn\(teammatesRef/.test(verbs) && (verbs.match(/\.\.\.start,/g) ?? []).length === 2 && !/carryBackend\(item\)|backendOf\((item|current)\)/.test(verbs) }
+  })
+  // Last: what it says of the plan stays known to every room after it.
+  await check('one-agents.limit.1 the hands a real room is given ask about the plan, before work and after a turn that failed', async () => {
+    const w = await world({ mates: [['ann', { by: 'you', fixed: true }]], script: {} }), since = Date.now(), h = M.handsOf(w.live, 'w', w.live.current.rooms)
+    const window = { name: '7 days', used: 1, resetsAt: since + 3_600_000 }
+    globalThis.window.canvas = { env: { engines: async () => [{ backend: 'claude', installed: true, signIn: 'found', signedIn: true, models: { kind: 'none', why: '' }, plan: { kind: 'reported', at: since, windows: [window] } }] } }
+    const first = h.full('ann', w.items[0], since); await sleep(5)
+    const then = h.full('ann', w.items[0], since), next = h.ready('ann', w.items[0], w.state())
+    return { pass: first === 'asking' && then === 'full' && next.kind === 'wait' && next.why.includes('no more of your 7 days'), first, then, next }
   })
   fs.rmSync(base, { recursive: true, force: true })
   const bad = results.filter((r) => !r.pass)

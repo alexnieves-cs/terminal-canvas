@@ -81,9 +81,10 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     // The app's toasts draw over this window. charts-toasts.css lifts them clear of the prompt bar.
     document.body.dataset.oneZoom = ''
     return () => {
+      // First, or whoever catches up on hearing that the cover is gone asks an app that still has no layout.
+      delete document.body.dataset.oneZoom
       uncover()
       for (const el of under) el.inert = false
-      delete document.body.dataset.oneZoom
       if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
     }
   }, [])

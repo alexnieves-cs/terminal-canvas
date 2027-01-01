@@ -1,5 +1,6 @@
 import type { Inbox, InboxItem } from './decision-inbox'
 import { PLAN_TOOL } from '@shared/transcript'
+import { outwardClip } from '@shared/outward'
 import { downstreamOf } from './decision-inbox'
 import type { ReviewHandoffState, ReviewStanding } from '@shared/review-readiness'
 import type { Tone } from '@renderer/panels/panel-state'
@@ -236,7 +237,7 @@ function whereOf(cwd: string | undefined): string {
   return ` in ${tail}`
 }
 
-const clip = (s: string, n = 60): string => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t }
+const clip = (s: string, n = 60): string => { const t = s.replace(/\s+/g, ' ').trim(); return outwardClip(t, n) }
 
 function inboxAffects(item: InboxItem): string {
   const behind = item.unblocks > 0 ? `, and ${item.unblocks} more ${item.unblocks === 1 ? 'waits' : 'wait'} behind it` : ''
