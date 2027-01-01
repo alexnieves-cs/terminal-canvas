@@ -4,7 +4,7 @@ import type { TranscriptTurn } from '@shared/transcript'
 import { underFolder, type ReplayGitResult } from '@shared/replay'
 import { historyOf, type History } from './history'
 import { ordersOf } from './stops'
-import { goes, typedOf, walkOf, walkPanels, withHoles, type Step } from './steps'
+import { goes, typedOf, walkOf, walkPanels, withHoles, writingNow, type Step } from './steps'
 
 /** 'unread' is a read that failed, which says nothing about whether the conversation was kept. */
 type Turns = ReadonlyMap<string, readonly TranscriptTurn[] | 'unread'>
@@ -18,6 +18,8 @@ export interface Made {
   why: string | null
   /** The way there was made one commit when it landed, so only its end is certain. */
   squashed: boolean
+  /** So many new files lie in the folder and are not listed. */
+  more: number
   relative: (path: string) => string | null
   /** What became of a conversation that holds nothing. */
   lost: (panelId: string) => 'gone' | 'unread'
@@ -53,8 +55,9 @@ export function useHistory({ events, root, base, merged }: Work): Made | null {
 
   const told = useMemo(() => {
     if (turns === null) return null
-    const now = Date.now(), steps = walkOf(events, (id) => { const t = turns.get(id); return t === undefined || t === 'unread' ? null : t }, now)
-    return { steps, typed: typedOf(steps).typed, gos: goes(events, now) }
+    const now = Date.now(), turnsOf = (id: string): readonly TranscriptTurn[] | null => { const t = turns.get(id); return t === undefined || t === 'unread' ? null : t }
+    const steps = walkOf(events, turnsOf, now), gos = goes(events, now)
+    return { steps, typed: typedOf(steps).typed, gos, writing: writingNow(gos, now, turnsOf) }
   }, [events, turns])
 
   const [git, setGit] = useState<{ of: unknown; is: ReplayGitResult } | null>(null)
@@ -72,10 +75,12 @@ export function useHistory({ events, root, base, merged }: Work): Made | null {
   const made = useMemo((): Made | null => {
     if (told === null || turns === null || git === null || git.of !== told) return null
     const lost = (id: string): 'gone' | 'unread' => (turns.get(id) === 'unread' ? 'unread' : 'gone')
-    if (git.is.kind === 'gone') return { steps: told.steps, orders: told.steps.map(() => -1), history: null, why: git.is.reason, squashed: false, relative: plain, lost }
+    if (git.is.kind === 'gone') return { steps: told.steps, orders: told.steps.map(() => -1), history: null, why: git.is.reason, squashed: false, more: 0, relative: plain, lost }
     const { folders } = git.is, relative = (path: string): string | null => underFolder(path, folders)
-    const history = historyOf(git.is, told.typed, relative), steps = withHoles(told.steps, history.holes, told.gos, (id) => { const t = turns.get(id); return t === undefined || t === 'unread' || t.length === 0 })
-    return { steps, orders: ordersOf(steps, history), history, why: null, squashed: git.is.squashed, relative, lost }
+    const writing = told.writing.flatMap((p) => relative(p) ?? []), end = git.is.commits.at(-1)
+    const read = writing.length === 0 || end?.now !== true ? git.is : { ...git.is, commits: [...git.is.commits.slice(0, -1), { ...end, later: [...end.later ?? [], ...writing] }] }
+    const history = historyOf(read, told.typed, relative), steps = withHoles(told.steps, history.holes, told.gos, (id) => { const t = turns.get(id); return t === undefined || t === 'unread' || t.length === 0 })
+    return { steps, orders: ordersOf(steps, history), history, why: null, squashed: git.is.squashed, more: end?.more ?? 0, relative, lost }
   }, [told, turns, git])
   // A room records something every few seconds. The player stays where you have it while that is read.
   const before = useRef<Made | null>(null)

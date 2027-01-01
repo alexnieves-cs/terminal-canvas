@@ -12,7 +12,7 @@ const NOT: Record<string, string> = {
   lost: 'The record does not say what was in this file here.',
   apart: 'Git was told not to keep this file, so what was in it here is not known.',
   binary: 'This is not a text file, so it is not shown.', large: 'This file is over 1 MB, so it is not shown.',
-  link: 'This is a link to another file.', unread: 'Git could not read this file.'
+  link: 'This is a link, or a folder with a repository of its own, so there is no text to show.', unread: 'Git could not read this file.'
 }
 const nots = (s: Stood): string | null => (s !== null && 'not' in s ? NOT[s.not] ?? '' : null)
 const count = (n: number, sign: '+' | '−'): JSX.Element | null => (n === 0 ? null : <b data-sign={sign === '+' ? 'add' : 'del'}>{sign}{n}</b>)

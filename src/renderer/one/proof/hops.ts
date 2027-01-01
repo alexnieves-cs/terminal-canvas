@@ -153,10 +153,10 @@ export function trustOf(receipt: Pick<Receipt, 'checks' | 'change'>, hops: reado
       : good.length > 0 ? { mark: 'done' as const, said: count(good, 'passed', 'passed') }
         : kept.length > 0 ? { mark: 'done' as const, said: kept.length === 1 ? outward(kept[0] as string, 'a check').text : `${kept.length} checks passed` }
           : reading ? { mark: 'idle' as const, said: 'Its checks are being read' }
-            : { mark: 'idle' as const, said: receipt.change === undefined && receipt.checks.length > 0 ? 'Its checks cannot be tied to what was merged' : 'No check has run on it' }
+            : { mark: 'idle' as const, said: receipt.change === undefined && receipt.checks.length > 0 ? 'Its checks cannot be tied to what was merged' : 'No check has run on this version' }
   if (!room) return [checks]
   const who = (h: Hop): string => nameOf(h.agent as AgentId)
   return [checks,
-    broken === undefined ? { mark: 'idle', said: 'Nobody has tried to break it' } : broken.did === 'broke it' ? { mark: 'fail', said: `${who(broken)} broke it` } : { mark: 'done', said: `${who(broken)} could not break it` },
-    cold === undefined ? { mark: 'idle', said: 'Nobody has read it cold' } : cold.mark === 'check' ? { mark: 'done', said: `${who(cold)} would accept it` } : { mark: 'fail', said: `${who(cold)} would not accept it` }]
+    broken === undefined ? { mark: 'idle', said: 'Nobody has tried to break this version' } : broken.did === 'broke it' ? { mark: 'fail', said: `${who(broken)} broke it` } : { mark: 'done', said: `${who(broken)} could not break it` },
+    cold === undefined ? { mark: 'idle', said: 'Nobody has read this version cold' } : cold.mark === 'check' ? { mark: 'done', said: `${who(cold)} would accept it` } : { mark: 'fail', said: `${who(cold)} would not accept it` }]
 }

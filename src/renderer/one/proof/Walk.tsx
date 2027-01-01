@@ -6,7 +6,7 @@ import { FileSheet } from './FileSheet'
 import { agentIn, eventWords } from './hops'
 import { quoted, type NameOf } from './Story'
 import { opensAt, outputOf, safe, trackOf, type Step } from './steps'
-import { PHASE_WORDS, breaksOf, comparedWith, filesAt, paceOf, phaseOf } from './stops'
+import { breaksOf, comparedWith, filesAt, paceOf, partOf } from './stops'
 import { useHistory, type Made, type Work } from './use-history'
 import './walk.css'
 
@@ -73,13 +73,13 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
 
   const said = sentence(step, made, nameOf)
   const when = sinceStartWords(step.at, (steps[0] as Step).at)
-  const phase = phaseOf(step)
+  const part = partOf(step)
   const pressTo = (n: number): void => { setPlaying(false); setPinned(null); go(n, 'press'); keep() }
   const pin = (p: string | null): void => { setPinned(p); keep() }
   return (
     <section ref={box} className="proof-walk" aria-label="How it was made" data-proof-walk={steps.length} onKeyDown={onKey}>
       <div className="proof-walk__top" data-mark={step.mark}>
-        {phase !== null && <em>{PHASE_WORDS[phase]}</em>}
+        {part !== null && <em>{part}</em>}
         <p className="proof-walk__said" data-proof-step={at}><b>{said}</b></p>
         <span>{when}</span>
       </div>
@@ -94,7 +94,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
               <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path fill="currentColor" d="M8 12 1 1h5l1.500 3L9 1h6z" /></svg>
             </button>)}
           </div>
-          <input type="range" min={0} max={last} step={1} value={at} aria-label="Step" aria-valuetext={`${phase === null ? '' : `${PHASE_WORDS[phase]}. `}${said}, ${when}`} style={{ '--z-proof-track': track } as React.CSSProperties}
+          <input type="range" min={0} max={last} step={1} value={at} aria-label="Step in how it was made" aria-valuetext={`${part === null ? '' : `${part}. `}${said}, ${when}`} style={{ '--z-proof-track': track } as React.CSSProperties}
             onChange={(e) => { setPlaying(false); go(Number(e.target.value), 'drag') }} />
         </div>
         <span className="proof-walk__at">{at + 1} of {steps.length}</span>
@@ -106,7 +106,7 @@ export function Walk({ nameOf, ...work }: Work & { nameOf: NameOf }): JSX.Elemen
 function sentence(s: Step, made: Made, nameOf: NameOf): string {
   if (s.kind === 'edit') return `${nameOf(s.agent)} changed ${some(s.made.length === 0 ? [s.path] : s.made.map((t) => made.relative(t.path) ?? t.path))}`
   if (s.kind === 'run') return `${nameOf(s.agent)} ran a command${s.failed ? ', and it failed' : ''}`
-  if (s.kind === 'hole') return `${some(s.paths)} changed, and the record does not say how`
+  if (s.kind === 'hole') return s.blind?.length === s.paths.length ? `What was typed in ${some(s.paths)} was not recorded` : `${some(s.paths)} changed, and the record does not say how`
   const agent = agentIn(s.event), { did } = eventWords(s.event)
   return agent === undefined ? quoted(did) : `${nameOf(agent)} ${did}`
 }
@@ -115,9 +115,13 @@ function sentence(s: Step, made: Made, nameOf: NameOf): string {
 function holeWords(hole: Extract<Step, { kind: 'hole' }>, made: Made, nameOf: NameOf): string {
   const one = hole.paths.length === 1, now = hole.now === true
   const what = `${now ? 'In the folder as it is,' : 'By the next hand-over'} ${one ? 'this file' : 'these files'} ${now ? (one ? 'is' : 'are') : one ? 'was' : 'were'} not what the recorded edits make of ${one ? 'it' : 'them'}.`
-  const who = hole.agent === undefined ? null : nameOf(hole.agent)
-  const why = who !== null && hole.lost !== undefined ? `${who} had the work, and that conversation ${made.lost(hole.lost) === 'unread' ? 'could not be read just now' : 'was not kept'}.`
-    : `A command or a person changed ${one ? 'it' : 'them'}${who === null ? '' : `, while ${who} had the work`}.`
+  const { silent, blind = [] } = hole, other = hole.paths.length - blind.length
+  // Nobody is said to have done it, and not when either: a commit shows what came at any time since the one before it.
+  const why = [
+    ...(blind.length === 0 ? [] : [`An edit of ${one ? 'it' : other === 0 ? 'each' : some(blind)} is recorded, and not what was typed in it.`]),
+    ...(other === 0 ? [] : silent !== undefined ? [`${nameOf(silent.agent)} had the work, and that conversation ${made.lost(silent.panelId) === 'unread' ? 'could not be read just now' : 'was not kept'}.`]
+      : [`Nothing recorded in this work says what changed ${one ? 'it' : blind.length > 0 ? 'the rest' : 'them'}. It may have been a command, or a person.`])
+  ].join(' ')
   return `${what} ${why} From here on it shows what ${now ? 'is in the folder' : 'git has'}.`
 }
 
@@ -184,6 +188,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
     return (
       <div className="proof-walk__event" tabIndex={0}><div>
         <p>{holeWords(step, made, nameOf)}</p>
+        {step.now === true && <More n={made.more} />}
         <Files paths={step.paths} open={open} />
       </div></div>
     )
@@ -206,6 +211,7 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
         {words.length === 0 && runs.length === 0 && at !== 0 && <p>{event.kind === 'accepted' ? event.by === 'outside' ? 'It was merged by something that is not this room, so the room cannot say whether that is what was read here.' : `What was merged is change ${event.change.content.slice(0, 7)}.` : 'change' in event ? `The app read the change as ${event.change.content.slice(0, 7)}.` : 'Nothing more was recorded about this step.'}</p>}
         {lost !== null && <p>{lost === 'unread' ? 'Its conversation could not be read just now, so what it typed is not shown.' : 'Its conversation was not kept, so what it typed cannot be shown step by step.'}</p>}
         {last && made.squashed && <p>It landed as one commit, so the versions on the way there were not kept by git.</p>}
+        {last && <More n={made.more} />}
         {files.length > 0 && <Files paths={files} open={open} />}
         {runs.map((c, i) => <CheckRunOutput key={i} outputId={c.outputId} subject="a check" fallback={`${quoted(c.command)} ended with exit ${c.exitCode}. Its output was not kept.`} />)}
         {(broke?.fix !== undefined || answers !== undefined) && <p className="proof-walk__jump">
@@ -216,6 +222,8 @@ function Told({ made, at, nameOf, go, breaks, files, open }: { made: Made; at: n
     </div>
   )
 }
+
+const More = ({ n }: { n: number }): JSX.Element | null => (n === 0 ? null : <p>{n.toLocaleString('en-US')} more new files lie in the folder. That is too many to look through, so they are not listed here.</p>)
 
 function Files({ paths, open }: { paths: readonly string[]; open: (path: string) => void }): JSX.Element {
   return <ul className="proof-walk__files">{paths.slice(0, 12).map((p) => <li key={p}><button type="button" title={quoted(p)} onClick={() => open(p)}>{quoted(p)}</button></li>)}{paths.length > 12 && <li>and {paths.length - 12} more</li>}</ul>

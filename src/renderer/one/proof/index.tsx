@@ -1,3 +1,4 @@
+import { outward } from '@shared/outward'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { ROOM_TEXT_MAX, standingEvents, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
@@ -189,7 +190,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   return (
     <Level title={item.title} onClose={close} actions={actions}>
       <div ref={(el) => { sheet.current = el?.closest<HTMLElement>('.z8-sheet') ?? null }} data-proof={item.id} data-proof-verdict={receipt.verdict} data-proof-stage={state.stage}>
-        {receipt.asked.brief !== undefined && <p className="proof__asked">{receipt.asked.brief}</p>}
+        {receipt.asked.brief !== undefined && <p className="proof__asked">{outward(receipt.asked.brief, 'what was asked').text}</p>}
         <p className="proof__standing" data-mark={line.mark} role="status">{line.word}</p>
         <ul className="proof__trust" aria-label="Why it can be trusted">
           {receipt.changed !== null && <li>{receipt.changed.files} file{receipt.changed.files === 1 ? '' : 's'} <b data-sign="add">+{receipt.changed.added}</b> <b data-sign="del">−{receipt.changed.removed}</b></li>}

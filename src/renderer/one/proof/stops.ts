@@ -51,7 +51,9 @@ export function breaksOf(steps: readonly Step[]): Array<{ at: number; fix?: numb
   return out
 }
 
-export const PHASE_WORDS: Record<Phase, string> = { build: 'Build', break: 'Break', fix: 'Fix', read: 'Read' }
+const PHASE_WORDS: Record<Phase, string> = { build: 'Build', break: 'Test', fix: 'Fix', read: 'Read' }
+/** The word on a step. It is a break only where it broke: trying to, and not being able to, is a test. */
+export const partOf = (s: Step): string | null => { const p = phaseOf(s); return p === null ? null : s.kind === 'event' && s.event.kind === 'found' ? 'Break' : PHASE_WORDS[p] }
 /** Which part of the work a step belongs to, or null for what is nobody's go at it. */
 export function phaseOf(s: Step): Phase | null {
   if (s.kind === 'edit' || s.kind === 'run') return s.phase

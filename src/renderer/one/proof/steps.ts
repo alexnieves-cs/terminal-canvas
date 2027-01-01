@@ -24,7 +24,7 @@ export type Step =
   | { kind: 'event'; at: number; mark: Mark; event: HandoverEvent; /** The panel whose conversation holds nothing of what it typed on the way here. */ lost?: string }
   | { kind: 'edit'; at: number; mark: Mark; phase: Phase; agent: AgentId; path: string; /** What it did to each file, as recorded. */ made: Typed[]; /** Read when they are looked at: a long history has thousands. */ readonly lines: Line[]; readonly more: number }
   | { kind: 'run'; at: number; mark: Mark; phase: Phase; agent: AgentId; command: string; /** As recorded: `outputOf` is what may be shown. */ output: string; failed: boolean }
-  | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work then. */ agent?: AgentId; /** Their panel, when its conversation holds nothing: then it may well have been them. */ lost?: string; /** Found in the folder as it is now. */ now?: true }
+  | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work last, where their conversation holds nothing: then it may well have been them. Otherwise nobody is named, because a commit shows what came at any time since the one before it. */ silent?: { agent: AgentId; panelId: string }; /** Of these, an edit is recorded without what was typed. */ blind?: string[]; /** Found in the folder as it is now. */ now?: true }
 
 /** Which part of the work somebody was at. */
 export type Phase = 'build' | 'break' | 'fix' | 'read'
@@ -154,7 +154,7 @@ function pathOf(name: string, input: Record<string, unknown>): string | null {
   if (n === 'edit' && Array.isArray(input.changes)) return input.changes.filter(isRecord).map((c) => str(c.path) ?? '').filter((p) => p !== '').join(', ') || null
   if (n === 'apply_patch') {
     const patch = str(input.patch) ?? str(input.input)
-    return patch === undefined ? null : [...patch.matchAll(/\*\*\* (?:Update|Add|Delete) File: (.+)/g)].map((m) => (m[1] as string).trim()).join(', ') || 'a file'
+    return patch === undefined ? null : [...patch.matchAll(/\*\*\* (?:(?:Update|Add|Delete) File|Move to): (.+)/g)].map((m) => (m[1] as string).trim()).join(', ') || 'a file'
   }
   const path = str(input.file_path) ?? str(input.notebook_path) ?? str(input.path)
   return path !== undefined && (['write', 'write_file', 'create', 'edit', 'edit_file', 'str_replace', 'notebookedit'].includes(n) || (n === 'multiedit' && Array.isArray(input.edits))) ? path : null
@@ -225,6 +225,16 @@ export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: stri
   return told.filter((s, i) => s.kind !== 'event' || s.event.kind !== 'assigned' || i === 0 || i === told.length - 1)
 }
 
+/** The files somebody is at this moment writing: asked for, with no answer yet. What is in them now is theirs, and recorded when it is done. */
+export function writingNow(gos: readonly Go[], now: number, turnsOf: (panelId: string) => readonly TranscriptTurn[] | null): string[] {
+  return gos.filter((g) => g.to === now).flatMap((g) => {
+    const turns = turnsOf(g.panelId) ?? [], answered = new Set(turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_result' ? [b.toolUseId] : []))))
+    // Only what it asked for last: one from before that was broken off, and is not being written by anybody.
+    const last = turns.filter((t) => t.role === 'assistant').at(-1)
+    return last === undefined || last.at <= g.from ? [] : last.blocks.flatMap((b) => (b.type === 'tool_use' && !answered.has(b.id) ? typedBy(b.name, b.input, '').map((t) => t.path) : []))
+  })
+}
+
 /** Every recorded edit of the walk, in one list, and where in it each step's own begin. */
 export function typedOf(steps: readonly Step[]): { typed: Typed[]; from: number[] } {
   const typed: Typed[] = [], from: number[] = []
@@ -237,10 +247,10 @@ export function withHoles(steps: readonly Step[], holes: readonly Hole[], gos: r
   const out: Step[] = []
   let h = 0
   const put = (until: number): void => { for (; h < holes.length && (holes[h] as Hole).at - 999 <= until; h++) {
-    const { at, paths, now } = holes[h] as Hole
+    const { at, paths, now, blind } = holes[h] as Hole
     // Whose go the commit ended: it is made just before that go is written down as over. One that began in the commit's own second may be after it, and then it is nobody's.
     const second = Math.floor(at / 1000) * 1000, go = gos.find((g) => g.from <= second && g.to >= second)
-    out.push({ kind: 'hole', at, mark: 'idle', paths, ...(go === undefined ? {} : { agent: go.agent, ...(silent(go.panelId) ? { lost: go.panelId } : {}) }), ...(now === true ? { now } : {}) })
+    out.push({ kind: 'hole', at, mark: 'idle', paths, ...(go !== undefined && silent(go.panelId) ? { silent: { agent: go.agent, panelId: go.panelId } } : {}), ...(now === true ? { now } : {}), ...(blind === undefined ? {} : { blind }) })
   } }
   for (const s of steps) {
     if (s.kind === 'event' && out.length > 0) put(s.at)

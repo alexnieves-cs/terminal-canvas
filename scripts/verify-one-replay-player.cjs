@@ -11,7 +11,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'tsx', contents: `
     export { historyOf } from './src/renderer/one/proof/history'
     export * from './src/renderer/one/proof/stops'
-    export { walkOf, typedOf, withHoles, goes, safe, opensAt } from './src/renderer/one/proof/steps'
+    export { walkOf, typedOf, withHoles, writingNow, goes, safe, opensAt } from './src/renderer/one/proof/steps'
     export { hopsOf, trustOf } from './src/renderer/one/proof/hops'
     export { FileSheet } from './src/renderer/one/proof/FileSheet'
     export { createElement } from 'react'
@@ -53,7 +53,7 @@ ok('one-replay.stops.1 it goes from the empty change to the accepted one, with a
   say(names) === say(['assigned', 'edit', 'run', 'hole', 'built', 'run', 'found', 'edit', 'fixed', 'held', 'read', 'accepted']), say(names))
 ok('one-replay.stops.2 at the first stop every file is as the work found it, and at the last as git has it', say(Object.keys(files).map((f) => [shown(f, 0), shown(f, steps.length - 1)])) === say(Object.values(files).map((v) => [v[0], v[2]])), say(orders))
 ok('one-replay.stops.3 a file is as it stood at each stop between, and a file a command wrote is not there before its hole', shown('a.ts', 1) === files['a.ts'][1] && shown('gen.ts', 2) === null && shown('gen.ts', 3) === 'made\n' && shown('a.ts', at('found')) === files['a.ts'][1] && shown('a.ts', 7) === files['a.ts'][2], say(orders))
-ok('one-replay.stops.4 a hole names its files and stands in nobody\'s go', say(steps[3].paths) === '["gen.ts"]' && T.phaseOf(steps[3]) === null && steps[3].agent === 'p:1', say(steps[3]))
+ok('one-replay.stops.4 a hole names its files and stands in nobody\'s go', say(steps[3].paths) === '["gen.ts"]' && T.phaseOf(steps[3]) === null && steps[3].silent === undefined, say(steps[3]))
 ok('one-replay.stops.5 each step says which part of the work it is', say(steps.map(T.phaseOf)) === say([null, 'build', 'build', null, 'build', 'break', 'break', 'fix', 'fix', 'break', 'read', null]), say(steps.map(T.phaseOf)))
 ok('one-replay.stops.6 what was handed over is compared with the hand-over before it, and an edit with the step before', T.comparedWith(steps, at('fixed')) === at('found') && T.comparedWith(steps, 7) === 6 && say(T.filesAt(steps, at('built'), same)) === '["a.ts","gen.ts"]' && say(T.filesAt(steps, at('fixed'), same)) === '["a.ts"]', '')
 ok('one-replay.break.1 the break and the fix that answered it point at each other, and a break nobody answered has no fix', say(T.breaksOf(steps)) === say([{ at: at('found'), fix: at('fixed') }]) && say(T.breaksOf(steps.slice(0, 8))) === say([{ at: at('found') }]), say(T.breaksOf(steps)))
@@ -63,6 +63,12 @@ ok('one-replay.open.1 it opens on the last thing that was made', T.opensAt(steps
 const named = T.walkOf(events, (p) => (p === '1' ? did(t(4), 'edit', { changes: [{ path: 'a.ts', kind: 'update' }] }, '') : null), t(60)), nh = T.historyOf(git, T.typedOf(named).typed, same), no = T.ordersOf(T.withHoles(named, nh.holes), nh)
 const typedStep = named.find((s) => s.kind === 'edit')
 ok('one-replay.stops.7 an edit recorded without its lines is a step with nothing made up: the file is not known there, and is again at the hand-over', typedStep?.path === 'a.ts' && typedStep.lines.length === 0 && nh.stood('a.ts', no[1])?.not === 'lost' && nh.stood('a.ts', no.at(-1)).text === files['a.ts'][2], say([typedStep, no, nh.stood('a.ts', no[1])]))
+
+ok('one-replay.hole.4 an edit recorded without its text is not said to be somebody else\'s doing: the hole says which files that is', say(nh.holes.map((h) => h.blind)) === say([['a.ts'], undefined]) && say(T.withHoles(named, nh.holes).find((s) => s.kind === 'hole').blind) === say(['a.ts']), say(nh.holes))
+ok('one-replay.stops.8 trying to break it and not being able to is not called a break', T.partOf(steps[at('found')]) === 'Break' && T.partOf(steps[at('held')]) === 'Test' && T.partOf(steps[at('found') - 1]) === 'Test', '')
+const asks = (at, id, path) => ({ id: `q${id}`, role: 'assistant', at, blocks: [{ type: 'tool_use', id, name: 'Write', input: { file_path: path, content: 'x' } }] }), gives = (at, id) => ({ id: `w${id}`, role: 'user', at, blocks: [{ type: 'tool_result', toolUseId: id, content: 'ok', isError: false }] })
+const openGo = T.goes([events[0]], t(60)), writing = (turns, gos = openGo) => T.writingNow(gos, t(60), () => turns)
+ok('one-replay.now.1 a file somebody is writing at this moment is known to be, and one whose writing was broken off or is done is not', say(writing([asks(t(3), 'x', 'a.ts')])) === '["a.ts"]' && writing([asks(t(3), 'x', 'a.ts'), gives(t(4), 'x')]).length === 0 && writing([asks(t(3), 'x', 'a.ts'), asks(t(4), 'y', 'b.ts'), gives(t(5), 'y')]).length === 0 && writing([asks(t(3), 'x', 'a.ts')], T.goes(events, t(60))).length === 0, '')
 
 /* Playing */
 const pace = T.paceOf(steps), held = (i) => pace.find((p) => p.at === i)?.ms ?? 0
@@ -111,9 +117,9 @@ ok('one-replay.scrub.5 one secret put in the place of another is not said to be 
 /* Whose hole it is, and what is said of a file in doubt */
 const late = [{ kind: 'assigned', at: t(1), by: 'lead', ...who(1) }, { kind: 'built', at: t(5), change: C(1), ...who(1) }, { kind: 'assigned', at: t(6), by: 'lead', ...who(2) }, { kind: 'found', at: t(10), change: C(1), findings: ['x'], ...who(2) }, { kind: 'assigned', at: t(11), by: 'lead', ...who(1) }, { kind: 'fixed', at: t(20), change: C(2), ...who(1) }]
 const whose = T.withHoles(T.walkOf(late, () => null, t(30)), [{ at: t(20) - 1, order: 0, paths: ['a'] }], T.goes(late, t(30)), () => true).find((s) => s.kind === 'hole')
-ok('one-replay.hole.1 a hole is in the go of whoever had the work then, and not of the last one who said something, and says when that conversation was not kept', whose.agent === 'p:1' && whose.lost !== undefined, say(whose))
+ok('one-replay.hole.1 a hole is in the go of whoever had the work then, and not of the last one who said something, and says when that conversation was not kept', whose.silent?.agent === 'p:1', say(whose))
 const soon = [late[0], { ...late[1], at: t(5) - 500 }, { ...late[2], at: t(5) + 400 }]
-ok('one-replay.hole.3 where the second cannot say who had it, nobody is named', T.withHoles(T.walkOf(soon, () => null, t(30)), [{ at: t(5) + 999, order: 0, paths: ['a'] }], T.goes(soon, t(30))).find((s) => s.kind === 'hole').agent === undefined, '')
+ok('one-replay.hole.3 where the second cannot say who had it, nobody is named', T.withHoles(T.walkOf(soon, () => null, t(30)), [{ at: t(5) + 999, order: 0, paths: ['a'] }], T.goes(soon, t(30)), () => true).find((s) => s.kind === 'hole').silent === undefined, '')
 ok('one-replay.hole.2 a file in doubt is shown with the reason', T.renderToStaticMarkup(T.createElement(T.FileSheet, { path: 'k.ts', history: { ...one, stood: () => F('a\n'), doubt: () => true }, order: 0, before: -1, since: '', calm: true })).includes('may have looked different'), '')
 
 /* What it says at a glance */
@@ -122,7 +128,7 @@ const hops = T.hopsOf(events, C(2)), name = (a) => ({ 'p:1': 'Ada', 'p:2': 'Bram
 const trust = (r, h, room = true) => T.trustOf(r, h, name, room).map((x) => `${x.mark}: ${x.said}`)
 ok('one-replay.glance.1 why it can be trusted is said in three short lines, about this change only', say(trust(receipt, hops)) === say(['done: npm test passed', 'done: Bram could not break it', 'done: Cleo would accept it']), say(trust(receipt, hops)))
 const early = T.hopsOf(events.slice(0, 4), C(1))
-ok('one-replay.glance.2 what broke, and what has not happened, is said in the same place', say(trust({ checks: [] }, early)) === say(['idle: No check has run on it', 'fail: Bram broke it', 'idle: Nobody has read it cold']) && say(trust({ checks: [] }, T.hopsOf(events, C(9)))) === say(['idle: No check has run on it', 'idle: Nobody has tried to break it', 'idle: Nobody has read it cold']), say(trust({ checks: [] }, T.hopsOf(events, C(9)))))
+ok('one-replay.glance.2 what broke, and what has not happened, is said in the same place', say(trust({ checks: [] }, early)) === say(['idle: No check has run on this version', 'fail: Bram broke it', 'idle: Nobody has read this version cold']) && say(trust({ checks: [] }, T.hopsOf(events, C(9)))) === say(['idle: No check has run on this version', 'idle: Nobody has tried to break this version', 'idle: Nobody has read this version cold']), say(trust({ checks: [] }, T.hopsOf(events, C(9)))))
 ok('one-replay.glance.3 work outside a room is not said to be missing what only a room does', trust(receipt, [], false).length === 1, '')
 
 const again = (...more) => T.hopsOf([...events.slice(0, 4), ...more], C(1)), back = { kind: 'held', at: t(21), change: C(1), checks: [{ command: 'npm test', exitCode: 0, outputId: 'o', at: t(21), change: C(1) }], required: [], said: '', ...who(2) }

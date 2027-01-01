@@ -55,7 +55,7 @@ interface Track {
 }
 
 /** What the record does not have: these files are not what the edits make of them. */
-export interface Hole { at: number; order: number; paths: string[]; /** Found in the folder as it is, and not at a commit. */ now?: true }
+export interface Hole { at: number; order: number; paths: string[]; /** Found in the folder as it is, and not at a commit. */ now?: true; /** Of these, an edit is recorded without what was typed: then it is that, as far as anybody knows. */ blind?: string[] }
 
 export interface History {
   paths: readonly string[]
@@ -93,7 +93,7 @@ export interface Hunk {
 
 /** The hunks of a patch or a unified diff, by file: what each takes out and what it puts there, context on both sides. */
 export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] }> {
-  const files: Array<{ path: string; kind: 'add' | 'delete' | 'update'; hunks: Hunk[] }> = []
+  const files: Array<{ path: string; kind: 'add' | 'delete' | 'update'; hunks: Hunk[]; to?: string }> = []
   let open = false
   const all = patch.split('\n')
   for (let i = 0; i < all.length; i++) {
@@ -110,6 +110,8 @@ export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] 
     }
     const h = files.at(-1)?.hunks.at(-1)
     if (l === '*** End of File') { if (open && h !== undefined) h.end = true; open = false; continue }
+    // Where it went to is a file that nobody typed out.
+    if (l.startsWith('*** Move to: ')) { const f = files.at(-1); if (f !== undefined) f.to = l.slice(13).trim(); open = false; continue }
     if (l.startsWith('*** ') || l.startsWith('diff ') || l.startsWith('index ')) { open = false; continue }
     if (l.startsWith('@@')) {
       const at = /^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/.exec(l), below = l.slice(2).trim()
@@ -124,14 +126,14 @@ export function hunksOf(patch: string): Array<{ path: string; how: Typed['how'] 
     else if (l[0] === '+') h.new.push(l.slice(1))
     else if (l[0] === ' ' || (l === '' && i < all.length - 1)) { h.old.push(l.slice(1)); h.new.push(l.slice(1)) }
   }
-  return files.map((f) => ({
+  return files.flatMap((f) => (f.to !== undefined ? [{ path: f.path, how: { gone: true as const } }, { path: f.to, how: null }] : [{
     path: f.path,
     how: f.kind === 'delete' ? { gone: true as const }
       : f.kind === 'add' ? { whole: f.hunks.flatMap((h) => h.new).map((t) => `${t}\n`).join('').replace(/\n$/, f.hunks.at(-1)?.bare?.new === true ? '' : '\n') }
         // A hunk with nothing to find has no place: it is not guessed.
         : f.hunks.length === 0 || f.hunks.some((h) => h.old.length === 0 && h.line === undefined) ? null
           : { hunks: f.hunks }
-  }))
+  }]))
 }
 
 /** The hunks put where they say they go, or null when one of them does not stand there. By whole lines: `out` is not found in `timeout`. */
@@ -264,7 +266,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
 
   const commits = moments.flatMap((m, order) => ('commit' in m ? [order] : []))
   const kept = new Map<string, Map<number, Stood>>()
-  const holes = new Map<number, Set<string>>()
+  const holes = new Map<number, Set<string>>(), blind = new Map<number, string[]>()
   for (const t of tracks.values()) {
     const saved = new Map<number, Stood>()
     kept.set(t.path, saved)
@@ -299,6 +301,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
             const set = holes.get(m.order) ?? new Set<string>()
             set.add(t.path)
             holes.set(m.order, set)
+            if (t.marks.slice(since + 1, i).some((k) => 'edit' in k.to && (typed[k.to.edit] as Typed).how === null)) blind.set(m.order, [...blind.get(m.order) ?? [], t.path].sort())
             t.doubt.push({ from: Math.max((t.marks[since] as Mark).order, commits.filter((o) => o < m.order).at(-1) ?? -1), to: m.order })
           }
         }
@@ -316,8 +319,14 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
         for (let k = brokeAt; k < i; k++) t.lost[k] = true
         brokeAt = -1
       }
-      was = after(was, (typed[m.to.edit] as Typed).how)
-      if (was !== null && 'not' in was) { brokeAt = i; continue }
+      const had = was, { how } = typed[m.to.edit] as Typed
+      was = after(was, how)
+      if (was !== null && 'not' in was) {
+        brokeAt = i
+        // An edit that does not fit says that the file was not what it is shown as before it, whatever came after.
+        if (how !== null && (had === null || 'text' in had)) t.doubt.push({ from: (t.marks[since] as Mark).order, to: m.order })
+        continue
+      }
       if (++played % KEEP === 0) saved.set(i, was)
     }
     if (brokeAt !== -1) for (let k = brokeAt; k < t.marks.length; k++) t.lost[k] = true
@@ -354,7 +363,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
   return {
     paths: [...tracks.keys()].sort(),
     moments,
-    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort(), ...(nowOrder === Math.ceil(order) ? { now: true as const } : {}) })),
+    holes: [...holes].sort((a, b) => a[0] - b[0]).map(([order, paths]) => ({ at: (moments[Math.ceil(order)] as Moment).at, order: Math.ceil(order), paths: [...paths].sort(), ...(nowOrder === Math.ceil(order) ? { now: true as const } : {}), ...(blind.has(order) ? { blind: blind.get(order) as string[] } : {}) })),
     stood(path, order) {
       const t = tracks.get(path)
       if (t === undefined) return null
@@ -382,13 +391,24 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
 const lastBlob = (t: Track): string | null => { for (let i = t.marks.length - 1; i >= 0; i--) { const to = (t.marks[i] as Mark).to; if ('blob' in to) return to.blob } return null }
 /**
  * Whether what came of joining the two is made of the two: no line that neither has, none of ours gone that they did not take out, and
- * none of theirs gone that we did not. By lines and not by places, so it never says that a join was clean, only that nothing else shows in it.
+ * none of theirs gone that we did not, none more or less often than the two account for, and none in another order than either gave it.
+ * It never says that a join was clean, only that nothing else shows in it.
  */
 function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
   if (same(ours, was) || same(ours, theirs)) return same(is, theirs)
-  const of = (s: Stood): Set<string> | null => (s === null ? new Set() : 'text' in s ? new Set(s.text.split(/\r?\n/)) : null)
+  const of = (s: Stood): Map<string, number[]> | null => {
+    if (s !== null && 'not' in s) return null
+    const at = new Map<string, number[]>()
+    if (s !== null) s.text.split(/\r?\n/).forEach((l, k) => { const a = at.get(l); if (a === undefined) at.set(l, [k]); else a.push(k) })
+    return at
+  }
   const o = of(ours), i = of(is), w = of(was), t = of(theirs)
   if (o === null || i === null || w === null || t === null) return false
-  return [...i].every((l) => o.has(l) || t.has(l)) && [...o].every((l) => i.has(l) || (w.has(l) && !t.has(l))) && [...t].every((l) => i.has(l) || (w.has(l) && !o.has(l)))
+  const often = (m: Map<string, number[]>, l: string): number => m.get(l)?.length ?? 0
+  // Both may have put the same line in, and then it is there once.
+  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(a, b, both) && often(i, l) <= Math.max(a, b, both) })
+  // By the lines that stand once in each of the two.
+  const inOrder = (a: Map<string, number[]>, b: Map<string, number[]>): boolean => { let last = -1; for (const [l, at] of a) { const to = b.get(l); if (at.length !== 1 || to?.length !== 1) continue; if ((to[0] as number) < last) return false; last = to[0] as number } return true }
+  return counted && (inOrder(i, o) || !inOrder(w, t)) && (inOrder(i, t) || !inOrder(w, o))
 }
 const same = (a: Stood, b: Stood): boolean => a === null || b === null ? a === b : 'text' in a ? 'text' in b && a.text === b.text : 'not' in b && a.not === b.not && a.not !== 'lost'

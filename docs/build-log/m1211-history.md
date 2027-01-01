@@ -28,7 +28,14 @@ h.holes                        // where the record does not say how a file chang
 - **Git says nothing about a file it was told not to keep** (`apart`): not that it is gone, and not that it changed.
 - **Only a repository the app works in is read.** The page names the lane, so its repository has to be one of the app's own.
 - **A commit's time is a whole second.** An edit typed in that same second may be from before or after it, and the content decides.
-- **The other branch being brought in is not a hole.** It moves what the change is counted from. A line that neither side has is one.
+- **The other branch being brought in is not a hole.** It moves what the change is counted from. A line that neither side has is one, and
+  so is a line that stands more often, or in another order, than the two account for.
+- **A hole names nobody as having done it.** A commit shows what came at any time since the one before it, and the work changes hands in
+  between. Where an edit is recorded without its text (codex sends only the names), the hole says that, and not that somebody else did it.
+- **A file being written at this moment is not a hole** (`writingNow`): the edit is asked for and has no answer yet.
+- **The folder is read as git would commit it.** Windows line ends that git puts there itself are no change, and a folder that a link took
+  the place of shows nothing from where the link leads. In a heap of more than 2,000 new files, only the ones somebody is known to have
+  written are listed, with the number of the others.
 - **A squashed landing has its end and not the way there.** It says so (`squashed`).
 - **Nothing in here is scrubbed,** because half a scrubbed file matches no edit. Whoever shows any of it puts it through `safe`.
 - **One git process for all the content.** `cat-file --batch` reads the names from its input, which is why `GitRunOptions` has `input`.
@@ -40,6 +47,9 @@ h.holes                        // where the record does not say how a file chang
   stop says that between two hand-overs a file is shown as the recorded edits make it.
 - Tell main's own files from the work's in a lane that was rebased by hand, until its next hand-over names the new place it is counted from.
 - Follow an edit made through a linked folder to the file it is.
+- Show what was changed in the merge that landed it: it ends on the work, and not on the merge.
+- Tell a lane of several commits that somebody moved main onto by hand from one that was squashed. The app's own landing is a merge.
+- Read a file kept with Git LFS, or another filter, as git would commit it: until it is committed it looks changed by hand.
 - Say who changed a file by hand. It says that the record does not have it.
 
 Check: `verify-one-replay-history.cjs` makes real changes in real repositories and ends each on exactly what git has. Five thousand
