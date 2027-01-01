@@ -18,6 +18,7 @@ worked out from the presses in its log; the bench prints them itself now):
 after another: the floor's crossing, the choice's sliding mark, the height of every screen, the talk's scroll, the focus. With all five
 waiting, a press cost 30 ms there, not 40. On the Mac nothing was gained: the first row is the one to go by, since the third
 cannot show a few ms. So none of it was kept: the layout is
-needed anyway, and five places that wait for it are five more ways to draw a wrong first picture.
+needed anyway. (Nothing was left after React in
+either column, so something may still have asked for it early there. The run does not say.) And five places that wait for it are five more ways to draw a wrong first picture.
 
 What is left of a first drawing is the room itself. Drawing fewer things in it is the way to make it cheaper.

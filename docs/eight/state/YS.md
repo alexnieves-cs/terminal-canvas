@@ -25,6 +25,7 @@
 - Whether a movement meets the goal. What is left is mostly pixels made by the graphics process, and the runner's is not a real one.
 - Whether a full room at rest does, for the same reason.
 - How a trackpad coasts: the scroll in the checks is a script's. Flick a long floor, press a room at once; flick a list, press Escape.
+- Whether scrolling a list with a hand that wobbles sideways throws you out of the room. Made-up events do, on dev too (log of M1490).
 
 **Next**
 - Nothing in this lane until somebody has tried it on a real Mac.

@@ -20,6 +20,9 @@ within 170 ms of a scroll, for as long as the swipe lasted.
 **What can go wrong.**
 
 - After a move, a new push made while the old one still coasts is ignored until the wheel pauses.
+- Going back to the place where the scroll began, while it still coasts, ends the holding back: the rest zooms, as before.
+- Not covered, and as before: in the middle of scrolling a list, one event that leans sideways counts as a slide, and every later
+  event of that scroll then zooms. Seen here with made-up events. Waiting for two or three that agree would stop it.
 - If the events of a coast lie more than 170 ms apart, the rest counts as a new push and zooms, as before. A page frozen for
   400 ms did not do that here. A very busy Mac has not been tried.
 - The events in the checks are made by a script. How long a real trackpad coasts needs a hand on a real Mac.
