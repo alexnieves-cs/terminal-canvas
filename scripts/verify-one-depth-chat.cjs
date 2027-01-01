@@ -19,8 +19,8 @@ const TURNS = [
   { id: 'u', role: 'user', at: 1, blocks: [{ type: 'text', text: LONG }] },
   { id: 'a', role: 'assistant', at: 1, blocks: [{ type: 'text', text: 'I read it.\n\nThe names are cut at the first comma. I will quote them.\n\n' + 'More about it. '.repeat(60) },
     use('two', 'MultiEdit', { file_path: '/w/app/src/csv.ts', edits: [{ old_string: 'a\nb', new_string: 'a\nB' }, { old_string: 'x\ny', new_string: 'x\nY' }] }),
-    use('bad', 'Edit', { file_path: '/w/app/src/no.ts', old_string: 'q', new_string: 'r' }), use('cut', 'Edit', { file_path: '/w/app/src/cut.ts', old_string: 'q', new_string: 'r' }), use('run', 'Bash', { command: 'npm test' }), use('item_1', 'Bash', { command: 'ls' }), use('item_1', 'Bash', { command: 'pwd' })] },
-  { id: 'r', role: 'user', at: 1, blocks: [got('two', 'ok'), got('bad', 'The text to replace was not found', true), got('run', PRINTED, true)] },
+    use('bad', 'Edit', { file_path: '/w/app/src/no.ts', old_string: 'q', new_string: 'r' }), use('wide', 'Bash', { command: 'cat one.json' }), use('cut', 'Edit', { file_path: '/w/app/src/cut.ts', old_string: 'q', new_string: 'r' }), use('run', 'Bash', { command: 'npm test' }), use('item_1', 'Bash', { command: 'ls' }), use('item_1', 'Bash', { command: 'pwd' })] },
+  { id: 'r', role: 'user', at: 1, blocks: [got('two', 'ok'), got('wide', `{"all":"${'x'.repeat(600)}THE END"}`), got('bad', 'The text to replace was not found', true), got('run', PRINTED, true)] },
   { id: 'b', role: 'assistant', at: 1, blocks: [{ type: 'text', text: `${'It took a while to find. '.repeat(30)}\n\n${'Then I tried it. '.repeat(30)}\n\n{"verdict":"broken","findings":["Two clicks write two files"]}` }] }
 ]
 
@@ -38,7 +38,7 @@ app.whenReady().then(async () => {
   const you = await run(`const y = $('.zv-feed .zv-you'); return { whole: y.textContent.includes('Thank you.') && y.textContent.length > 1000, in: y.closest('[data-depth]') !== null || y.querySelector('[data-depth]') !== null }`)
   ok('chat.you.1 what a person wrote is there whole, with nothing that folds it', you.whole && !you.in, say(you))
   const start = await run(`return Object.fromEntries(all('.zv-feed [data-depth]').map((c) => [c.dataset.depthOf, c.dataset.depth]))`)
-  ok('chat.start.1 an answer starts whole, what it did starts short', Object.keys(start).length === 10 && Object.values(start).filter((d) => d === 'line').length === 4 && start.two === 'short' && start.run === 'short' && Object.values(start).filter((d) => d === 'full').length === 2 && start.item_1 === 'line', say(start))
+  ok('chat.start.1 an answer starts whole, what it did starts short', Object.keys(start).length === 11 && Object.values(start).filter((d) => d === 'line').length === 4 && start.two === 'short' && start.run === 'short' && Object.values(start).filter((d) => d === 'full').length === 2 && start.item_1 === 'line', say(start))
   const orders = await run(`return all('.zv-order').map((c) => ({ text: c.innerText, wide: Math.round(c.querySelector('.zd__line > div').getBoundingClientRect().width), tall: Math.round(c.getBoundingClientRect().height) }))`)
   ok('chat.order.1 an order from the room can be read in its one line, and so can that it did not arrive', orders.length === 2 && orders.every((o) => o.text.includes('The room gave it this to build') && o.wide > 150 && o.tall < 90) && orders[1].text.includes('It had stopped'), say(orders))
   ok('chat.twice.1 two steps an agent gave one number are two things', 'item_1' in start && 'item_1~1' in start, say(start))
@@ -47,6 +47,8 @@ app.whenReady().then(async () => {
   await run(`await mark('bad', 'line')`)
   const bad = await run(`const c = $('[data-depth-of="bad"]'); return { text: c.innerText, state: c.dataset.state }`)
   ok('chat.change.2 a change that was not made says why, in its one line', bad.text.includes('was not found') && !bad.text.includes('+1') && bad.state === 'error', say(bad))
+  const wide = await run(`const r = $('[data-depth-of="wide"] .zd-rows'), c = r.querySelector('code'); r.scrollLeft = 1e6; await sleep(50); const t = document.createRange(); t.selectNodeContents(c); return { moved: r.scrollLeft, end: Math.round(t.getBoundingClientRect().right), edge: Math.round(r.getBoundingClientRect().right), marks: c.textContent.endsWith('THE END"}') }`)
+  ok('chat.wide.1 the end of one very long line can be reached in the only form there is', wide.moved > 500 && wide.end <= wide.edge + 1 && wide.marks, say(wide))
   const cut = await run(`return $('[data-depth-of="cut"] .zd-change').innerText`)
   ok('chat.change.3 a change nobody heard back about does not read as made', cut.includes('No result'), say(cut))
   await run(`await mark('run', 'line')`)

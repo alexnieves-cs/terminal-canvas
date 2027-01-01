@@ -268,7 +268,7 @@ export function Depth({ id, name, line, short, full, more, start = 'line', title
     if (d === 'line') return title ? null : <div className="zd__words" onClick={onLine}>{line}</div>
     const form = d === 'short' ? short : full
     const body = typeof form === 'function' ? form(pair !== null ? (i === pair.from ? came : pair.at) : came) : form
-    return <>{body}{d === 'short' && more !== undefined && more !== '' && (has.includes('full') ? <Button look="quiet" className="zd__more" onClick={() => step(has.length - 1)}>{more}</Button> : <p className="zd__more">{more}</p>)}</>
+    return <>{body}{d === 'short' && more !== undefined && more !== '' && (has.includes('full') ? <Button look="quiet" className="zd__more" aria-label={`${more}: ${name}`} onClick={() => step(has.length - 1)}>{more}</Button> : <p className="zd__more">{more}</p>)}</>
   }
   const marks = count > 1 && <Marks ref={slider} name={name} has={has} at={pair === null ? level : Math.min(count - 1, heading.current ?? pair.from)} onTo={(i) => step(i)} />
   return (

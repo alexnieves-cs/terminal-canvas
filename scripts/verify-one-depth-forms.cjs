@@ -33,6 +33,10 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
 ], (t) => F.wordForms(t).line)
 const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing about the work and then another thing about it, in about twenty words or so.`).join('\n\n') + '\n\n```\nx\ny\nz\n```'
 const w = F.wordForms(LONG), count = (list) => list.join(' ').split(/\s+/).filter(Boolean).length
+table('forms.words.6', 'a short opener is told with what follows it, a quotation is not its own words, and code is not read out', [
+  ['Fixed.\n\nBut it still fails.', 'Fixed. But it still fails.'], ['Done!\n\n---\n\n## Not done\n\nThe login.', 'Done! Not done: The login.'], ['Done!\n\n## Not done', 'Done! Not done'], ['Done.\n\n```\nx\n```', 'Done.'],
+  ['> You said it works.\n\nIt does not.', 'It does not.'], ['> [!WARNING]\n> It deletes the folder.\n\nRun it once.', 'Warning: It deletes the folder.'],
+  ['The fix is one line of code:\n```ts\nconst a = 1\n```', 'The fix is one line of code:'], ['- The fix is this\n  ```ts\n  const a = 1\n  ```\n- b', 'The fix is this. And 1 more.']], (t) => F.wordForms(t).line)
 ok('forms.words.2 the short form is its first paragraphs as they are, and the rest is counted', w.short >= 2 && w.short < 6 && w.more === `${count(w.blocks.slice(w.short, 9))} more words and 3 lines of code`, say([w.short, w.more]))
 ok('forms.words.3 one sentence has nothing to fold, and a heading is never left with nothing under it', F.wordForms('Members can export.').whole && F.wordForms('Members **can** export.').whole && (() => { const x = F.wordForms(`${LONG.split('\n\n').slice(0, 2).join('\n\n')}\n\n## Next\n\n${LONG}`); return !x.blocks[x.short - 1].startsWith('#') })())
 table('forms.words.4', 'a fence keeps its blank lines and a list its items', [['a\n\n```\nx\n\ny\n```\nb', ['a', '```\nx\n\ny\n```', 'b']], ['1. a\n\n2. b\n\n   more\n\nc', ['1. a\n\n2. b\n\n   more', 'c']], ['````md\n```js\nx\n```\n\ny\n````\n\nb', ['````md\n```js\nx\n```\n\ny\n````', 'b']], ['~~~\n```\n\nx\n~~~\nb', ['~~~\n```\n\nx\n~~~', 'b']], ['', []]], F.blocksOf)
@@ -61,6 +65,14 @@ table('forms.run.6', 'of a command that failed, never what passed', [
   [['/w/x.js:3', '  foo()', '  ^', '', 'ReferenceError: foo is not defined', ...Array.from({ length: 9 }, (_, i) => `    at f${i} (x.js:3)`), '', 'Node.js v20.1.0'], 'ReferenceError: foo is not defined']
 ], (l) => run(l, 'error').line)
 table('forms.run.7', 'and of one that went on after a failure, the failure', [[['12 examples, 2 failures', '3 passed'], '12 examples, 2 failures'], [['Tests run: 5, Failures: 1, Errors: 0', '5 passed'], 'Tests run: 5, Failures: 1, Errors: 0'], [['BUILD FAILED in 3s', '12 passed'], 'BUILD FAILED in 3s'], [['12 examples, 0 failures', 'bye'], '12 examples, 0 failures']], (l) => run(l).line)
+const stack = Array.from({ length: 12 }, (_, i) => `    at f${i} (x.js:3)`), sixty = Array.from({ length: 60 }, (_, i) => `step ${i}`)
+const shows = (r, l) => r.short.some((x) => x.lines.includes(l))
+const passedTo = run([...sixty, 'TypeError: Invalid argument passed to render()', ...stack, 'Node.js v22.1.0'], 'error')
+ok('forms.run.8 an error that has the word "passed" in it is still the error, at one line and short', passedTo.line === 'TypeError: Invalid argument passed to render()' && shows(passedTo, passedTo.line), passedTo.line)
+table('forms.run.9', 'a command that ended well after a failure tells the failure', [
+  [['1 test failed', '12 tests passed'], '1 test failed'], [['Tests  122 passed (122)', 'Errors  1 error'], 'Errors  1 error'], [['5 passed', '3 errors', 'bye'], '3 errors'],
+  [['Tests 12 passed', ...sixty, 'src/a.ts(3,1): error TS2322: no', ...sixty], 'src/a.ts(3,1): error TS2322: no'], [[...sixty, '--- FAIL: TestX (0.00s)', ...sixty], '--- FAIL: TestX (0.00s)'],
+  [['not ok 3 - later # TODO', '12 passed'], '12 passed'], [['0 errors', 'Tests  3 passed (3)'], 'Tests  3 passed (3)']], (l) => run(l).line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)
 const adds = [run([...many, 'Error: x', ...many, ...many], 'error'), run(many), run(many.slice(0, 8)), run([...many, '2 failed', ...many], 'error')]
