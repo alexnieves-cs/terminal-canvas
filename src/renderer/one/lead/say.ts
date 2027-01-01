@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { panelPath } from '@renderer/palette/panel-name'
 import type { OneEngine } from '../contract'
+import { likelyRepository } from './folder'
 
 /** M1132. What the prompt bar needs from the window: where the keyboard is, and a likely folder. */
 
@@ -15,15 +16,8 @@ export function useLikelyFolder(engine: OneEngine, wanted: boolean): string | un
   useEffect(() => {
     if (!wanted) return undefined
     let gone = false
-    void (async () => {
-      const counts = new Map<string, number>()
-      for (const p of ref.current.panelsRef.current) { const dir = panelPath(p); if (dir !== undefined) counts.set(dir, (counts.get(dir) ?? 0) + 1) }
-      for (const [dir] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5)) {
-        const root = await window.canvas.git.root(dir).catch(() => null)
-        if (gone) return
-        if (root !== null) { setFolder(root); return }
-      }
-    })()
+    const dirs = ref.current.panelsRef.current.flatMap((p) => panelPath(p) ?? [])
+    void likelyRepository(dirs, (d) => window.canvas.git.root(d), () => window.canvas.worktree.list()).then((root) => { if (!gone && root !== undefined) setFolder(root) })
     return () => { gone = true }
   }, [wanted])
   return folder
