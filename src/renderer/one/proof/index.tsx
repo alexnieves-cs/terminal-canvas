@@ -123,8 +123,11 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
   resting.current = shown
   // The button that confirms stands where the first one was. A second press that was already on its way has not read the plan.
   const planned = accept.armed !== null && offer.offer && !accepted
-  // A plan that came on the way here can be read from when it is here.
-  const ready = useRead(planned && shown ? 'plan' : null)
+  const open = [...openPoints(receipt), ...missing].length
+  const unproven = planned && offer.anyway
+  const plan = !planned ? '' : `${accept.armed}${accept.behind === null ? '' : ` ${accept.behind} has commits this was never checked with, so nothing has checked the two together.`}${unproven ? ` ${open === 1 ? 'One thing listed above is' : `${open} things listed above are`} still unproven.` : ''}`
+  // A plan that came on the way here can be read from when it is here, and one that changed while it stood there has to be read again.
+  const ready = useRead(planned && shown ? plan : null)
   const confirm = (): void => { if (ready) accept.confirm() }
   // Dropped, or accepted by the rule, while the plan was open.
   useEffect(() => { if (accept.armed !== null && !planned) accept.cancel() }, [accept.armed !== null, planned]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,7 +163,6 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
 
   const stopped = room !== undefined && !accepted && noBack !== null && (state.blocked !== undefined || state.stuck) ? `Send back is off: ${noBack}.` : null
   const note = accept.outcome === null ? landed?.said ?? (accepted ? null : before) ?? stopped : room !== undefined && noBack !== null ? `${accept.outcome} Send back is off: ${noBack}.` : accept.outcome
-  const open = [...openPoints(receipt), ...missing].length
   const anyway = accept.behind !== null || (offer.offer && offer.anyway)
   const actions = sending ? (
     <SendBack item={item} resting={resting} onCancel={() => setSending(false)} onSend={async (words, commented) => {
@@ -176,7 +178,7 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
       {note !== null && <p className="proof__note" role="status" data-proof-outcome>{note}</p>}
       {planned ? (
         <>
-          <p className="proof__note" data-proof-plan>{accept.armed}{accept.behind === null ? '' : ` ${accept.behind} has commits this was never checked with, so nothing has checked the two together.`}{offer.offer && offer.anyway ? ` ${open === 1 ? 'One thing listed above is' : `${open} things listed above are`} still unproven.` : ''}</p>
+          <p className="proof__note" data-proof-plan>{plan}</p>
           <Button big disabled={accept.busy} onClick={accept.cancel}>Cancel</Button>
           <Button big ref={main} look={anyway ? 'soft' : 'main'} data-proof-confirm={anyway ? 'anyway' : 'proven'} disabled={accept.busy} {...filling(ready || accept.busy)} onKeyDown={once} onClick={confirm}>{accept.busy ? 'Accepting…' : anyway ? 'Accept anyway' : 'Accept'}</Button>
         </>

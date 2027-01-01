@@ -309,7 +309,9 @@ export function createReplayGit(deps: ReplayGitDeps): (req: ReplayGitRequest) =>
       const other = whole ? onto : c.parents[1]
       const brought = other === undefined ? undefined : had.get(other) ?? null
       if (brought === null) return gone('Git could not read a commit that was brought in.')
-      out.push({ sha: c.sha, at: c.at, files, ...(brought === undefined ? {} : { base: brought }) })
+      // Where the other branch stood says nothing of work that has not been committed: that was carried over it, and never went away.
+      const open = theirs && loose !== null ? [...loose.files.keys()] : []
+      out.push({ sha: c.sha, at: c.at, files, ...(brought === undefined ? {} : { base: brought }), ...(open.length === 0 ? {} : { later: open }) })
     }
     const kept = new Set([began, ...out.map((c) => c.files)].flatMap((f) => Object.keys(f).filter((p) => f[p] !== null)))
     const apart = await apartOf(root, paths.filter((p) => !kept.has(p) && !(loose?.files.has(p) ?? false)))

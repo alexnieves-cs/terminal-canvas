@@ -234,7 +234,7 @@ function FileDiff({ root, base, file }: { root: string; base: string; file: Revi
   if (diff.kind !== 'diff') return <p className="receipt__none">{diff.kind === 'binary' ? 'A binary file, with no text to show.' : 'This file could not be read.'}</p>
   const shown = outwardLines(diff.lines.map((l) => l.text))
   return (
-    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${file.path}`}>
+    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${outward(file.path, 'a file name').text}`}>
       {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{shown[i]}{'\n'}</span>)}
       {diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`${diff.truncated} more lines. Open the task to read them all.`}</span>}
     </pre>

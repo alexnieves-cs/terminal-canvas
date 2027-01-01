@@ -277,6 +277,9 @@ async function main() {
   const all9 = room('all there', { 'a.ts': '1\n2\n' }); all9.edit('a.ts', '2', 'two'); all9.commit(); all9.put(all9.root, 'a.ts', '1\ntwo\n'); all9.put(all9.root, 'z.ts', 'theirs\n'); all9.g(all9.root, 'add', '-A'); all9.g(all9.root, 'commit', '-qm', 'squashed'); clock += 5000; all9.g(all9.lane, 'rebase', '-q', 'main')
   const there9 = await all9.read({ from: all9.g(all9.lane, 'rev-parse', 'HEAD') }), ends9 = [there9.h.stood('a.ts', there9.h.moments.length - 1)?.text, there9.h.holes, there9.h.paths]
   ok('one-replay-history.land.9 a change that the other branch has all of already ends as it stands there', say(ends9) === say(['1\ntwo\n', [], ['a.ts']]), say(ends9))
+  const over9 = room('carried over', { 'a.ts': '1\n2\n' }); over9.edit('a.ts', '2', 'two'); over9.put(over9.root, 'z.ts', 'theirs\n'); over9.g(over9.root, 'add', '-A'); over9.g(over9.root, 'commit', '-qm', 'theirs'); clock += 5000; over9.g(over9.lane, 'merge', '-q', '--ff-only', 'main')
+  const carried9 = await over9.read({ from: over9.g(over9.lane, 'rev-parse', 'HEAD') }), stood9 = carried9.h.moments.map((_, n) => carried9.h.stood('a.ts', n)?.text)
+  ok('one-replay-history.land.10 work that was not committed yet when the other branch came in under it never went away', carried9.h.holes.length === 0 && stood9.every((x) => x === '1\ntwo\n'), say([carried9.h.holes, stood9]))
   const long = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n') + '\n', renamed = []
   for (const how of ['merge', 'rebase', 'by hand']) {
     const rn = room(`renamed ${how}`, { 'a.ts': long }); rn.edit('a.ts', 'line 3', 'LINE 3'); rn.commit(); rn.g(rn.root, 'mv', 'a.ts', 'b.ts'); rn.g(rn.root, 'commit', '-qam', 'theirs'); const on2 = rn.g(rn.root, 'rev-parse', 'HEAD'); clock += 5000
