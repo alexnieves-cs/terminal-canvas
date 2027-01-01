@@ -706,6 +706,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1403 | A notification about a terminal you keep in a room opens it there. [Log](build-log/m1403-show-yours.md). | ✅ done |
 | M1404 | What counts as touching a terminal that was shown from outside. [Log](build-log/m1404-touched.md). | ✅ done |
 | M1405 | A password sent as Basic, and a key with a saved cursor in it. [Log](build-log/m1405-basic.md). | ✅ done |
+| M1406 | Three checks that failed on the Mac. [Log](build-log/m1406-mac-checks.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
