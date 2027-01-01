@@ -316,7 +316,7 @@ export function capCrossing(meter: Pick<NodeMeter, 'spentUsd' | 'context'>, caps
 /** M350. A hold in one sentence: what crossed, and what a person does about it. */
 export function capSentence(hold: CapHold): string {
   // M352. An agent's OWN cap is raised on the agent, not in Settings.
-  const fix = hold.own === true ? 'raise its own cap in the Inspector\'s Work tab (or cap-agent in the palette)' : hold.unit === 'usd' ? 'raise agents.nodeCapUsd in Settings' : 'raise agents.nodeCapContextK in Settings'
+  const fix = hold.own === true ? 'raise its own cap in the Inspector\'s Work tab (or cap-agent in the palette)' : hold.unit === 'usd' ? 'raise “Spend cap for each agent” in Settings' : 'raise “Context cap for each agent” in Settings'
   return hold.unit === 'usd'
     ? `this agent reached its $${hold.limit.toFixed(2)} spend cap ($${hold.spent.toFixed(2)} reported); ${fix}, then send again`
     : `this agent's context reached its ${Math.round(hold.limit / 1000)}k-token cap (${Math.round(hold.spent / 1000)}k); ${fix}, or start a fresh conversation`
@@ -355,6 +355,9 @@ export function allowMore(hold: CapHold): { value: string; words: string } | nul
   if (capK > CAP_CONTEXT_K_MAX) return null
   return { value: `${capK}k`, words: `Allow ${moreK}k more` }
 }
+
+/** M1243. A person stopped it while the message waited for another agent to finish. Whoever sent it reads this, so it is not sent again by itself. */
+export const NOT_DELIVERED_STOPPED = 'not delivered: you stopped this agent before the message was sent'
 
 /**
  * M322. One message waiting behind the turn in flight, as a person sees it:
@@ -470,9 +473,9 @@ export function sendRefusalSentence(answer: SendAnswer | undefined): string | nu
   if (answer === undefined) return null
   if (typeof answer === 'object' && answer !== null && 'refused' in answer) return answer.refused
   switch (answer) {
-    case 'refused-budget': return 'the budget ceiling was reached; raise agents.budgetUsd or agents.budgetWindowPercent in Settings, then send again'
+    case 'refused-budget': return 'the budget ceiling was reached; raise “Budget for this canvas” or “Stop at this % of the usage window” in Settings, then send again'
     // M350. Main answers with capSentence's figures (agent-handlers.ts answerIn); this is the bare word's fallback.
-    case 'refused-cap': return 'this agent reached its own cap; raise agents.nodeCapUsd or agents.nodeCapContextK in Settings, then send again'
+    case 'refused-cap': return 'this agent reached its own cap; raise “Spend cap for each agent” or “Context cap for each agent” in Settings, then send again'
     case 'refused-backend': return 'this engine cannot take the message'
     case 'refused-images': return 'this engine cannot take images'
     case 'refused-sandbox': return 'this engine has no read-only mode, and the conversation has no folder'

@@ -8,7 +8,7 @@ import type { ReviewHandoff } from '@shared/review-readiness'
 import type { DiffLine } from '@shared/review'
 import type { CheckRecord } from '@shared/check-evidence'
 import { checkWords } from '@shared/check-evidence'
-import { checkOutputDisplay } from '@shared/check-output'
+import { checkOutputShown } from '@shared/check-output'
 import { outward } from '@shared/outward'
 import { displayPath } from '@shared/display-path'
 import { BACKENDS, backendOf, type AgentBackend } from '@shared/agent-backends'
@@ -289,7 +289,7 @@ export function FocusTask(props: FocusTaskProps): JSX.Element {
     if (c.outputId === undefined || typeof door !== 'function') { compose(); return }
     void door(c.outputId).then((read) => {
       if (read.kind !== 'ok') { compose(); return }
-      const text = outward(checkOutputDisplay(read.record), `panel ${c.panelId}`).text
+      const text = checkOutputShown(read.record, `panel ${c.panelId}`)
       compose(text.split('\n').filter((l) => l.trim() !== '').slice(-LAST_LINES))
     }, () => compose())
   }

@@ -4,17 +4,20 @@
 - M1250 (#330): what an agent runs on is kept with it. Agents of different makers work in one room.
 
 - M1251 and M1252 (#344): model lists and plan use, only as the service reports them, and `staff`, which says who should run on what. The agent's profile, opened from its shape anywhere, and the Agents and plans part of Settings.
+- M1254 (#357): the sheet that starts a task shows the program its agent really runs on, and which sides a program may take is worked out.
+- M1253 (#360): what a room does near a plan limit. One at a time near the end, another model where that is allowed, or wait and go on by itself. A live run with Claude Code signed in went from given to read in 80 seconds.
 
 **Now**
-- M1253: what a room does near a limit. Built; being joined to the runner (`ready`, and `full` for a turn that met the limit half way). YM said yes to both on 1 January, in its thread.
+- Nothing. The lane has done its brief.
 
 **Next**
-- Which sides each program may take, and a start sheet that knows the agent's engine.
+- Nothing planned.
 
 **Blocked**
 - Nothing.
 
 **By hand, not tried live**
+- A signed-in plan that really runs out. The live run's plan never came near its end; only scripted agents have been through the waiting.
 - Codex with its own model (nobody is signed in to it here). Copilot, Gemini and OpenCode in a room.
 
 **Agreed**

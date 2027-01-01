@@ -4,7 +4,8 @@ import { approvalAction } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
-import { whoGoesOn, whoHad } from '@shared/lead'
+import { Waits } from '../agents/Waits'
+import { takesWork, whoGoesOn, whoHad } from '@shared/lead'
 import { answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
 import type { InRoom } from './shared'
 import { bringerOf, plainly, storyOf, talkOf, type Line } from './view'
@@ -37,6 +38,7 @@ export function Between(props: Props): JSX.Element {
     }}>
       {problem !== null && <p className="room__problem" role="alert">{problem}</p>}
       {roomPaused(waiting) && <p className="room__pause" role="status">Nothing new starts here while two or more things wait for you.</p>}
+      <Waits room={room} title={props.title} />
       {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} tabIndex={-1} role="group" aria-label="This waits for you" data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
       <h2>Between the agents</h2>
       <div className="room__feed" ref={feed} tabIndex={0} role="log" aria-label="Between the agents" onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
@@ -51,7 +53,7 @@ function Said({ l, name }: { l: Line; name: InRoom['name'] }): JSX.Element {
   return (
     <li>
       {l.from === 'you' ? <span className="room__you" aria-hidden="true" /> : <AgentShape id={l.from} name={name(l.from)} mark="idle" size={26} />}
-      <div><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p><p>{l.text}</p></div>
+      <div><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p><p>{l.text}</p>{l.breaks && <small>Breaks a rule you made</small>}</div>
     </li>
   )
 }
@@ -99,7 +101,7 @@ function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
     )
   }
   // The plan offers the same one, so the two never disagree.
-  const again = whoGoesOn(room, itemId)
+  const again = whoGoesOn(room, itemId, (a) => takesWork(a, (id) => engine.teammates?.some((t) => t.id === id) ?? true))
   const last = handoverState(room.handovers.find((h) => h.itemId === itemId)).findings[0]
   return (
     <BroughtCard agent={agent} title={title(itemId)} asks={false} why={`${ended(w.why)}${w.kind === 'stuck' && last !== undefined ? ` The last time: ${plainly(last, 180)}` : ''}`}>

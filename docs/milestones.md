@@ -641,16 +641,27 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 | M1200 | An agent can have a browser of its own, and main keeps its limits. [Log](build-log/m1200-agent-browser.md). | ✅ done |
 | M1210 | Accept, send back, allow and deny from outside the window, through one door. [Log](build-log/m1210-decide.md). | ✅ done |
+| M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
+| M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
+| M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
 | M1230 | The lead answers questions from the record, with cards you can check. [Log](build-log/m1230-answers.md). | ✅ done |
 | M1231 | A question that needs judgment can be asked of the lead's planner. [Log](build-log/m1231-ask-the-planner.md). | ✅ done |
 | M1232 | A question in the prompt bar is answered above it, and everything it says can be opened. [Log](build-log/m1232-answers-on-the-bar.md). | ✅ done |
 | M1233 | The lead says first what waits for you, in one line, once. [Log](build-log/m1233-the-lead-speaks-first.md). | ✅ done |
 | M1234 | A room with no seat left says so, and the small things the last reviews found. [Log](build-log/m1234-a-full-room-says-so.md). | ✅ done |
+| M1235 | The lead chooses what each agent runs on as it joins, and says why. [Log](build-log/m1235-the-lead-chooses-what-they-run-on.md). | ✅ done |
+| M1237 | A goal never starts in an agent's own copy of the repository. [Log](build-log/m1237-a-goal-never-starts-in-an-agents-copy.md). | ✅ done |
 | M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
 | M1241 | A room learns from being corrected: what you send back can become a rule, and every later order carries it. [Log](build-log/m1241-room-rules.md). | ✅ done |
+| M1242 | What a room has learned is a sheet you read in one look and change in place. [Log](build-log/m1242-memory-sheet.md). | ✅ done |
+| M1243 | An agent that waits for its turn gets it, a renamed clash is still a clash, and a room holds what you opened yourself. [Log](build-log/m1243-room-holds.md). | ✅ done |
+| M1244 | The room's rough corners: where the keyboard goes, four screens in a small window, and limits by the names you know. [Log](build-log/m1244-room-corners.md). | ✅ done |
+| M1246 | A clash where only git's middle line is left is still a clash. [Log](build-log/m1246-middle-line.md). | ✅ done |
 | M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
 | M1251 | The app asks each agent program for its models and your plan's use, and can say who should run on what. [Log](build-log/m1251-model-lists-and-plan-use.md). | ✅ done |
 | M1252 | Every agent has a profile, opened from its shape anywhere, where you choose what it runs on. [Log](build-log/m1252-agent-profile.md). | ✅ done |
+| M1253 | Near the end of a plan a room slows down, changes model where it may, or waits and goes on by itself. [Log](build-log/m1253-near-a-limit.md). | ✅ done |
+| M1254 | The sheet that starts a task shows the program its agent really runs on. [Log](build-log/m1254-start-sheet-engine.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
@@ -668,6 +679,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
 | M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
+| M1401 | The places that shorten a text take the keys out of it first. [Log](build-log/m1401-scrub-first.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

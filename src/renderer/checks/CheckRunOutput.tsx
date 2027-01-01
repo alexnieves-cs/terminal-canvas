@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { outward } from '@shared/outward'
-import { checkOutputDisplay, type CheckOutputRead } from '@shared/check-output'
+import { checkOutputShown, type CheckOutputRead } from '@shared/check-output'
 import { displayPath } from '@shared/display-path'
 
 /**
@@ -76,7 +75,7 @@ export function CheckRunOutput({ outputId, subject, fallback }: {
   if (read.kind === 'missing') return <p className="check-run__none" data-check-run="missing">This run's output is no longer kept. Only the most recent runs are.</p>
   if (read.kind === 'unreadable') return <p className="check-run__none" data-check-run="unreadable">The run's output could not be read: {read.why}</p>
   const r = read.record
-  const text = outward(checkOutputDisplay(r), subject).text
+  const text = checkOutputShown(r, subject)
   return (
     <div className="check-run" data-check-run="ok" data-check-run-id={r.runId}>
       <dl className="check-run__facts">

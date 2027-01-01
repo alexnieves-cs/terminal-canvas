@@ -290,7 +290,9 @@ export function parseDiffLines(
   patch: string,
   maxLines: number = DIFF_MAX_LINES
 ): { lines: DiffLine[]; truncated: number } {
-  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, DIFF_MAX_BYTES) : patch
+  const source = patch.length > DIFF_MAX_BYTES ? patch.slice(0, patch.lastIndexOf('\n', DIFF_MAX_BYTES) + 1 || DIFF_MAX_BYTES) : patch
+  // M1401. What the limit left out is counted: in a minified file the line that goes IS the change.
+  const rest = patch.slice(source.length), beyond = rest === '' ? 0 : rest.split('\n').length - (rest.endsWith('\n') ? 1 : 0)
   // A trailing newline produces one empty final entry, which is not a line.
   const raw = source.split('\n')
   if (raw.length > 0 && raw[raw.length - 1] === '') raw.pop()
@@ -327,7 +329,7 @@ export function parseDiffLines(
       lines.push({ kind, text })
     }
   }
-  return { lines, truncated: Math.max(0, raw.length - lines.length) }
+  return { lines, truncated: Math.max(0, raw.length - lines.length) + beyond }
 }
 
 export function parseRepoRoot(stdout: string): string | null {
@@ -601,14 +603,19 @@ export function buildChangedSinceArgs(root: string, sha: string): string[] {
   return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', sha, '--']
 }
 
+/** M1243. The files here that this commit does not have: where one that was renamed since has gone. */
+export function buildAddedSinceArgs(root: string, sha: string): string[] {
+  return ['-C', root, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', '--no-ext-diff', sha, '--']
+}
+
 /** M1111. The merges made on this branch that the other one does not have, each with its parents. */
 export function buildMergesArgs(root: string, notIn: string): string[] {
   return ['-C', root, 'rev-list', '--merges', '--first-parent', '--parents', '--max-count=50', 'HEAD', `^${notIn}`]
 }
 
-/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. */
-export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[]): string[] {
-  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
+/** M1111. Which of these files have a line that git writes around a clash: in the folder, or in `at`. As text whatever an attribute says, since a lock file is often called binary. `middle` looks for the line between the two sides alone, which is all that is left when somebody took out the other two. */
+export function buildMarkedArgs(root: string, at: readonly string[], files: readonly string[], middle = false): string[] {
+  return ['-C', root, '--literal-pathspecs', 'grep', '--no-color', '-l', '-z', '-a', '-E', '-e', middle ? '^={7}[[:space:]]?$' : '^(<{7,}|>{7,})( |$)', ...at, '--', ...files]
 }
 
 /** M1111. The commit being merged in here, if a merge is under way. */

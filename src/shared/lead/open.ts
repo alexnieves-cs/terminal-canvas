@@ -138,7 +138,7 @@ export function openRoom(rooms: readonly Room[], plan: LeadPlan, input: OpeningI
     { id: `lead/${input.draftId}/plan`, why: plan.why, act: { kind: 'plan', roomId: room.id, work: plan.tasks.map((t) => ({ itemId: taskId(t.id), ...(t.after.length > 0 ? { after: t.after.map(taskId) } : open.length > 0 ? { after: open } : {}) })) } },
     ...hands.map((h, i): LeadMove => {
       const why = already + i < TEAM_MIN
-        ? `${h.known ? `${h.name} can already work in this folder. ` : ''}Whoever builds a task may not check it, so a room has three at least`
+        ? `${h.known ? `${h.name} can already work in this folder. ` : ''}Nobody checks their own work, so a room needs three`
         : `More than one task can go at the same time, so ${h.name} joins too`
       return { id: `lead/${input.draftId}/hire/${h.id}`, why, act: { kind: 'hire', roomId: room.id, agentId: agentIdOf({ teammateId: h.id }) as AgentId } }
     })

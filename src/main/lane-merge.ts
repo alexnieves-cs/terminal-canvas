@@ -2,6 +2,7 @@ import { cpSync, existsSync, lstatSync, mkdtempSync, realpathSync, rmSync } from
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
+  buildAddedSinceArgs,
   buildBranchArgs,
   buildChangedSinceArgs,
   buildCommitArgs,
@@ -279,10 +280,10 @@ export function createLaneUpdater(deps: LaneMergeDeps): (lane: string) => Promis
 /** M1111. See `LaneClashes`. Each merge of the branch is worked out again, so it holds whoever made it and whatever was recorded. */
 export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promise<LaneClashes | null> {
   /** grep says 1 for "none". */
-  const marked = async (lane: string, at: readonly string[], files: readonly string[]): Promise<string[] | null> => {
+  const marked = async (lane: string, at: readonly string[], files: readonly string[], middle = false): Promise<string[] | null> => {
     const out: string[] = []
     for (let i = 0; i < files.length; i += 500) {
-      const r = await deps.run(buildMarkedArgs(lane, at, files.slice(i, i + 500)))
+      const r = await deps.run(buildMarkedArgs(lane, at, files.slice(i, i + 500), middle))
       if (!r.ok && r.code !== 1) return null
       out.push(...parseNulList(r.stdout))
     }
@@ -314,11 +315,22 @@ export function createClashReader(deps: LaneMergeDeps): (lane: string) => Promis
       const trial = await deps.run(buildTrialMergeArgs(empty, ours, theirs, gitDir))
       if (!trial.ok && trial.code !== 1) return null
       const files = trial.ok ? [] : [...new Set(parseNulList(trial.stdout).slice(1))]
-      const now = await marked(lane, [], files), before = await marked(lane, [ours, theirs], files)
-      if (now === null || before === null) return null
-      // A file that had such lines on one side already is about them, or was never settled there. It is not this merge's.
-      const had = new Set(before.map((f) => f.slice(f.indexOf(':') + 1)))
-      for (const f of now) if (!had.has(f)) left.add(f)
+      // Seven equals signs under a word are a heading in prose, so only other files that clashed are looked at for that line.
+      const code = files.filter((f) => !/\.(md|mdx|markdown|rst|adoc|txt)$/i.test(f))
+      // One that is no longer there may have been renamed with the marks still in it, so what is new since is looked at too.
+      // Not by likeness: git calls a small file that was settled in half another file.
+      if (files.some((f) => !existsSync(join(lane, f)))) {
+        const added = await deps.run(buildAddedSinceArgs(lane, ours))
+        if (!added.ok) return null
+        files.push(...parseNulList(added.stdout).filter((f) => !files.includes(f)))
+      }
+      for (const [some, middle] of [[files, false], [code, true]] as const) {
+        const now = await marked(lane, [], some, middle), before = now?.length === 0 ? [] : await marked(lane, [ours, theirs], some, middle)
+        if (now === null || before === null) return null
+        // A file that had such lines on one side already is about them, or was never settled there. It is not this merge's.
+        const had = new Set(before.map((f) => f.slice(f.indexOf(':') + 1)))
+        for (const f of now) if (!had.has(f)) left.add(f)
+      }
     }
     return [...left]
   }
