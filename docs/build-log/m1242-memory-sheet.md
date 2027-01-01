@@ -22,6 +22,9 @@ Everything you do there can be taken back once from the foot of the sheet.
 - **A finding that breaks a rule is marked by the app** ("Breaks a rule you made"), from the rules it gave out. An agent that
   only writes that sentence does not get the mark.
 
+- **Somebody else can change a rule while you write.** The sheet then says what it says now, or that it was removed, and
+  gives your words back.
+
 ## Limits
 
 - Undo holds the last thing you did while the sheet is open. Older moves stay in the room's record.

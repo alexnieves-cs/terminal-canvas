@@ -57,7 +57,7 @@ function Memory({ engine, room, rooms, name, title, onClose }: Props & { onClose
         {offers.length > 0 && <section aria-label="Could be a rule"><h3>Could be a rule</h3><ul>{offers.map((s) => <Offer key={s.key} {...shared} s={s} why={offered(s, who)} />)}</ul></section>}
         <section aria-label="Rules">
           <h3>Every agent here is given these</h3>
-          {own.length > 0 && <ul>{own.map((r) => <Rule key={r.note.id} {...shared} note={r.note} life={lifeOf(rooms, r.note, who.now)} who={who} />)}</ul>}
+          {own.length > 0 && <ul>{own.map((r) => <Rule key={r.note.id} {...shared} note={r.note} life={lifeOf(rooms, r.note, who.now)} who={who} onGone={(words) => setProblem(`That rule was removed while you were changing it. You had written: ${words}`)} />)}</ul>}
           <Add {...shared} first={own.length === 0} />
         </section>
         {lent.length > 0 && <section aria-label="From other rooms"><h3>From other rooms</h3><ul>{lent.map((r) => <li key={r.note.id}><p>{r.note.text}</p><small>{`It belongs to ${rooms.find((x) => x.id === r.from)?.name ?? 'another room'}. Change it there.`}</small><small>{taughtBy(r.note, who)}</small><small>{[givenTo(lifeOf(rooms, r.note, who.now), who), lastMattered(lifeOf(rooms, r.note, who.now), who)].filter((x) => x !== '').join(' ')}</small></li>)}</ul></section>}
@@ -103,8 +103,12 @@ function Offer({ s, why, act, busy, roomId }: Row & { s: Suggestion; why: string
   )
 }
 
-function Rule({ note, life, who, act, busy, roomId }: Row & { note: RoomNote; life: ReturnType<typeof lifeOf>; who: Who }): JSX.Element {
+function Rule({ note, life, who, act, busy, roomId, onGone }: Row & { note: RoomNote; life: ReturnType<typeof lifeOf>; who: Who; onGone: (words: string) => void }): JSX.Element {
   const [text, setText] = useState<string | null>(null)
+  // What it said when you began: somebody else can change it, or remove it, while you write.
+  const from = useRef(note.text), mine = useRef<{ text: string | null; onGone: (words: string) => void }>({ text, onGone })
+  mine.current = { text, onGone }
+  useEffect(() => () => { const { text: words, onGone: tell } = mine.current; if (words !== null && words.trim() !== '' && words.trim() !== from.current) tell(words.trim()) }, [])
   const row = useRef<HTMLLIElement>(null), wrote = useRef(false)
   // The field goes with what you wrote in it: the keyboard goes back to the button that opened it.
   useEffect(() => { if (text === null && wrote.current) row.current?.querySelector<HTMLElement>('.memory__acts button')?.focus({ preventScroll: true }); wrote.current = text !== null }, [text === null])
@@ -117,6 +121,7 @@ function Rule({ note, life, who, act, busy, roomId }: Row & { note: RoomNote; li
   if (text !== null) return (
     <li ref={row}>
       <Words label="The rule" value={text} onChange={setText} onKeep={keep} onDrop={() => setText(null)} auto />
+      {note.text !== from.current && <small role="status">{`It was changed while you were writing. It says now: ${note.text}`}</small>}
       <div className="memory__acts"><Button look="main" disabled={busy || text.trim() === ''} onClick={keep}>Keep it</Button><Button onClick={() => setText(null)}>Cancel</Button></div>
     </li>
   )
@@ -127,8 +132,8 @@ function Rule({ note, life, who, act, busy, roomId }: Row & { note: RoomNote; li
       <small>{[givenTo(life, who), lastMattered(life, who)].filter((x) => x !== '').join(' ')}</small>
       {life.idle && <div className="memory__idle"><span>Nobody has needed this for a month. Is it still a rule?</span><Button disabled={busy} onClick={() => { void act({ kind: 'keep', roomId, noteId: note.id }, 'It stays.') }}>It stays</Button><Button disabled={busy} onClick={remove}>Remove it</Button></div>}
       <div className="memory__acts">
-        <Button look="quiet" disabled={busy} onClick={() => setText(note.text)}>Change</Button>
-        <Button look="quiet" disabled={busy} onClick={() => { void act({ kind: 'share', roomId, noteId: note.id, on: note.everywhere !== true }, note.everywhere === true ? 'Only this room has it now.' : 'Every room has it now.') }}>{note.everywhere === true ? 'Only for this room' : 'For every room too'}</Button>
+        <Button look="quiet" disabled={busy} onClick={() => { from.current = note.text; setText(note.text) }}>Change</Button>
+        <Button look="quiet" disabled={busy} onClick={(e) => { if (e.detail > 1) return; void act({ kind: 'share', roomId, noteId: note.id, on: note.everywhere !== true }, note.everywhere === true ? 'Only this room has it now.' : 'Every room has it now.') }}>{note.everywhere === true ? 'Only for this room' : 'For every room too'}</Button>
         {!life.idle && <Button look="quiet" disabled={busy} onClick={remove}>Remove</Button>}
         {note.everywhere === true && <small>Every room has it.</small>}
       </div>

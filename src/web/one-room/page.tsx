@@ -74,6 +74,8 @@ if (scene === 'learned') {
 if (scene === 'stopped') rooms = [{ ...rooms[0]!, stopped: clock }]
 let stored = rooms
 const client = createRoomsClient({ list: async () => structuredClone(stored), save: async (_w, save) => { const a = saveRooms(stored, save); if (a.kind === 'saved') stored = a.rooms; return a } }, 'web')
+/** Somebody else changes the room while you look at it: another window, or the lead. */
+Object.assign(window, { elsewhere: async (act: RoomAct): Promise<boolean> => (await client.change((rs) => makeMove(rs, act, { id: crypto.randomUUID(), at: Date.now(), by: 'you' }))).ok })
 
 const DOING: ContentBlock[][] = [
   [{ type: 'text', text: 'Writing down what should happen when there is nothing to export.' }],

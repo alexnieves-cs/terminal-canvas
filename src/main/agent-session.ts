@@ -683,12 +683,14 @@ export class AgentSessionManager {
    */
   interrupt(id: string): boolean {
     const session = this.sessions.get(id)
-    if (session === undefined || session.inFlight || !waitsForRoom(session)) return this.cut(id)
+    if (session === undefined || session.inFlight || session.withYou !== undefined || !waitsForRoom(session)) return this.cut(id)
+    // M97. An automatic run that waited is over, as it is when its turn is stopped.
+    this.resolveAuto(session, 'stopped')
     // M1122. What a person changed in its folder stays true, and is heard when it next runs.
     const dropped = session.queue.filter((q) => q.news === undefined)
     session.queue = session.queue.filter((q) => q.news !== undefined).map((q) => ({ ...q, reason: 'in-flight' }))
     this.markUndelivered(session, dropped, NOT_DELIVERED_STOPPED)
-    this.emit({ id, type: 'queue-dropped', count: dropped.length })
+    if (dropped.length > 0) this.emit({ id, type: 'queue-dropped', count: dropped.length })
     this.emitQueue(session)
     return true
   }
@@ -849,8 +851,7 @@ export class AgentSessionManager {
         this.emitQueue(session)
       }
       // Past the canvas's budget it waits, like everything else.
-      if (this.crossing() === null) this.serveIfIdle(session)
-      else if (session.queue[0] !== undefined) session.queue[0].reason = 'concurrency'
+      this.serveIfIdle(session)
       return { changed, told: note === null ? false : session.queue.some((q) => q.news !== undefined) ? 'later' : true, waited }
     })()
     return taken.giving
@@ -892,8 +893,8 @@ export class AgentSessionManager {
 
   private serveIfIdle(session: Session): void {
     if (session.inFlight || (BACKENDS[session.backend].oneProcessPerTurn && session.proc !== undefined)) return
-    // M1243. Handed back, or let go by its cap, while others fill the places: it waits like anybody else.
-    if (this.full()) {
+    // M1243. Handed back, or let go by its cap, while others fill the places or the budget is spent: it waits like anybody else.
+    if (this.full() || this.crossing() !== null) {
       if (session.queue[0] !== undefined && session.queue[0].reason !== 'concurrency') { session.queue[0].reason = 'concurrency'; this.emitQueue(session) }
       return
     }
@@ -1359,13 +1360,18 @@ export class AgentSessionManager {
       case 'ignored':
         session.counters.ignored += 1
         return
-      case 'rate-limit':
+      case 'rate-limit': {
         // Canvas-wide, not per session: the last event from any conversation
         // is the account's truth for the gauge and the window budget.
         this.rateLimitState = foldRateLimit(this.rateLimitState, event, this.now())
         this.emit({ id, ...event })
+        const stopped = this.budgetStopped
         this.enforceBudget()
+        // M1243. The window began anew: whoever waited through it goes on. Only here, where no agent is between ending a
+        // turn and taking its own next message: then two would begin for one place.
+        if (stopped && !this.budgetStopped) this.serveWaiting()
         return
+      }
       case 'unknown':
         session.counters.unknown += 1
         this.emit({ id, ...event })
@@ -1737,7 +1743,9 @@ export class AgentSessionManager {
       else this.holdAtSend(session)
       this.meterChanged(session)
     }
-    // M1243. More may work at once now, or more may be spent: whoever waited for that begins.
+    // M1243. More may work at once now, or more may be spent: whoever waited for that begins, and the next time the
+    // budget is reached is a new one, which stops them again.
+    if (this.crossing() === null) this.budgetStopped = false
     this.serveWaiting()
   }
 
@@ -1800,13 +1808,7 @@ export class AgentSessionManager {
    */
   private enforceBudget(): void {
     const crossing = this.crossing()
-    if (crossing === null) {
-      const again = this.budgetStopped
-      this.budgetStopped = false
-      // M1243. The window began anew, or more is allowed: whoever waited through it goes on.
-      if (again) this.serveWaiting()
-      return
-    }
+    if (crossing === null) { this.budgetStopped = false; return }
     if (this.budgetStopped) return
     this.budgetStopped = true
     let interrupted = 0

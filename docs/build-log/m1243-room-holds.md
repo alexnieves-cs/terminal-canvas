@@ -15,6 +15,10 @@ would stop the one at work and so start the next. A room takes it as a stop: it 
 After a panel is closed the next one begins a third of a second later: the panels of a workspace are closed one by one, and
 none of them may begin in between. An agent you hand back waits as well when others fill the places.
 
+Nobody is served in the middle of another agent's turn end, where that agent is about to take its own next message: with
+the budget raised and more than one waiting, two began for one place (28 of 300 random runs). And once you raise the
+budget, reaching it again stops everybody again. It did so only the first time.
+
 A limit: when a usage window starts anew, the app hears of it from the next agent that works, not from the clock.
 
 ## A clashed file that was renamed

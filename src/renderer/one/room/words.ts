@@ -150,13 +150,23 @@ function keptIn(said: unknown): boolean | null | undefined {
   return word === undefined ? undefined : ['true', 'yes', 'kept'].includes(word) ? true : ['false', 'no', 'broken'].includes(word) ? false : ['', 'n/a', 'na', 'none', 'null', 'not applicable', 'does not apply'].includes(word) ? null : undefined
 }
 
-const BROKEN = /brok|violat|fail|wrong/i
+const BROKEN = /brok|violat|fail|wrong|breach|unkept|not[ _-]?(?:kept|met|followed)/i
 /** A mark in words of its own: "broken": true, or a list of what was broken. One that says no, or lists nothing, is none. */
 const saysBroken = (key: string, value: unknown): boolean =>
   BROKEN.test(key) && value !== false && value !== null && value !== 0 && !(Array.isArray(value) && value.length === 0) && !(typeof value === 'string' && ['', '0', 'no', 'none', 'nothing', 'false', 'n/a'].includes(value.trim().toLowerCase().replace(/[.!]$/, '')))
 
-/** Beside "kept": true. The mark may be in the value as well: "status": "broken", "followed": false. */
-const deniesKept = (key: string, value: unknown): boolean => saysBroken(key, value) || (value === false && /\b(?:ok|okay|pass|passes|passed|held|holds|followed|respected|met|honou?red)\b/i.test(key)) || (typeof value === 'string' && /^\W*(?:not (?:kept|followed|met|ok)|broken|violat\w*|fail(?:s|ed)?)\b/i.test(value))
+/** Beside "kept": true. The mark may be in the value as well: "status": "was broken", "followed": false, "ok": "no". */
+const deniesKept = (key: string, value: unknown): boolean => {
+  if (BROKEN.test(key)) return saysBroken(key, value)
+  // No problem, or a rule that does not apply, is not a no to having kept it.
+  if (value === false || (typeof value === 'string' && /^\W*(?:no|false)\W*$/i.test(value))) return !/appl|relev|issue|problem|concern|exception/i.test(key)
+  return typeof value === 'string' && (/\bnot (?:kept|followed|met|ok|respected)\b/i.test(value) || /^\W*(?:(?:it|is|was) )*(?:broken|violat\w*|fail(?:s|ed)?)\b/i.test(value))
+}
+/** Beside "rules": a rule that is named under a mark of its own, or anything said of rules that is not plainly nothing. */
+const aboutRules = (key: string, value: unknown): boolean =>
+  (/\br-[0-9a-z]{7}\b/i.test(JSON.stringify(value) ?? '') && (BROKEN.test(key) || /issue|problem|concern/i.test(key)))
+  || (/rule/i.test(key) && (BROKEN.test(key) ? saysBroken(key, value)
+    : value !== null && typeof value !== 'boolean' && typeof value !== 'number' && !(Array.isArray(value) && value.length === 0) && !(typeof value === 'string' && /^\W*(?:$|n\/a|none\b|no rules?\b|nothing\b|not applicable)/i.test(value))))
 
 /**
  * What a form says of the room's rules. Agents write it in many ways, and only one kind of doubt matters: that a rule may
@@ -197,7 +207,7 @@ function placedIn(text: string, stage: 'breaking' | 'reading'): Placed | null {
     const findings = (Array.isArray(v.findings) ? v.findings : typeof v.findings === 'string' ? [v.findings] : []).filter((f): f is string => typeof f === 'string' && f.trim() !== '')
     const said = rulesIn(end.slice(at), v.rules), rules = said.rules
     // Under a name of its own ("broken_rules", "Rules") it is said all the same.
-    const unsure = said.unsure || Object.entries(v).some(([k, x]) => k !== 'verdict' && k !== 'findings' && k !== 'rules' && /rule/i.test(k) && (BROKEN.test(k) ? saysBroken(k, x) : x !== null && x !== true && !(typeof x === 'number' && x > 0) && !(Array.isArray(x) && x.length === 0)))
+    const unsure = said.unsure || Object.entries(v).some(([k, x]) => k !== 'verdict' && k !== 'findings' && k !== 'rules' && aboutRules(k, x))
     // A rule it says is broken says how it breaks.
     return v.verdict === w.bad && findings.length === 0 && rules.every((r) => r.kept) && !unsure ? null : { good: v.verdict === w.good, findings, rules, unsure, at, whole: Object.keys(v).every((k) => k === 'verdict' || k === 'findings' || k === 'rules') && !unsure && (v.findings === undefined || typeof v.findings === 'string' || (Array.isArray(v.findings) && v.findings.length === findings.length)) }
   }

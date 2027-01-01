@@ -70,6 +70,18 @@ check('one-room.limits.5 whoever has waited longest is next, closing one that wo
   manager.dispose('b'); await sleep(20); manager.dispose('c'); manager.disposeAll(); await sleep(400)
   return { pass: one === 'a,b' && began.join() === 'a,b' && at.began === 2, one, began }
 })
+check('one-room.limits.12 once the budget was reached and raised, no more begin than may, and reaching it again stops them again', async () => {
+  const limits = { maxConcurrent: 1, budgetUsd: 1 }, { manager, send, done, at } = keeper(limits, 1.2), began = []
+  for (const [p, words] of [['a', 'a'], ['b', 'b1'], ['c', 'c'], ['b', 'b2'], ['b', 'b3']]) { send(p, words, () => began.push(words)); await sleep(3) }
+  done('a'); await sleep(5); const spent = began.join()
+  limits.budgetUsd = 3; manager.capsChanged(); const raised = began.join()
+  done('b'); await sleep(5); const after = [began.length, at.now]
+  limits.maxConcurrent = 0; limits.budgetUsd = 3.5; manager.capsChanged(); await sleep(5)
+  const busy = at.now, stops = []
+  manager.cut = (id) => { stops.push(id); return true }
+  done(began[2] === 'c' ? 'c' : 'b'); await sleep(5)
+  return { pass: spent === 'a' && raised === 'a,b1' && after[0] === 3 && at.most <= 2 && busy === 2 && stops.length === 1, spent, raised, after, began, busy, stops, most: at.most }
+})
 check('one-room.limits.11 an engine that cannot be asked to stop, ended by a limit, was stopped by that limit and did not fail', () => {
   const turns = [{ id: 'u', role: 'user', at: 1, blocks: [{ type: 'text', text: 'Build this.\n\nHandover item/7.' }] }]
   const read = (reason, meter) => M.goingOf({ snapshot: { status: 'exited', queued: 0, pending: [], ...(meter === undefined ? {} : { meter }) }, turns, lastTurn: { kind: 'aborted', reason, at: 2 } }, 'Handover item/7.', false, undefined)

@@ -65,6 +65,16 @@ app.whenReady().then(async () => {
   await press('For every room too'); await until(`document.querySelector('.z8-sheet').innerText.includes('Only for this room')`, 'it to be lent')
   ok('one-memory.sheet.6 what an agent wrote down becomes a rule only by your press, and one rule can be lent to every room', note.rules.length === 3 && note.notes, note)
 
+  const back = async (clicks) => { const at = await js(`const b = [...document.querySelectorAll('.z8-sheet button')].find((x) => x.textContent === 'Only for this room'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + 8, y: r.y + r.height / 2 }`); for (let n = 1; n <= clicks; n += 1) for (const type of ['mousePressed', 'mouseReleased']) await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: n }); await sleep(250) }
+  await back(2)
+  const lent = await js(`return [...document.querySelectorAll('.z8-sheet button')].filter((x) => x.textContent === 'Only for this room').length`)
+  await press('Change'); await until(`document.querySelector('section[aria-label="Rules"] li textarea')`, 'the field'); await write('Mine.')
+  await js(`return window.elsewhere({ kind: 'learn', roomId: 'web', noteId: 'n0', text: 'Theirs.' })`); await sleep(150)
+  const changed = (await text()).includes('It was changed while you were writing. It says now: Theirs.')
+  await js(`return window.elsewhere({ kind: 'forget', roomId: 'web', noteId: 'n0' })`); await sleep(200)
+  const removed = await js(`return document.querySelector('.memory__problem')?.textContent ?? null`)
+  ok('one-memory.sheet.10 two clicks are one, and a rule that is changed or removed elsewhere while you write says so and gives your words back', lent === 0 && changed && removed !== null && removed.endsWith('You had written: Mine.'), { lent, changed, removed })
+
   await escape(); await sleep(150)
   ok('one-memory.sheet.7 Escape closes it and the keyboard is back where it was', (await has()) === 'the lines', await has())
 
