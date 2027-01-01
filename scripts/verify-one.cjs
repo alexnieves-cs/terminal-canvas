@@ -19,11 +19,15 @@ ok('one.lazy.1 nothing in the current app imports the new window except through 
 const src = readFileSync(join(ROOT, 'src/renderer/one/contract.ts'), 'utf8')
 const mod = { exports: {} }
 new Function('module', 'exports', transformSync(src, { loader: 'ts', format: 'cjs' }).code)(mod, mod.exports)
-const { outOf } = mod.exports
+const { outOf, roomWith } = mod.exports
 const room = { level: 'room', roomId: 'r' }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 ok('one.out.1 a screen and a proof step out to their own room, and a room to the floor',
   same(outOf({ level: 'screen', roomId: 'r', panelId: 'p' }), room) && same(outOf({ level: 'proof', roomId: 'r', itemId: 'i' }), room) && same(outOf(room), { level: 'floor' }) && same(outOf({ level: 'floor' }), { level: 'floor' }))
+
+const rooms = [{ id: 'a', team: [{ agentId: 't:ann' }, { agentId: 'p:c1' }] }, { id: 'b', team: [{ agentId: 't:bob', panelId: 'c2' }], yours: ['mine'] }]
+ok('one.show.1 a panel shown from outside is found in its room, as an agent there or as a terminal the person keeps there',
+  ['c1', 'c2', 'mine', 'nowhere'].map((id) => roomWith(rooms, id)?.id).join() === 'a,b,b,')
 
 const frame = readFileSync(join(ROOT, 'src/renderer/one/OneZoom.tsx'), 'utf8'), extras = readFileSync(join(ROOT, 'src/renderer/one/extras.tsx'), 'utf8')
 ok('one.depth.1 the control for how much you see is mounted, and every level in a room says which room it is, without which it never shows',

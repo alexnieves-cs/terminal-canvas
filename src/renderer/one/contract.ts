@@ -81,3 +81,7 @@ export interface ScreenProps {
   live: boolean
 }
 export type ScreenView = ComponentType<ScreenProps>
+
+/** M1403. The room a panel stands in: an agent of its team, or a terminal the person keeps there. */
+export const roomWith = <R extends { team: readonly { agentId: string; panelId?: string }[]; yours?: readonly string[] }>(rooms: readonly R[], panelId: string): R | undefined =>
+  rooms.find((r) => r.team.some((s) => s.panelId === panelId || s.agentId === `p:${panelId}`) || r.yours?.includes(panelId) === true)

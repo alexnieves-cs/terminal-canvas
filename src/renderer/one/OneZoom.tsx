@@ -5,7 +5,7 @@ import './one.css'
 import type { OneCommand } from '@shared/ipc-contract'
 import { cover } from '@renderer/covered'
 import { roomsClient } from '@renderer/rooms/rooms-client'
-import type { OneEngine, PartProps, Place } from './contract'
+import { roomWith, type OneEngine, type PartProps, type Place } from './contract'
 import type { FloorPlan } from './camera/levels'
 import { ZoomStage, type ZoomHandle } from './camera/ZoomStage'
 import { keyMeans } from './camera/gestures'
@@ -135,11 +135,11 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
       const show = (): void => {
         if (mine !== asked.current) return
         const all = client.get()
-        const room = all?.find((r) => r.team.some((s) => s.panelId === id || s.agentId === `p:${id}`))
+        const room = roomWith(all ?? [], id)
         if (room !== undefined) setPlace({ level: 'screen', roomId: room.id, panelId: id })
         // Null is "not read", which is not "in no room". And only this workspace's rooms are held.
         else if (all == null) say('The rooms could not be read, so that agent was not found.')
-        else if (panelsRef.current.some((p) => p.rect.id === id)) say('That agent is not in a room. It is in the current app.')
+        else if (panelsRef.current.some((p) => p.rect.id === id)) say('That is not in a room. It is in the current app.')
         else say('That agent is not in this workspace.')
       }
       if (client.get() === null) client.load().then(show, show)
