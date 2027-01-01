@@ -169,8 +169,14 @@ export function createScrollbackLog(o: {
           let i = 0
           while (i < buf.length && (buf[i]! & 0xc0) === 0x80) i += 1
           // M1401. Nor half a key: the word it starts in goes, where there is another.
-          const next = buf.findIndex((b, k) => k >= i && b <= 0x20)
-          buf = buf.subarray(next === -1 ? i : next)
+          // Any code may be inside the word: grep puts two at each end of what it found. So it ends at a blank. Where
+          // there is none, cursor moves stand for them: then any code but a colour or a title ends it.
+          const rest = buf.toString('latin1', i)
+          // eslint-disable-next-line no-control-regex
+          let word = /^(?:[^ \t\r\x1b]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[ -/]*[0-~])*/.exec(rest)![0].length
+          // eslint-disable-next-line no-control-regex
+          if (word === rest.length) word = /^(?:[^ \t\r\x1b]|\x1b\[[\d;:]*m|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))*/.exec(rest)![0].length
+          buf = buf.subarray(i + word < buf.length ? i + word : i)
         }
       }
       const text = stripAnsi(buf.toString('utf8'))

@@ -44,7 +44,8 @@ const mountedIn = new Map<string, Set<HTMLElement>>()
 const halts = new Map<HTMLElement, () => void>()
 const watching = new Set<() => void>()
 export const onDepthsHere = (l: () => void): (() => void) => { watching.add(l); return () => { watching.delete(l) } }
-export const depthsHere = (room: string): number => mountedIn.get(room)?.size ?? 0
+/** Is there one where the person is? The room stays mounted behind a screen of it, inert, and what is in it is not in view. */
+export const depthsHere = (room: string): boolean => [...mountedIn.get(room) ?? []].some((el) => el.closest('[inert]') === null)
 const changed = (): void => { for (const l of [...watching]) l() }
 
 /**
