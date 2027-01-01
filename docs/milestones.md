@@ -654,9 +654,13 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
 | M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
 | M1292 | With no agent installed, one press opens a practice room with scripted agents. [Log](build-log/m1292-a-practice-room-in-the-app.md). | ✅ done |
+| M1293 | The first room says one line at each new thing, and draws your name with the change you accepted. [Log](build-log/m1293-one-line-at-each-first-meeting.md). | ✅ done |
+| M1294 | The first change, timed with a real agent: under three minutes in the middle of five runs. [Log](build-log/m1294-the-first-change-timed.md). | ✅ done |
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
 | M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
+| M1302 | Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. [Log](build-log/m1302-bringing-your-work-along.md). | ✅ done |
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
+| M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)

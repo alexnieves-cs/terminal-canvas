@@ -222,7 +222,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   return {
     view,
     act: (a) => {
-      const no = (): PhoneResult => ({ ok: false, reason: 'This is part of the new window, which is off.', view: view() })
+      const no = (): PhoneResult => ({ ok: false, reason: 'This is part of the new window in the Mac app, and that is not on here.', view: view() })
       if (!deps.allowed()) return Promise.resolve(no())
       // What takes something away is done now, not after whatever is still being waited for.
       if (a.act === 'turn-off') { held = true; void door.close() }
