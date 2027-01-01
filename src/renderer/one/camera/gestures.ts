@@ -25,6 +25,22 @@ export function wheelMeans(e: Wheel, over: { scrolls: boolean; tall: boolean }):
   return { do: 'zoom', factor: Math.exp(-Math.max(-120, Math.min(120, dy)) * WHEEL) }
 }
 
+/**
+ * M1490. A scroll does not go on as a zoom in the place you went to meanwhile. A trackpad goes on sending for a second
+ * after the fingers are gone, and by then a room may have been pressed: the rest of the floor's scroll reached the camera
+ * in the flight into that room, and turned it round. So what began as a scroll in one place neither zooms nor slides in
+ * another, until a pause as long as `gap`. In the place where it began nothing is held back: a swipe straight after a
+ * scroll is meant. Says whether this event is to be dropped.
+ */
+export function wheelRun(gap: number): (at: number, scrolls: boolean, place: string) => boolean {
+  let last = -Infinity, began = false, where = ''
+  return (at, scrolls, place) => {
+    if (at - last > gap || place === where) { began = scrolls; where = place }
+    last = at
+    return began && !scrolls
+  }
+}
+
 /** A press that may become a drag of the ground: not on a control, on text to select, or in a terminal. */
 const NOT_GROUND = 'button, a, input, textarea, select, summary, label, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="separator"], .xterm, webview, p, li, h1, h2, h3, h4, pre, code, [data-no-pan]'
 

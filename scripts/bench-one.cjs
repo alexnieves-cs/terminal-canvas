@@ -22,6 +22,9 @@
      pinch    the same with a pinch, a room further: floor, room, screen and back
      fly      a press goes in, a key goes out: floor, room, screen, room, floor
 
+   FIRST DRAWING (M1491). A room nobody pointed at is not in the page. Before the phases it is pressed a few times from
+   nothing, and the press is timed: what React does, then styles and layout, then the time to the frame after it.
+
    THE NUMBERS are animation-frame deltas pooled over the runs. A movement counts
    only the frames in which the camera moves (`data-moving`): its pauses are rest,
    and would hide it. One that did not get where it goes is said, and the job is red. LIMIT_MS is not
@@ -144,6 +147,26 @@ const DRIVE = `window.__bench = (() => {
     pan: async () => { for (const d of [1, -1]) { const here = q('.one-layer[data-here]'); await push(here, 24, { deltaX: d * 40 }); await settled() } if (level() !== 'room') await toRoom() }
   }
   return {
+    /* A press on a room that is not in the page, in milliseconds. */
+    first: async (times) => {
+      const all = []
+      for (let i = 0; i < times; i += 1) {
+        await toFloor()
+        // A card that has the keyboard has its room made ready. It is let go of after four seconds.
+        document.activeElement?.blur(); card().dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }))
+        const end = performance.now() + 9000
+        while (q('.one-layer[data-one-level="room"]') !== null) { if (performance.now() > end) return { all, failed: 'the room never left the page' }; await sleep(50) }
+        await sleep(300); await raf()
+        const t0 = performance.now(); card().click(); await Promise.resolve(); await Promise.resolve()
+        const layer = q('.one-layer[data-one-level="room"]'), t1 = performance.now()
+        if (layer === null) return { all, failed: 'the press was not answered at once' }
+        layer.getBoundingClientRect(); layer.offsetHeight
+        const t2 = performance.now(); await raf(); await raf()
+        all.push({ react: t1 - t0, layout: t2 - t1, frame: performance.now() - t2, things: layer.querySelectorAll('*').length })
+        await rest('room')
+      }
+      return { all, failed: null }
+    },
     start: async (phase, id) => { if (phase === 'room' || phase === 'pan') await toRoom(); else if (phase === 'screen' || phase === 'terminal') await toScreen(id); else await toFloor(); await sleep(600); return level() },
     /* Frame deltas for ms, while the phase's movement repeats. */
     run: async (phase, ms, id) => {
@@ -241,6 +264,10 @@ async function runOnce(tree, f, index) {
     const idOf = { screen: chats[0], terminal: terminals[0], pinch: chats[0], fly: chats[1] ?? chats[0] }
     const go = (p, ms) => app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)}).then(() => window.__bench.run('${p}', ${ms}, ${JSON.stringify(idOf[p] ?? null)}))`)
     say(`${terminals.length} terminals and ${chats.length} chats at work (gpu: ${gpu})`)
+    at = 'a first drawing'
+    out.first = await app.js(`window.__bench.first(6)`)
+    if (out.first.failed !== null) { console.log(`FAILED ${tree.label} first drawing: ${out.first.failed}`); if (tree.label !== 'before') process.exitCode = 1 }
+    say(`a room drawn from nothing, React/styles and layout/to the frame after it: ${out.first.all.map((x) => [x.react, x.layout, x.frame].map(Math.round).join('/')).join(', ')} ms, ${out.first.all[0]?.things} things in it`)
     for (const p of f.only) {
       at = p
       // Once through first, kept out of the numbers.
@@ -296,6 +323,10 @@ async function runOnce(tree, f, index) {
     const row = { ...s, over: round(100 * dts.filter((d) => d > LIMIT_MS).length / dts.length), worst: dts.filter((d) => d > WORST_MS).length, p95ByRun: mine.map((r) => stats(r.dts).p95), canvasPerS: round(mine.reduce((a, r) => a + (r.canvas ?? 0), 0) / mine.reduce((a, r) => a + r.took / 1000, 0)), hidden: mine.some((r) => r.hidden), levels: [...new Set(mine.flatMap((r) => r.levels))] }
     ;(summary[t.label] ??= {})[p] = row
     console.log([p, t.label, s.frames, s.p50, s.p95, row.p95ByRun.join(' '), s.max, row.over, row.worst, row.canvasPerS].map((x, i) => String(x).padEnd(i === 5 ? 26 : 10)).join('') + (row.hidden ? ' WINDOW HIDDEN: these time a throttle' : ''))
+  }
+  for (const t of trees) {
+    const all = runs.filter((r) => r.tree === t.label).flatMap((r) => r.first?.all ?? []), mid = (of) => { const a = all.map(of).sort((x, y) => x - y); return a.length === 0 ? '-' : a[a.length >> 1].toFixed(1) }
+    console.log(`first drawing ${t.label}: ${all.length} presses, medians: React ${mid((x) => x.react)}, styles and layout ${mid((x) => x.layout)}, all, to the start of the frame after the one that shows it ${mid((x) => x.react + x.layout + x.frame)} ms`)
   }
   for (const t of trees) console.log(`memory ${t.label}: ${runs.filter((r) => r.tree === t.label).map((r) => r.memoryMb ?? 'stuck').join(', ')} MB`)
   for (const t of trees) for (const p of f.only) {

@@ -113,6 +113,11 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.hand.1 a pinch zooms even over something that scrolls, and a wheel there scrolls', w({ deltaY: -5, ctrlKey: true }, { scrolls: true }).factor > 1 && w({ deltaY: -5 }, { scrolls: true }).do === 'leave' && w({ deltaY: -5 }).factor > 1 && w({ deltaY: 5 }).factor < 1)
   ok('one-floor.hand.2 a mouse that counts in lines is not sixteen times slower', w({ deltaY: -3, deltaMode: 1 }).factor === w({ deltaY: -48 }).factor)
   ok('one-floor.hand.3 sideways slides, and a floor taller than the window scrolls instead of zooming', w({ deltaX: 40, deltaY: 3 }).do === 'pan' && w({ deltaY: 40 }, { tall: true }).dy === -40)
+  const run = (...events) => { const drop = G.wheelRun(170); return events.map(([at, scrolls, place]) => drop(at, scrolls, place) ? 'x' : '-').join('') }
+  ok('one-floor.hands.run a scroll that goes on in another place is dropped until a pause, and a zoom that goes on there is not',
+    run([0, true, 'floor'], [16, true, 'floor'], [32, false, 'room'], [150, false, 'room'], [300, false, 'room'], [480, false, 'room']) === '--xxx-'
+    && run([0, false, 'floor'], [16, false, 'room'], [32, true, 'room'], [48, false, 'room']) === '----')
+  ok('one-floor.hands.run.2 in the place where the scroll began a swipe or a zoom straight after it is done, and goes on into the next place', run([0, true, 'room'], [16, false, 'room'], [32, false, 'room'], [48, false, 'next']) === '----')
   const k = (key, more = {}, typing = false) => G.keyMeans({ key, metaKey: false, ctrlKey: false, altKey: false, ...more }, typing)
   ok('one-floor.hand.4 in a field + is text and ⌘+ is the camera; Escape always goes out', k('+') === 'in' && k('+', {}, true) === null && k('=', { metaKey: true }, true) === 'in' && k('Escape', {}, true) === 'out' && k('0') === null && k('0', { metaKey: true }) === 'floor' && k('+', { altKey: true }) === null)
 }

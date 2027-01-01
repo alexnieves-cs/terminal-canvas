@@ -10,10 +10,25 @@
 - M1276: `verify:one-speed-cost` goes red when a part of the new window gets dearer, and names its lane.
 - M1278: the floor and the lead's line count one list of what waits for you.
 - M1279: the levels beside you stay drawn. On the Mac runner a pinch went from 100 to 43 ms for 95 of 100 frames, a flight from 83 to 50.
+- M1490: a room pressed while the floor still coasts is opened, and a flicked list that coasts on after Escape no longer zooms the floor.
+- M1491: a measure of a room's first drawing. Nothing was gained by taking layouts out of it, so it stays as it is.
+
+**What is measured, and on what**
+- All of it on GitHub's Mac runner, a virtual M1 with a virtual graphics card, 15 terminals and 15 chats, scripted input.
+  Numbers compare only inside one run: the same code gives 18 to 50 ms for 95 of 100 frames on different days.
+- At rest: the floor and a terminal under 20 ms, a full room 33. An empty window there is 33 too, so the runner cannot show better.
+- Moving: a pinch 43 ms, a flight 50, a slide 50 in run 53116326625. The goal (20, none over 50) is missed. In the quieter run
+  53122344300 a flight took 19 on dev, with 4 of 591 frames over 50.
+- A room's first drawing: React and its layout take 18.5 ms of the press. It is 43 ms to the start of the frame after the one that shows it.
+
+**What only a real Mac can say**
+- Whether a movement meets the goal. What is left is mostly pixels made by the graphics process, and the runner's is not a real one.
+- Whether a full room at rest does, for the same reason.
+- How a trackpad coasts: the scroll in the checks is a script's. Flick a long floor, press a room at once; flick a list, press Escape.
+- Whether scrolling a list with a hand that wobbles sideways throws you out of the room. Made-up events do, on dev too (log of M1490).
 
 **Next**
-- Movement still misses the goal (20 ms for 95 of 100, none over 50). What is left is a room's first render, and tiles the graphics process makes. At rest the floor and a terminal meet it on a quiet Mac, a screen in most runs, a full room not (33 ms, as an empty window there).
-- A flicked list that coasts on after a flight has landed still zooms. Plain wheel events could wait for a short gap after a landing.
+- Nothing in this lane until somebody has tried it on a real Mac.
 
 **Blocked**
 - Nothing.

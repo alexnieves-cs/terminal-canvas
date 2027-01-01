@@ -3,7 +3,7 @@ import { createCamera } from '@renderer/canvas/camera'
 import { panBy, zoomAt, type Point, type ScreenRect, type Size, type Viewport } from '@renderer/canvas/viewport'
 import { Ground, isStill, useStill, type GroundHandle, type GroundLight } from '@renderer/eight'
 import type { Place } from '../contract'
-import { maySlide, scrollsUnder, wheelMeans } from './gestures'
+import { maySlide, scrollsUnder, wheelMeans, wheelRun } from './gestures'
 import {
   boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
@@ -414,20 +414,20 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       return { x: e.clientX - corner.x, y: e.clientY - corner.y }
     }
     const layerNow = (): Element | null => layers.current.get(keyOf(now.current.place)) ?? null
+    const dropped = wheelRun(REST_MS)
     const onWheel = (e: WheelEvent): void => {
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
-      const means = wheelMeans(e, {
-        // What a push set out to do it goes on doing, whatever comes under the pointer. A flight is asked about: a list that was
-        // flicked before Escape still coasts, and as a zoom that turned the flight round, back into the room.
-        scrolls: !e.ctrlKey && !e.metaKey && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
-        tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
-      })
+      const chord = e.ctrlKey || e.metaKey, tall = here.level === 'floor' && hand.current === null && f.height > s.height + 1
+      // What a push set out to do it goes on doing, whatever comes under the pointer.
+      const scrolls = !chord && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX))
+      const means = wheelMeans(e, { scrolls, tall: tall && flying.current === null })
+      const drop = !chord && dropped(e.timeStamp, scrolls || tall, keyOf(here))
       if (means.do === 'leave') return
       // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
       e.preventDefault(); e.stopPropagation()
       // Scrolling on as a tall floor comes back is meant to scroll it. Read as a zoom it opened a room.
-      if (here.level === 'floor' && hand.current === null && flying.current !== null && f.height > s.height + 1 && !e.ctrlKey && !e.metaKey) return
+      if (drop || (!chord && tall && flying.current !== null)) return
       if (means.do === 'zoom') { zoomBy(at(e), means.factor); return }
       if (here.level === 'floor' && hand.current === null && flying.current === null) { camera.move((v) => floorHome(panBy(v, 0, means.dy), f, s)); return }
       slide(means.dx, means.dy)
