@@ -217,6 +217,7 @@ const bridge: CanvasBridge = {
   one: {
     onCommand: (listener) => subscribe<OneCommand>(IPC_EVENTS.ONE_COMMAND, listener)
   },
+  voice: { model: (act) => ipcRenderer.invoke(IPC.VOICE_MODEL, act) },
   // M1260. The menu bar panel's asks, answered by the window that holds the rooms.
   quick: {
     news: (news) => ipcRenderer.invoke(IPC.QUICK_VIEW, news),

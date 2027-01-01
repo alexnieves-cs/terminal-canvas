@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-import { Button, Chip } from '@renderer/eight'
+import { useEffect, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { Button, Chip, IconButton } from '@renderer/eight'
+import { VoiceGlyph } from '@renderer/eight/glyphs'
 import { riskWords } from '@shared/approval-risk'
 import { QUICK_BACK_MAX, type QuickAct, type QuickLook, type QuickTold } from '@shared/voice'
+import type { TalkStage } from './use-talk'
 
 /**
  * M1261. ONE THING THAT WAITS, READ IN THE PANEL, with its answer under it.
@@ -21,6 +23,9 @@ export interface LookProps {
   onWords: (words: string | undefined) => void
   onAnswer: (act: QuickAct, words?: string) => void
   onOpen: () => void
+  /** M1262. Its own microphone: the words go into this sentence. */
+  speak: { label: string; onPointerDown: (e: PointerEvent<HTMLButtonElement>) => void; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
+  talking: TalkStage
 }
 
 /** The last of them say where it stands. All of it is in the app. */
@@ -29,7 +34,7 @@ const FILES = 4
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 const RAN: Record<string, string> = { passed: 'passed', failed: 'failed', running: 'still running', 'not-run': 'not run', stale: 'on an earlier version' }
 
-export function Look({ look: { short: s }, sending, stale, words, onWords, onAnswer, onOpen }: LookProps): JSX.Element {
+export function Look({ look: { short: s }, sending, stale, words, onWords, onAnswer, onOpen, speak, talking }: LookProps): JSX.Element {
   const [all, setAll] = useState(false)
   const c = s.changed, files = c?.list ?? [], shown = all ? files : files.slice(0, FILES)
   const can = (act: QuickAct): boolean => !stale && s.can.includes(act)
@@ -38,10 +43,10 @@ export function Look({ look: { short: s }, sending, stale, words, onWords, onAns
   // The end of a long command can be the part that matters, and a thin scrollbar says too little about it.
   const [end, setEnd] = useState(false)
   const last = useRef<HTMLDivElement>(null)
-  // On the screen, and not only in its box: the box itself can be below the edge of the window.
+  // On the screen, and not only in its box: the box itself can be below the edge of the window, or under the row of answers that stays there.
   useEffect(() => {
     if (last.current === null) return
-    const seen = new IntersectionObserver((all) => { if (all.some((x) => x.isIntersecting)) setEnd(true) }, { threshold: 0.5 })
+    const seen = new IntersectionObserver((all) => { if (all.some((x) => x.isIntersecting)) setEnd(true) }, { threshold: 0.5, rootMargin: '0px 0px -64px 0px' })
     seen.observe(last.current)
     return () => seen.disconnect()
   }, [])
@@ -55,7 +60,8 @@ export function Look({ look: { short: s }, sending, stale, words, onWords, onAns
   }, [writing])
   // Said aloud when it arrives, and then the arrows scroll it. Only from the button that opened it, never out of a field.
   useEffect(() => { if (!writing && document.activeElement?.getAttribute('aria-expanded') === 'true') proof.current?.focus({ preventScroll: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const notNow = (): void => { setWriting(false); if (words === '') onWords(undefined) }
+  // The field goes away with the keyboard in it, and on nothing at all no key is heard.
+  const notNow = (): void => { proof.current?.focus({ preventScroll: true }); setWriting(false); if (words === '') onWords(undefined) }
   const label = (act: QuickAct, word: string, going: string): string => (sending === act ? going : word)
   const keys = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
@@ -100,12 +106,12 @@ export function Look({ look: { short: s }, sending, stale, words, onWords, onAns
       </div>
       {writing && (stale || can('send-back')) ? (
         <div className="quick__back" onKeyDown={keys}>
-          <label htmlFor="quick-back">What should change?</label>
-          <textarea id="quick-back" ref={field} rows={2} value={text} readOnly={sending !== undefined} onChange={(e) => onWords(e.target.value)} />
+          <div className="quick__backhead"><label htmlFor="quick-back">What should change?</label><IconButton {...speak} label={talking === 'open' ? 'Stop listening' : speak.label} on={talking === 'open'} disabled={stale || sending !== undefined}><VoiceGlyph /></IconButton></div>
+          <textarea id="quick-back" ref={field} rows={2} value={text} readOnly={sending !== undefined || talking !== 'off'} onChange={(e) => onWords(e.target.value)} />
           {stale && <p className="quick__not">It has changed since you read it, so this was not sent. Close it and read it again. Your words are kept</p>}
           {text.length > QUICK_BACK_MAX && <p className="quick__not">{`That is ${text.length - QUICK_BACK_MAX} more letters than the room keeps`}</p>}
           <div className="quick__acts">
-            <Button look="main" disabled={stale || text.trim() === '' || text.length > QUICK_BACK_MAX} onClick={() => onAnswer('send-back', text.trim())}>{label('send-back', 'Send it back', 'Sending it back')}</Button>
+            <Button look="main" disabled={stale || talking !== 'off' || text.trim() === '' || text.length > QUICK_BACK_MAX} onClick={() => onAnswer('send-back', text.trim())}>{label('send-back', 'Send it back', 'Sending it back')}</Button>
             <Button disabled={sending !== undefined} onClick={notNow}>Not now</Button>
           </div>
         </div>

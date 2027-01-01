@@ -4,9 +4,11 @@ import { app, BrowserWindow, ipcMain, screen, type IpcMainEvent, type IpcMainInv
 import { IPC, IPC_EVENTS } from '../shared/ipc-contract'
 import { parseQuickAsk, QUICK_ACTS, type QuickAnswer, type QuickAsk, type QuickNews, type QuickPanelState, type QuickToWindow } from '../shared/voice'
 import { PANEL } from '../shared/voice-channels'
+import { VOICE_ACTS, type ListenAnswer } from '../shared/voice-speech'
 import { oneZoomOpen, type OneSettings } from './bootstrap/one-window'
 import { requestFromRendererWith } from './ipc'
 import type { Decide } from './decide'
+import { installVoiceEar } from './voice-ear'
 import { besideTheApp, hidesInstead, panelBox, PANEL_WIDTH } from './voice-place'
 
 /**
@@ -75,9 +77,15 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   const door = deps.decide.for('the menu bar', QUICK_ACTS)
 
   const appWindow = (): BrowserWindow | null => { const w = deps.window(); return w === null || w.isDestroyed() ? null : w }
+  /** macOS is asking whether the microphone may be used, which takes the keyboard. */
+  let asked = false
+  const ear = installVoiceEar({
+    window: () => appWindow(), changed: () => tell(),
+    heard: (h) => { if (panel !== null && !panel.isDestroyed()) panel.webContents.send(PANEL.HEARD, h) }
+  })
   const open = (): boolean => panel !== null && !panel.isDestroyed() && panel.isVisible()
   const read = (): boolean => news?.view != null && news.view.rooms !== null
-  const state = (): QuickPanelState => ({ app: read() ? 'here' : late ? 'stuck' : 'opening', view: news?.view ?? null, stayed })
+  const state = (): QuickPanelState => ({ app: read() ? 'here' : late ? 'stuck' : 'opening', view: news?.view ?? null, stayed, voice: { model: ear.model.state(), aloud: deps.settings.getSetting('voice.aloud') === true } })
   const tell = (): void => { if (panel !== null && !panel.isDestroyed()) panel.webContents.send(PANEL.STATE, state()) }
 
   const toWindow = (wc: WebContents, ask: QuickToWindow, ms = ANSWER_MS): Promise<QuickAnswer> => requestFromRendererWith<QuickAnswer, QuickToWindow>(wc, IPC_EVENTS.QUICK_ASK, ask,
@@ -263,7 +271,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     besideTheApp.add(made)
     // Only the keyboard it had since it was last shown: shown without it, it has none to lose, and a late word about the time before is not about now.
     made.on('focus', () => { keyed = true })
-    made.on('blur', () => { if (!keyed) return; if (made.isVisible()) blurred = Date.now(); hide() })
+    made.on('blur', () => { if (!keyed || asked) return; if (made.isVisible()) blurred = Date.now(); hide() })
     // Made again the next time it is asked for.
     wc.on('render-process-gone', () => { if (!made.isDestroyed()) made.destroy() })
     made.on('closed', () => { if (panel !== made) return; panel = null; watch(); lateness() })
@@ -301,7 +309,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   }
   function hide(): void {
     unsay()
-    if (panel !== null && !panel.isDestroyed() && panel.isVisible()) panel.hide()
+    if (panel !== null && !panel.isDestroyed() && panel.isVisible()) { panel.webContents.send(PANEL.GONE); panel.hide() }
     watch()
     lateness()
   }
@@ -317,6 +325,21 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   ipcMain.handle(PANEL.ASK, (event, asked: unknown): Promise<QuickAnswer> | QuickAnswer => {
     const what = fromPanel(event) ? parseQuickAsk(asked) : null
     return what === null ? { ok: false, reason: 'That could not be read' } : ask(what)
+  })
+  const name = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= 40
+  ipcMain.handle(PANEL.LISTEN, async (event, id: unknown): Promise<ListenAnswer> => {
+    if (!fromPanel(event) || !name(id)) return { ok: false, reason: 'That could not be read' }
+    asked = true
+    try { return await ear.listen(id) } finally { asked = false; if (open() && panel?.isFocused() === false) panel.focus() }
+  })
+  ipcMain.on(PANEL.SOUND, (event, id: unknown, samples: unknown) => { if (fromPanel(event) && open() && name(id) && samples instanceof Float32Array) ear.sound(id, samples) })
+  ipcMain.on(PANEL.DONE, (event, id: unknown) => { if (fromPanel(event) && name(id)) ear.done(id) })
+  ipcMain.on(PANEL.DROP, (event, id: unknown) => { if (fromPanel(event) && name(id)) ear.drop(id) })
+  ipcMain.on(PANEL.VOICE, (event, what: unknown) => {
+    const act = fromPanel(event) ? VOICE_ACTS.find((a) => a === what) : undefined
+    if (act === 'get') void ear.model.get()
+    if (act === 'stop') ear.model.stop()
+    if (act === 'mic') { ear.micSettings(); hide() }
   })
   ipcMain.on(PANEL.CLOSE, (event) => { if (fromPanel(event)) hide() })
   ipcMain.on(PANEL.SIZE, (event, tall: unknown) => { if (fromPanel(event) && typeof tall === 'number' && Number.isFinite(tall) && tall !== height) { height = tall; place() } })

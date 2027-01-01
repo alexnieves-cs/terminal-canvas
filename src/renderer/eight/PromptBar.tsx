@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type JSX, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ClipboardEvent, type DragEvent, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { Button, IconButton } from './controls'
 import { CloseGlyph, FileGlyph, PictureGlyph, PlusGlyph, StopGlyph, VoiceGlyph } from './glyphs'
 import { LeadOrb } from './LeadOrb'
@@ -30,6 +30,8 @@ export interface PromptBarProps {
   leadOpen?: boolean
   /** Absent where the app cannot listen: a microphone that does nothing is worse than none. */
   onSpeak?: () => void
+  /** M1262. For a microphone that is held: its own presses, in place of the click `onSpeak` is. */
+  speak?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'onPointerDown'> & { label: string }
   listening?: boolean
   /** The lead is thinking: the ring quickens. With `onStop`, the button stops it. */
   thinking?: boolean
@@ -59,7 +61,7 @@ const caretOf = (el: HTMLTextAreaElement): number => (el.selectionStart === el.s
 /** The one place you say what you want. Enter sends, Shift and Enter breaks the line. */
 export function PromptBar({
   value, onChange, onSend, placeholder, sendLabel = 'Start', attachments = [], onFiles, onRemoveAttachment, pasteboard, onRefused, onLead, leadOpen,
-  onSpeak, listening = false, thinking = false, onStop, awake = true, onLeave, disabled = false, marks = NO_MARKS, onOpenMark, ref
+  onSpeak, speak, listening = false, thinking = false, onStop, awake = true, onLeave, disabled = false, marks = NO_MARKS, onOpenMark, ref
 }: PromptBarProps): JSX.Element {
   const text = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -200,6 +202,7 @@ export function PromptBar({
       if (files(event)) { event.preventDefault(); event.stopPropagation(); take(event.dataTransfer.files) }
     }
   }
+  const { label: speakLabel, ...speakRest } = speak ?? { label: 'Speak' }
   const orb = <LeadOrb size={56} energy={thinking || listening ? 1 : focused && value !== '' ? 0.35 : 0} awake={awake || focused} />
 
   return (
@@ -256,7 +259,7 @@ export function PromptBar({
               <IconButton label="Attach a file" disabled={disabled} onClick={() => picker.current?.click()}><PlusGlyph /></IconButton>
             </>
           )}
-          {onSpeak !== undefined && <IconButton label={listening ? 'Stop listening' : 'Speak'} on={listening} disabled={disabled} onClick={onSpeak}><VoiceGlyph /></IconButton>}
+          {onSpeak !== undefined && <IconButton label={listening ? 'Stop listening' : speakLabel} on={listening} disabled={disabled} onClick={onSpeak} {...speakRest}><VoiceGlyph /></IconButton>}
           {stopping ? <Button key="stop" big onClick={onStop}><StopGlyph />Stop</Button>
             : <Button key="send" type="submit" look="main" big disabled={disabled}>{sendLabel}</Button>}
         </div>

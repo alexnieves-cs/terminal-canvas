@@ -12,8 +12,12 @@ import { useLikelyFolder } from '../lead/say'
 import { unsentOf } from '../lead/unsent'
 import { decideList } from '../proof/decide-list'
 import { useRooms } from '../use-rooms'
+import { fillSection } from '../settings/sections'
 import { setAway } from './away'
+import { VoiceSettings } from './Settings'
 import { goesOn, quickView, toldOf, versionOf } from './view'
+
+fillSection('voice', VoiceSettings)
 
 /**
  * M1260. THIS WINDOW'S HALF OF THE MENU BAR PANEL. The panel has no rooms and no
