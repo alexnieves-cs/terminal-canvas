@@ -5,9 +5,11 @@
 
 - M1281: what happens in a room is seen, and heard if you want: `one/feel/`. Log: `docs/build-log/m1281-what-happens-is-seen.md`.
 - M1282: one light on every part; judged beside the prototype. Log: `docs/build-log/m1282-one-light.md`.
+- M1283: accepted work folds into its room as you leave the proof. Log: `docs/build-log/m1283-accepted-work-goes-home.md`.
 
 ## Next
-- Accepted work folding into its room (needs YR's proof to leave by itself; agreed).
+- YS is measuring what the new look costs in a pinch and a flight. If it is too much, shades and glints come out first.
+- The page check of M1281 was never tried on code broken on purpose.
 
 ## Blocked
 Nothing.
