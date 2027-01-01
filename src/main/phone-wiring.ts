@@ -7,7 +7,6 @@ import { IPC_EVENTS } from '../shared/ipc-contract'
 import type { PhoneAct, PhoneResult, PhoneView } from '../shared/phone-door'
 import { PHONE_MAY } from '../shared/phone-page'
 import { liveContents, type MainState } from './bootstrap/context'
-import { oneZoomOpen } from './bootstrap/one-window'
 import type { Stores } from './bootstrap/stores'
 import { createSafeStorageWrapper } from './credential-crypto'
 import { createPhoneBook } from './phone-book'
@@ -59,7 +58,7 @@ export function createPhoneWiring(state: MainState, stores: Stores): PhoneHandle
     book,
     door: createPhoneDoor({ book, now: Date.now, ticks: () => performance.now(), pages, verbs, onChanged: changed }),
     // Main also runs under plain Node on a server (`src/host`), where whoever has the page is far away: no second door there. Electron run as Node is not the app either, and has `versions.electron` all the same.
-    allowed: () => process.type === 'browser' && oneZoomOpen(stores.layoutStore),
+    allowed: () => process.type === 'browser',
     networks: () => networksOf(network),
     addresses: () => addressesOf(network),
     host: () => localHostOf(network, hostname()),

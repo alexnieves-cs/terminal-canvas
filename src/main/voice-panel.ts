@@ -206,7 +206,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     window.on('close', (event) => {
       // A dead page is doing nothing, and closing it is how a person gets a new one.
       if (wc.isCrashed()) return
-      if (!hidesInstead({ one: oneZoomOpen(deps.settings), going, quitting })) return
+      if (!hidesInstead({ going, quitting })) return
       event.preventDefault()
       // Hidden while full screen, a window leaves its black space behind it.
       if (window.isFullScreen()) { window.once('leave-full-screen', () => { if (!window.isDestroyed()) away(window) }); window.setFullScreen(false) } else away(window)
@@ -224,7 +224,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     window.on('focus', back)
     window.on('restore', back)
     // By ⌘H and by the yellow button too. On a Mac also when another window covers all of it, and then it is still `isVisible`.
-    const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
+    const gone = (): void => { if (going || oneZoomOpen(deps.settings)) unseen(window, true) }
     window.on('hide', gone)
     window.on('minimize', () => { if (window.isMinimized()) gone() })
   }

@@ -969,7 +969,7 @@ export const SETTINGS: readonly SettingDef[] = [
     // behind it changes this sentence in the same pull request.
     id: 'labs.oneZoom',
     label: 'Show your rooms',
-    description: 'your rooms, where a lead runs agents on what you ask for; off shows the canvas, and the rooms give out no new work until this is on again',
+    description: 'your rooms, where a lead runs agents on what you ask for; off shows the canvas, and the rooms go on behind it',
     keywords: ['new', 'design', 'one zoom', 'room', 'rooms', 'floor', 'canvas', 'redesign', 'labs'],
     type: 'boolean',
     default: true,

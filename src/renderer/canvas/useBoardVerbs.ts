@@ -67,7 +67,7 @@ export type VerbOutcome = { kind: 'ran'; note?: string } | { kind: 'refused'; re
 export interface BoardVerbs {
   /** M1002. True from the moment a start is asked for until it lands or is refused; the task names no lane yet. */
   starting?: (itemId: string) => boolean
-  dispatch?: (itemId: string, teammateId: string, root?: string, note?: string) => Promise<StartWorkOutcome>
+  dispatch?: (itemId: string, teammateId: string, root?: string, note?: string, quiet?: true) => Promise<StartWorkOutcome>
   swarm?: (itemId: string, teammateId: string, root: string, preset: SwarmPresetId) => Promise<StartWorkOutcome>
   openPr?: (itemId: string) => void
   commentPr?: (itemId: string) => void
@@ -128,6 +128,7 @@ export interface BoardVerbsDeps {
   mergedRef: MutableRefObject<boolean>
   nextIdRef: MutableRefObject<number>
   commitHistory: (next: Panel[]) => void
+  joinPanels: (change: (panels: Panel[]) => Panel[]) => void
 
   /* ---- selection, focus and the camera ---- */
   selectedIds: ReadonlySet<string>
@@ -201,7 +202,7 @@ export interface BoardVerbsDeps {
 export function useBoardVerbs(deps: BoardVerbsDeps) {
   const {
     panels, setPanels, panelsRef, displayPanelsRef, groups, setWorkItems, workItemsRef,
-    boardVerbsRef, mergedRef, nextIdRef, commitHistory,
+    boardVerbsRef, mergedRef, nextIdRef, commitHistory, joinPanels,
     selectedIds, selectedIdsRef, selectOnly, focusedId, focusedIdRef, onFocusPanel,
     viewportRef, hostRef, placer, frameRects, palette, setInputMode,
     presetRowsRef, teammatesRef, credentialRows,
@@ -224,7 +225,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
    * effect above), never the click's.
    */
   const dispatchAttemptsRef = useRef<Map<string, Promise<StartWorkOutcome>>>(new Map())
-  const dispatchWorkItemAttempt = useCallback(async (itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string): Promise<StartWorkOutcome> => {
+  const dispatchWorkItemAttempt = useCallback(async (itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string, quiet?: true): Promise<StartWorkOutcome> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
     const item = workItemsRef.current.find((i) => i.id === itemId)
     if (item === undefined) return { kind: 'refused', reason: `no work item is called ${itemId}; it may have been closed` }
@@ -361,13 +362,17 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       // the ref, not inside an updater, for the recovery record's reason above.
       const chatPanel = placer()(before, { ...makeChatPanel(chatId, centre, nextZ(before), { cwd: lane.path, sessionId, teammateId, dispatch: true, ...start, ...(swarm === undefined ? {} : { swarm }) }), title: item.key ?? item.title }, card === undefined ? {} : { anchored: true, parentId: card.rect.id })
       const anchor: PersistedWorkItem['anchor'] = card === undefined ? undefined : { panelId: chatId, dx: card.rect.x - chatPanel.rect.x, dy: card.rect.y - chatPanel.rect.y }
-      let next: Panel[] = [...before, chatPanel]
-      if (card !== undefined) next = setLinkLabel(addLink(next, card.rect.id, chatId), card.rect.id, chatId, 'dispatched')
+      const withIt = (ps: Panel[]): Panel[] => {
+        if (ps.some((p) => p.rect.id === chatId)) return ps
+        const all = [...ps, chatPanel]
+        return card !== undefined && ps.some((p) => p.rect.id === card.rect.id) ? setLinkLabel(addLink(all, card.rect.id, chatId), card.rect.id, chatId, 'dispatched') : all
+      }
+      const next = withIt(before)
       panelsRef.current = next
-      setPanels(() => { commitHistory(next); return next })
+      setPanels(() => { if (quiet === true) joinPanels(withIt); else commitHistory(next); return next })
       panel = chatPanel
       patch({ anchor, note: 'the lane and the conversation are ready, but the first message has not been sent yet' })
-      selectOnly(chatId)
+      if (quiet !== true) selectOnly(chatId)
     }
     // M310. The brief and the criteria ride the first message: an agent told
     // only a title works to the title, and the review then asks about
@@ -416,11 +421,11 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
       detail: `${teammateId} in ${lane.path}`
     })
     return { kind: 'started', itemId, panelId: chatId }
-  }, [commitHistory, selectOnly])
-  const dispatchWorkItem = useCallback((itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string): Promise<StartWorkOutcome> => {
+  }, [commitHistory, joinPanels, selectOnly])
+  const dispatchWorkItem = useCallback((itemId: string, teammateId: string, root?: string, swarm?: SwarmMark, note?: string, quiet?: true): Promise<StartWorkOutcome> => {
     const standing = dispatchAttemptsRef.current.get(itemId)
     if (standing !== undefined) return standing
-    const attempt = dispatchWorkItemAttempt(itemId, teammateId, root, swarm, note)
+    const attempt = dispatchWorkItemAttempt(itemId, teammateId, root, swarm, note, quiet)
     dispatchAttemptsRef.current.set(itemId, attempt)
     void attempt.finally(() => {
       if (dispatchAttemptsRef.current.get(itemId) === attempt) dispatchAttemptsRef.current.delete(itemId)
@@ -428,7 +433,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
     return attempt
   }, [dispatchWorkItemAttempt])
   boardVerbsRef.current.starting = (itemId) => dispatchAttemptsRef.current.has(itemId)
-  boardVerbsRef.current.dispatch = (itemId, teammateId, root, note) => dispatchWorkItem(itemId, teammateId, root, undefined, note)
+  boardVerbsRef.current.dispatch = (itemId, teammateId, root, note, quiet) => dispatchWorkItem(itemId, teammateId, root, undefined, note, quiet)
   /**
    * M275. START A SWARM — the arrangement, on top of the dispatch above and
    * never beside it.
@@ -815,7 +820,7 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
         }
         return suggestCheckCommand(names, manifest)
       },
-      onRunChecks: async (id, command) => {
+      onRunChecks: async (id, command, quiet) => {
         // M312. Through the shell when the command needs one (task-flow.ts).
         const argv = watcherArgv(command)
         if (argv === null) return 'type the command that runs this lane\'s checks'
@@ -837,10 +842,11 @@ export function useBoardVerbs(deps: BoardVerbsDeps) {
         // M402. Under its conversation by the one rule (an anchored free spot).
         const place = placer()
         setPanels((current) => {
-          const made = place(current, makeWatcherPanel(watcherId, centre, nextZ(current), { cwd: lane.path, command: argv.command, args: argv.args, trigger }), chat === undefined ? {} : { anchored: true, parentId: chat.rect.id })
-          const next = [...current, { ...made, title: `checks · ${it.title}`, watch: { ...made.watch, armed: false as const } }]
+          const placed = place(current, makeWatcherPanel(watcherId, centre, nextZ(current), { cwd: lane.path, command: argv.command, args: argv.args, trigger }), chat === undefined ? {} : { anchored: true, parentId: chat.rect.id })
+          const checks = { ...placed, title: `checks · ${it.title}`, watch: { ...placed.watch, armed: false as const } }
+          const next = [...current, checks]
           panelsRef.current = next
-          commitHistory(next)
+          if (quiet === true) joinPanels((ps) => (ps.some((p) => p.rect.id === watcherId) ? ps : [...ps, checks])); else commitHistory(next)
           return next
         })
         return null

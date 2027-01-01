@@ -51,6 +51,15 @@ export function pushHistory<T>(h: History<T>, next: T): History<T> {
   }
 }
 
+/**
+ * M1408. A change nobody at the keyboard made: an agent's panel arriving while a person works on something else. It is
+ * true of every state there is, so it is nobody's to undo. Pushed like an edit, the person's next ⌘Z, meant for a drag,
+ * would take the agent's panel away, and its session with it.
+ */
+export function joinHistory<T>(h: History<T>, change: (state: T) => T): History<T> {
+  return { past: h.past.map(change), present: change(h.present), future: h.future.map(change) }
+}
+
 /** A no-op at the beginning of history — Cmd+Z on a fresh canvas does nothing. */
 export function undoHistory<T>(h: History<T>): History<T> {
   if (h.past.length === 0) return h

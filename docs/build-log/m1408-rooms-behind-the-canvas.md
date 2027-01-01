@@ -1,0 +1,37 @@
+# M1408: your rooms go on while the canvas is in front
+
+Going to the canvas used to stop the rooms: what hands work from one agent to the next, the lead and the rule that accepts
+were mounted by the window, and went with it. They go on now. `one/behind.tsx` mounts the same four parts with nothing drawn,
+and `OneZoomHost` shows either the window or that, never both. Somebody with no room loads none of it.
+
+Everything that asked "is the window showing?" to mean "are the rooms at work?" asks the second now: a rule may accept, the
+phone may look and answer, and a closed window hides while a room is at work, whichever of the two was in front. The menu bar's
+panel is still the window's alone; on the canvas the item has the canvas's own menu.
+
+**What the canvas says of them.** An agent's question or permission shows on its own panel there, as always. Finished work, a
+task that is stuck and a plan that is ready are said once, with the way to them. Several at once are one message.
+
+**What fails quietly**
+
+- A room's agent arrived the way a panel you open does: it took the selection, and it was an edit. The next ⌘Z, meant for a
+  drag, took the agent away in the middle of its work. Nobody saw it while the canvas was covered. A room's agents now arrive
+  `quiet`, and join every state of the undo stack (`joinHistory`) instead of being pushed on it.
+- The switch is off until the settings are read, which looks the same as "the canvas is in front". Mounting on that would start a
+  runner at every launch and replace it a moment later. `useLabsKnown` tells the two apart.
+- With no room, or with every workspace open at once, nobody would answer the phone, and it would say for ever that the Mac may
+  be starting. `NobodyAnswers` says what is so.
+- If one of the four parts fails, the canvas must say so and the closed window must close again, or it would stay hidden for
+  work that is not going on.
+
+**Checked by** `verify-one-behind` (the built app: a task begun in the rooms is built, broken and read with the canvas in front,
+by stand-in agents) and `verify-one-behind-news`.
+
+**Also here.** Opening the settings in the practice room broke the window: M1262's line about the speech model read an answer
+that the page's stand-in did not give. It has one now. Two window suites were red for it since (`one-settings`,
+`one-agents-open`), which the pull request check does not run.
+
+**Not done**
+
+- What waits is said once and then goes. Nothing on the canvas keeps showing that a room waits for you.
+- With every workspace open at once the rooms wait, because no agent can be opened there.
+- A room of another workspace than the open one waits, as it does in the window.

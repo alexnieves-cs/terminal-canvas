@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, type Dispatch, type SetStateAction } from 'react'
 import { seedAfter } from '@renderer/panels/recover'
-import { type History, createHistory, pushHistory } from '@renderer/panels/history'
+import { type History, createHistory, joinHistory, pushHistory } from '@renderer/panels/history'
 import type { Panel } from '@renderer/panels/panels'
 import type { Annotation } from '@shared/annotations'
 
@@ -130,5 +130,8 @@ export function useCanvasHistory(deps: UseCanvasHistoryDeps) {
     setHistory((h) => pushHistory(h, next))
   }, [])
 
-  return { nextIdRef, history, historyRef, captionUndoRef, captionRedoRef, setHistory, commitHistory }
+  /** M1408. Not an edit of the person's: every state they can go back to has it too (history.ts). */
+  const joinPanels = useCallback((change: (panels: Panel[]) => Panel[]) => { setHistory((h) => joinHistory(h, change)) }, [])
+
+  return { nextIdRef, history, historyRef, captionUndoRef, captionRedoRef, setHistory, commitHistory, joinPanels }
 }

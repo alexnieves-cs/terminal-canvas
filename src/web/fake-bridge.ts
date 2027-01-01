@@ -185,6 +185,10 @@ export function createDemoBridge(options: DemoBridgeOptions): DemoBridge {
     workspace: {
       async list() { return [workspaceRow] }
     },
+    // M1408. The settings read this as they open, and a stub's empty answer took the whole window down with it.
+    voice: {
+      async model(act) { return act === 'get' ? { state: 'failed', reason: 'Nothing is downloaded in this copy. The app itself does it' } : { state: 'none' } }
+    },
     settings: {
       async list() { return settingRows() },
       async set(id, value) {

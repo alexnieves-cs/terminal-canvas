@@ -24,5 +24,5 @@ export function panelBox(height: number, work: Box, tray: Box | null): Box {
   }
 }
 
-/** Closing the window would stop the rooms, so with the new window open and work going on it hides. A quit always closes it. */
-export const hidesInstead = (now: { one: boolean; going: boolean; quitting: boolean }): boolean => now.one && now.going && !now.quitting
+/** Closing the window would stop the rooms, so with work going on in them it hides, also with the canvas in front (M1408). A quit always closes it. */
+export const hidesInstead = (now: { going: boolean; quitting: boolean }): boolean => now.going && !now.quitting

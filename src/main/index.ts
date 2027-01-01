@@ -21,7 +21,6 @@ import { wipeAppDataIfAsked } from './reset-data-wipe'
 import { createPlaces } from './bootstrap/places'
 import { createMenuActions } from './bootstrap/menu-actions'
 import { installMenuBar, menuBarPlace, paintMenuBar } from './menu-bar'
-import { oneZoomOpen } from './bootstrap/one-window'
 import { installVoicePanel, type VoicePanel } from './voice-panel'
 import { installTmuxAdopt } from './tmux-adopt'
 import { installCloudLanes } from './bootstrap/cloud-wiring'
@@ -670,7 +669,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (state.window === null || state.window.isDestroyed()) createWindow(state, stores)
     // M1260. Closed with work going on, it is hidden, and the Dock is how a person asks for it back.
-    else if (oneZoomOpen(stores.layoutStore) && !state.window.isVisible() && !state.window.isMinimized()) {
+    else if (!state.window.isVisible() && !state.window.isMinimized()) {
       // At launch too, while the page still loads, and a window shown then is blank.
       const back = state.window
       if (back.webContents.isLoading()) back.webContents.once('did-stop-loading', () => { if (!back.isDestroyed()) back.show() })

@@ -30,8 +30,6 @@ export function createAcceptRulesWiring(state: MainState, stores: Stores, userDa
       return item === undefined || lane === undefined ? undefined : { item, lane: lane.path }
     },
     roomOf(itemId) {
-      // Behind the switch here as well: with it off, nothing a window sends can land a room's work.
-      if (layoutStore.getSetting('labs.oneZoom') !== true) return undefined
       return layoutStore.current().workspaces.flatMap((w) => w.rooms ?? []).find((r) => r.plan.some((p) => p.itemId === itemId))
     },
     turnsOf(panelId) {

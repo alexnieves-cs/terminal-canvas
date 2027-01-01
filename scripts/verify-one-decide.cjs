@@ -327,7 +327,7 @@ async function broken() {
 /* ── How it is wired ─────────────────────────────────────────────────────── */
 function wiring() {
   const w = read('src/main/bootstrap/decide-wiring.ts'), door = read('src/renderer/one/proof/decide-door.tsx')
-  ok('one-decide.wire.1 with the new window off nothing can be asked or answered, and the window is read at each use', /closed: \(\) => \(!oneZoomOpen\(stores\.layoutStore\)/.test(w) && (w.match(/readyContents\(state\)/g) ?? []).length === 2)
+  ok('one-decide.wire.1 with the page gone or still loading nothing can be asked or answered, with the canvas in front it can, and the window is read at each use', /closed: \(\) => \(liveContents\(state\) === null/.test(w) && !/oneZoomOpen/.test(w) && (w.match(/readyContents\(state\)/g) ?? []).length === 2)
   ok('one-decide.wire.2 it accepts by the code the sheet accepts by, and never offers what is still unproven', /landAccept\(/.test(door) && /landAccept\(/.test(read('src/renderer/decisions/useDecisionAccept.ts')) && !/accept-anyway/.test(read('src/shared/decide.ts')) && /if \(offer\.anyway\) return not\(/.test(door))
 }
 

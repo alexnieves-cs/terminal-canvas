@@ -109,7 +109,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
     async start(itemId, teammateId, note) {
       const root = await rootFor(itemId, teammateId)
       if (root === null) return { ok: false, reason: 'it is not clear which repository this is for. Give the agent one folder to work in, then try again' }
-      const r = await engine().paletteActions.startWork(itemId, teammateId, root, note)
+      const r = await engine().paletteActions.startWork(itemId, teammateId, root, note, true)
       return r.kind === 'started' && r.panelId !== undefined ? { ok: true, panelId: r.panelId } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
     async join(l, teammateId, item) {
@@ -117,7 +117,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       const start = startOn((engine().teammates ?? []).find((t) => t.id === teammateId), item, true)
       // The canvas's own verb takes a standing order for the agent; the contract's type only names what most callers use.
       // After a relaunch main gives it again (`roomPromptFor`).
-      const opts = { cwd: l.path, teammateId, title: item.title, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
+      const opts = { cwd: l.path, teammateId, title: item.title, quiet: true as const, ...start, ...(BACKENDS[backendOf(start)].appendsPrompt ? { appendSystemPrompt: ROOM_PROMPT } : {}) }
       const r = await engine().beginNewChat(opts)
       return r.kind === 'spawned' && r.id !== undefined ? { ok: true, panelId: r.id } : { ok: false, reason: r.kind === 'refused' ? r.reason : 'no conversation was opened' }
     },
@@ -150,7 +150,7 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
       // The same check in the same folder is the same panel, run once more.
       if (again !== undefined && (await window.canvas.watcher.list()).some((s) => s.id === again.id)) { await window.canvas.watcher.run(again.id); return null }
       const on = engine().taskContextFor(itemId)?.onRunChecks
-      return on === undefined ? 'its folder has not been read yet' : on(itemId, command)
+      return on === undefined ? 'its folder has not been read yet' : on(itemId, command, true)
     },
     behind: (itemId) => roomWaitingOf(itemId)?.behind === true,
     update: (l) => window.canvas.lane.update(l.path),

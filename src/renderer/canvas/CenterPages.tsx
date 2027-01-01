@@ -32,8 +32,8 @@ import { portableCwd } from '@shared/recipe-portability'
 import type { PersistedTeammate } from '@shared/teammates'
 import { startStep } from '@shared/agent-engine'
 import type { SessionBackendInfo, SpawnResult } from '@shared/ipc-contract'
-import { useLab } from '../labs/useLabs'
-import { OneZoomHost } from './OneZoomHost'
+import { useLab, useLabsKnown } from '../labs/useLabs'
+import { NobodyAnswers, OneZoomHost, RoomsBehind } from './OneZoomHost'
 
 /**
  * M498 (E4, the Canvas.tsx split). The pages that cover the canvas's grid
@@ -93,7 +93,11 @@ export interface CenterPagesProps {
   registry: Registry
   /** M704. The canvas's own panel focus (keyboard focus and acknowledge), for Command's Open. */
   focusPanel: (panelId: string) => void
+  /** M33. Every workspace at once, to look at: nothing can be opened in it. */
+  merged: boolean
 }
+
+const MERGED = 'The app shows every workspace at once, which is only to look at. Close that view on the Mac first.'
 
 export function CenterPages({
   centerView, chooseNavigator, setCenterView, leaveForCanvas,
@@ -103,7 +107,7 @@ export function CenterPages({
   taskHandoffOf, refreshTaskHandoffs, automationResult, presetRows, beginNewChat, workspaceRows,
   selectedId, setOrchSelectedId, taskQueue, openFocusTask, closeFocusTask, planViewsFor,
   accounts, focusTask, setFocusTask, taskContextFor, teammates, reloadTeammates, moveSessionsToTask,
-  pendingApprovals, backendInfo, registry, focusPanel
+  pendingApprovals, backendInfo, registry, focusPanel, merged
 }: CenterPagesProps): JSX.Element {
   // M570 (lane O). Mounted with the pages, which are always mounted, so a sent
   // comment is offered as a lesson whether or not the Lessons page is open.
@@ -122,17 +126,19 @@ export function CenterPages({
     spawnChat: (opts) => beginNewChat(opts)
   })
   const oneZoom = useLab('oneZoom')
+  const settingsRead = useLabsKnown()
   const activeWorkspace = workspaceRows.find((w) => w.active)
+  const engine = activeWorkspace === undefined ? undefined : {
+    workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
+    panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
+    beginNewChat, paletteActions, teammates, reloadTeammates, presetRows, pendingApprovals, registry
+  }
   return (
     <>
       {/* M1001. The One zoom window covers the shell; everything that runs the agents stays mounted under it. */}
-      {oneZoom && activeWorkspace !== undefined && (
-        <OneZoomHost engine={{
-          workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.name,
-          panels, panelsRef, workItems, workItemsRef, taskMemberships, taskQueue, taskContextFor, patchWorkItem,
-          beginNewChat, paletteActions, teammates, reloadTeammates, presetRows, pendingApprovals, registry
-        }} />
-      )}
+      {oneZoom && engine !== undefined && <OneZoomHost engine={engine} />}
+      {/* M1408. With the canvas in front the rooms go on. Not in the merged view, where no agent can be opened. */}
+      {!oneZoom && settingsRead && engine !== undefined && (merged ? <NobodyAnswers why={MERGED} /> : <RoomsBehind engine={engine} />)}
       {centerView === 'orchestration' && (
         <div className="shell__orch shell__orch--on" data-center-view="orchestration" role="presentation">
           <OrchestrationView

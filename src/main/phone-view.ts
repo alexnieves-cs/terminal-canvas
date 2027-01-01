@@ -18,7 +18,7 @@ import type { Network } from './phone-network'
 export interface PhoneViewDeps {
   book: PhoneBook
   door: PhoneDoor
-  /** `labs.oneZoom`, read at use. Off: nothing listens and nothing is looked at. */
+  /** Is this the app, and not its server? Read at use. No: nothing listens and nothing is looked at. */
   allowed: () => boolean
   networks: () => Promise<Network[]>
   /** Cheap, and different when an address has changed. */
@@ -238,7 +238,7 @@ export function createPhoneDesk(deps: PhoneViewDeps): PhoneDesk {
   return {
     view,
     act: (a) => {
-      const no = (): PhoneResult => ({ ok: false, reason: 'The Mac app is showing the canvas. Choose View, then Your Rooms, there.', view: view() })
+      const no = (): PhoneResult => ({ ok: false, reason: 'A phone is paired with the app on a Mac, and this is its web page.', view: view() })
       if (!deps.allowed()) return Promise.resolve(no())
       // What takes something away is done now, not after whatever is still being waited for.
       if (a.act === 'turn-off') { held = true; void door.close() }

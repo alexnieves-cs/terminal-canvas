@@ -54,7 +54,7 @@ async function fails() {
   const dir = join(R.ROOT, 'out/one-speed-open')
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
-  const plant = { name: 'plant', setup: (b) => { b.onResolve({ filter: /one\/OneZoom$/ }, () => ({ path: 'planted', namespace: 'p' })); b.onLoad({ filter: /.*/, namespace: 'p' }, () => ({ contents: `export default () => { throw new Error('planted') }` })) } }
+  const plant = { name: 'plant', setup: (b) => { b.onResolve({ filter: /one\/(?:OneZoom|behind)$/ }, () => ({ path: 'planted', namespace: 'p' })); b.onLoad({ filter: /.*/, namespace: 'p' }, () => ({ contents: `export default () => { throw new Error('planted') }` })) } }
   await require('esbuild').build({
     stdin: { contents: `import { createRoot } from 'react-dom/client'; import { openToFloor } from '@renderer/canvas/one-first'; import { OneZoomHost } from '@renderer/canvas/OneZoomHost'
       openToFloor(); window.__root = createRoot(document.getElementById('root')); window.__root.render(<div className="app"><OneZoomHost engine={{}} /></div>)`, resolveDir: R.ROOT, loader: 'tsx' },

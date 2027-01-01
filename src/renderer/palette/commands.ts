@@ -589,7 +589,8 @@ export interface PaletteActions {
   /** M313. The captured panel (or the given path) in the person's editor. */
   openInEditor(target?: { path: string; line?: number; dir?: boolean }, panelId?: string): void
   /** M197. The executor behind it, ANSWERING — the awaited half the agent's `dispatch` arm needs. `note` (M1241) is said after the task. */
-  startWork(itemId: string, teammateId: string, root?: string, note?: string): Promise<StartWorkOutcome>
+  /** `quiet` (M1408): a room's own step, so it takes no selection and is not the person's to undo. */
+  startWork(itemId: string, teammateId: string, root?: string, note?: string, quiet?: true): Promise<StartWorkOutcome>
   /**
    * M275. START A SWARM — the same triple, plus an arrangement. It is a
    * SECOND member beside `startWork` rather than a fourth argument to it,

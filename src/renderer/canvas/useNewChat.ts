@@ -22,6 +22,7 @@ import type { PlaceFn } from './place-new'
 export interface UseNewChatDeps {
   beginNewChatRef: ReturnType<typeof useLateRefs>['beginNewChatRef']
   commitHistory: (next: Panel[]) => void
+  joinPanels: (change: (panels: Panel[]) => Panel[]) => void
   focusedIdRef: RefObject<string | null>
   hostRef: RefObject<HTMLDivElement | null>
   mergedRef: RefObject<boolean>
@@ -35,13 +36,13 @@ export interface UseNewChatDeps {
 
 export function useNewChat(deps: UseNewChatDeps) {
   const {
-    beginNewChatRef, commitHistory, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
+    beginNewChatRef, commitHistory, joinPanels, focusedIdRef, hostRef, mergedRef, nextIdRef, panelsRef, placer, selectOnly, setPanels, viewportRef
   } = deps
   // M73. Mint a chat panel. The CLI session id is minted HERE so the panel
   // record is complete before any invoke resolves; main's agent:create is
   // asked FIRST so a refusal (no such directory, no claude) is answered by
   // name with no panel minted, and the hook's later create is idempotent.
-  const beginNewChat = useCallback(async (opts?: { cwd?: string; title?: string; agentOptions?: AgentOptions; appendSystemPrompt?: string; message?: string; backend?: AgentBackend; teammateId?: string; sandbox?: true; routine?: true; at?: Point }): Promise<SpawnResult> => {
+  const beginNewChat = useCallback(async (opts?: { cwd?: string; title?: string; agentOptions?: AgentOptions; appendSystemPrompt?: string; message?: string; backend?: AgentBackend; teammateId?: string; sandbox?: true; routine?: true; at?: Point; /** M1408. Nobody asked for it just now: it takes no selection, and is not an edit to undo. */ quiet?: true }): Promise<SpawnResult> => {
     if (mergedRef.current) return { kind: 'refused', reason: 'the merged view is read-only' }
     const focused = focusedIdRef.current
     const focusedPanel = focused === null ? undefined : panelsRef.current.find((p) => p.rect.id === focused)
@@ -118,14 +119,14 @@ export function useNewChat(deps: UseNewChatDeps) {
       // makes its next spawn carry ROUTINE_PROMPT again after a relaunch.
       const panel = makeChatPanel(id, centre, nextZ(current), { cwd: opts?.sandbox === true ? result.snapshot.cwd : cwd, sessionId, ...backend, ...identity, ...sandbox, ...(opts?.appendSystemPrompt === undefined || opts.teammateId !== undefined ? {} : { supervisor: true }), ...(opts?.routine === true ? { routine: true as const } : {}), ...(agentOptions === undefined ? {} : { agentOptions }) })
       const next = [...current, title === '' ? panel : { ...panel, title }]
-      commitHistory(next)
+      if (opts?.quiet === true) { const made = next[next.length - 1] as Panel; joinPanels((ps) => (ps.some((p) => p.rect.id === id) ? ps : [...ps, made])) } else commitHistory(next)
       return next
     })
-    selectOnly(id)
+    if (opts?.quiet !== true) selectOnly(id)
     // M81/M80's rule: a first message is INSERTED, never sent.
     if (opts?.message !== undefined && opts.message !== '') void deliverToComposer(id, opts.message)
     return { kind: 'spawned', id }
-  }, [commitHistory, selectOnly, placer])
+  }, [commitHistory, joinPanels, selectOnly, placer])
   beginNewChatRef.current = beginNewChat
 
   return { beginNewChat }
