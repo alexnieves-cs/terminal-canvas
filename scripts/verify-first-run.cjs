@@ -182,6 +182,24 @@ check(START, 'fr.sheet.3 Start work has plain labels, its runtime said, and Canc
     /is-primary/.test(submit) && /\bdisabled=""/.test(submit) && />Start task</.test(submit) && /data-start-cancel/.test(html) && /data-sheet-switch-to="panel"/.test(html), detail: { submit } }
 })
 
+check(START, 'start-own.1 an agent with a program of its own is shown with that one and not the task’s, the choice is closed, and it says where it is made', (m) => {
+  const ada = (engine) => ({ id: 'ada', name: 'ada', brief: '', places: ['/repo'], services: [], memory: 'ada', chats: [], messaging: false, scheduling: false, ...(engine === undefined ? {} : { engine: { by: 'you', at: 1, ...engine } }) })
+  const draw = (engine, more = {}) => renderToStaticMarkup(createElement(m.StartWorkSheet, { model: { title: 'x', titleFixed: false, wanted: null, teammates: [ada(engine)], teammateId: 'ada', repositories: async () => ({ kind: 'repos', repos: [] }), submit: async () => ({ kind: 'started' }), openTeammates: noop, openPanel: noop, ...more }, onDone: noop, onCancel: noop }))
+  const own = draw({ backend: 'codex', model: 'm-2' }), off = draw({ backend: 'gemini' }, { available: { gemini: false } }), none = draw(undefined, { backend: 'codex' }), chat = draw({ backend: 'codex' }, { standing: { backend: 'claude', model: 'm-1' } }), many = draw({ backend: 'codex-app' }, { swarm: 'test' }), review = draw(undefined, { swarm: 'test', standing: { backend: 'codex' } }), half = draw({ backend: 'codex-app' }, { swarm: 'test', available: { claude: false } }), undone = draw({})
+  const picker = (h) => h.match(/<select\b[^>]*data-start-backend=[\s\S]*?<\/select>/)?.[0] ?? h.match(/<select\b[^>]*data-start-backend\b[\s\S]*?<\/select>/)?.[0] ?? ''
+  const says = (h) => h.match(/data-start-own-engine[^>]*>([^<]*(?:<!-- -->[^<]*)*)/)?.[1].replace(/<!-- -->/g, '')
+  return { pass: says(own) === 'ada runs on Codex with the model m-2. You can change that in its profile.' && /disabled=""/.test(picker(own).split('>')[0]) && (picker(own).match(/<option/g) ?? []).length === 1 && /data-start-defaults[^>]*>Codex[^<]*m-2/.test(own) &&
+    (picker(off).match(/<option value="([^"]+)"/)?.[1] === 'gemini') && says(none) === undefined && (picker(none).match(/<option/g) ?? []).length > 1 && !/disabled=""/.test(picker(none).split('>')[0]) && says(undone) === undefined && /data-start-fit="refused"/.test(off) && !/data-start-fit="refused"/.test(none) &&
+    says(chat) === 'This task goes on in the conversation it has, which runs on Claude Code with the model m-1.' && !/data-start-fit="refused"/.test(review) && /which runs on Codex\. The others run on Claude Code\.$/.test(says(review)) && /The others in this arrangement run on Claude Code, which was not found/.test(half) && !/which was not found\. Install it, or start/.test(many) &&
+    / who starts, runs on .*The others run on Claude Code\.$/.test(says(many)), detail: { own: says(own), chat: says(chat), many: says(many), fit: off.match(/data-start-fit="[^"]*"/)?.[0], picker: picker(own).slice(0, 300), none: says(none) } }
+})
+
+check(load('src/renderer/palette/start-work.ts', 'first-run-start-engine.cjs', true), 'start-own.2 the task keeps its own program whatever its agent runs on, and a conversation it has comes before both', (m) => {
+  const mate = { engine: { by: 'lead', at: 1, backend: 'codex' } }, of = (o) => { const r = m.startWorkEngine({ standing: undefined, mate: undefined, picked: null, card: undefined, fallback: 'claude', ...o }); return `${r.runs} ${r.keeps} ${r.decides}` }
+  const got = [of({ mate, card: 'gemini' }), of({ mate, card: 'gemini', picked: 'copilot' }), of({ mate, standing: { backend: 'claude' }, card: 'codex' }), of({ card: 'gemini', fallback: 'claude' }), of({ mate: { engine: { by: 'you', at: 1 } } })]
+  return { pass: got.join() === 'codex gemini agent,codex copilot agent,claude codex conversation,claude claude undefined,claude claude undefined', detail: got }
+})
+
 // M323. A closed who line with Change, then a closed Options — and the issue
 // route offered beside the task rather than ahead of it.
 // M400 (B1) CHANGED THIS ON PURPOSE: M323 opened on Repository then Task with

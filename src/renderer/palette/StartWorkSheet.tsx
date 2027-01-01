@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import type { PersistedTeammate } from '@shared/teammates'
+import type { EngineChoice, PersistedTeammate } from '@shared/teammates'
 import { teammateWord } from '@shared/teammates'
 import type { BoardRepositoriesResult } from '@shared/ipc-contract'
 import { shortPath } from './panel-name'
@@ -10,7 +10,7 @@ import { SWARM_LIST, SWARM_PRESETS, swarmPlan, type SwarmPresetId } from '@share
 import { applyRecipe, type Recipe } from '@shared/recipes'
 import { setupLine } from '@shared/repo-setup'
 import type { SetupReadResult } from '@shared/ipc-contract'
-import { startAgentName, startWorkBackendFit, startWorkBackendRows, startWorkNeeds, startWorkRefusal, startWorkRoot, startWorkSummary, startWorkSwarmRefusal, startWorkWho, type StartWorkRepo } from './start-work'
+import { startAgentName, startWorkBackendFit, startWorkBackendRows, startWorkEngine, startWorkNeeds, startWorkRefusal, startWorkRoot, startWorkSummary, startWorkSwarmRefusal, startWorkWho, type StartWorkRepo } from './start-work'
 import { DEFAULT_BACKEND, type AgentBackend } from '@shared/agent-backends'
 import { fitSummary } from '@shared/backend-fit'
 import { effectivePermissionMode, fitPermissionMode, permissionModeLine, type EffectiveMode, type ToolInventoryResult } from '@shared/toolbox'
@@ -139,6 +139,8 @@ export interface StartWorkSheetModel {
   openSetup?(root: string): void
   /** M319. Discovery's answer per backend CLI; absent hides nothing and reads as available. */
   available?: Partial<Record<AgentBackend, boolean>>
+  /** M1254. What the conversation runs on that this task has already: a start goes on in it. */
+  standing?: EngineChoice
   /** M319. The card's own backend (a re-start keeps its vendor); absent is claude. */
   backend?: AgentBackend
   /** M321. Probe the tools a start would invoke and the next lane's ports — nothing runs. Absent skips the probe (every tool unprobed). */
@@ -337,7 +339,11 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   }, [ctxBase, modeRead, modeCwd])
   const backendRows = startWorkBackendRows(baseChoice, ctx, taskText)
   // M403. The installed engine (the launcher's answer) before the default.
-  const backend = backendPick ?? preselectBackend(backendRows, [model.backend, last?.backend, installedFirstBackend(model.available), DEFAULT_BACKEND])
+  const fallback = backendPick ?? preselectBackend(backendRows, [model.backend, last?.backend, installedFirstBackend(model.available), DEFAULT_BACKEND])
+  // M1254. What was chosen for the agent comes before the task's, so the sheet judges and names what will really run.
+  const whoFirst = startWorkWho({ ...baseChoice, backend: fallback }, ctx, prefer === '' ? undefined : prefer)
+  const engine = startWorkEngine({ standing: model.standing, mate: whoFirst.kind === 'picked' || whoFirst.kind === 'reuse' ? whoFirst.mate : undefined, picked: backendPick, card: model.backend, fallback })
+  const backend = engine.runs
   const choice = { ...baseChoice, ...(backend === DEFAULT_BACKEND ? {} : { backend }) }
   const needs = startWorkNeeds(choice, ctx)
   const blocking = startWorkRefusal(choice, ctx)
@@ -347,8 +353,11 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   // M400. WHO, from the folder when nobody was picked — the launcher's answer.
   const who = startWorkWho(choice, ctx, prefer === '' ? undefined : prefer)
   const whoSeat = who.kind === 'mint' ? { name: who.name, places: who.places } : who.kind === 'reuse' ? { name: teammateWord(who.mate), places: who.mate.places } : undefined
-  const swarmBlocked = startWorkSwarmRefusal(choice, ctx, whoSeat)
-  const fit = startWorkBackendFit(choice, ctx, taskText)
+  const swarmBlocked = startWorkSwarmRefusal(choice, ctx, whoSeat) ??
+    (swarm !== '' && model.available?.[DEFAULT_BACKEND] === false && backend !== DEFAULT_BACKEND ? `The others in this arrangement run on ${startAgentName()}, which was not found. Install it, or start this task alone` : null)
+  // A conversation that is there already is given no role, so an arrangement around it asks nothing of its program.
+  const { swarm: _role, ...alone } = choice
+  const fit = startWorkBackendFit(engine.decides === 'conversation' ? alone : choice, ctx, taskText)
   const backendBlocked = fit.verdict === 'refused' ? (fit.refusal ?? fitSummary(fit)) : null
   const mate = who.kind === 'picked' || who.kind === 'reuse' ? who.mate : undefined
   const chosenRoot = startWorkRoot(choice, ctx)
@@ -454,6 +463,8 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
   })
   // M403. One name for the agent: the who line, the Runtime line and the mint's name (the foot) all read it.
   const backendLabel = startAgentName(backend)
+  const others = swarm === '' ? '' : ` The others run on ${startAgentName()}.`
+  const runsOn = `${backendLabel}${engine.model === undefined ? '' : ` with the model ${engine.model}`}`
   // What Options holds, said on its closed row so nothing set there is invisible.
   const optionsHeld = [recipe === undefined ? '' : recipe.name, swarm === '' ? '' : SWARM_PRESETS[swarm].label, brief.trim() === '' ? '' : 'outcome', criteriaText.trim() === '' ? '' : 'done when', checkLines.length === 0 ? '' : 'checks', deliverText.trim() === '' ? '' : 'hand back'].filter((x) => x !== '')
   const query = issueQuery.trim().toLowerCase()
@@ -478,7 +489,8 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       title: title.trim(), root: chosenRoot, ...(swarm === '' ? {} : { swarm }),
       ...(teammateId === '' ? {} : { teammateId }),
       ...(teammateId === '' && who.kind === 'reuse' ? { preferTeammateId: who.mate.id } : {}),
-      ...(backend === DEFAULT_BACKEND ? {} : { backend }),
+      // The task keeps its own: it may be given to another agent later.
+      ...(engine.keeps === DEFAULT_BACKEND ? {} : { backend: engine.keeps }),
       ...(recipe === undefined || Object.keys(params).length === 0 ? {} : { recipeParams: params }),
       ...(issue === undefined ? {} : { issue }),
       ...(brief.trim() === '' ? {} : { brief: brief.trim() }),
@@ -488,7 +500,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
       if (result.kind === 'refused') { setRefusal(result.reason); return }
       // M323. Started: the draft is spent, and what it used is the next start's preselection.
       if (plainDoor) startDraftStore.clear()
-      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, backend })
+      startDraftStore.remember({ ...(mate === undefined ? {} : { teammateId: mate.id }), root: chosenRoot, ...(engine.decides === undefined || backendPick !== null ? { backend: engine.keeps } : last?.backend === undefined ? {} : { backend: last.backend }) })
       onDone()
     })
   }
@@ -627,15 +639,19 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             not, in the vendor's own words. Stated before a session exists. */}
         <label className="sheet__field">
           <span className="sheet__label">Backend</span>
-          <select className="sheet__select" data-start-backend value={backend} aria-label="backend"
+          <select className="sheet__select" data-start-backend value={backend} aria-label="backend" disabled={engine.decides !== undefined}
             onChange={(e) => { setBackendPick(e.target.value as AgentBackend); setRefusal(null) }}>
-            {backendRows.map((r) => (
+            {/* A program that is switched off or not found has no row of its own, and the first row would stand in for it. */}
+            {engine.decides !== undefined && <option value={backend}>{backendLabel}</option>}
+            {engine.decides === undefined && backendRows.map((r) => (
               <option key={r.backend} value={r.backend} disabled={r.fit.verdict === 'refused'} data-start-backend-row={r.backend} data-start-backend-fit={r.fit.verdict}>
                 {r.label}{r.fit.verdict === 'fits' ? ', which can do everything this task needs' : r.fit.verdict === 'refused' ? ` (cannot: ${r.fit.refusal ?? ''})` : `, without ${r.fit.rows.filter((x) => !x.ok).length} of what this task asks`}
               </option>
             ))}
           </select>
         </label>
+        {engine.decides === 'conversation' && <span className="sheet__defaults" data-start-own-engine>This task goes on in the conversation it has, which runs on {runsOn}.{others}</span>}
+        {engine.decides === 'agent' && mate !== undefined && <span className="sheet__defaults" data-start-own-engine>{teammateWord(mate)}{swarm === '' ? '' : ', who starts,'} runs on {runsOn}. You can change that in its profile.{others}</span>}
         <div className="sheet__field sheet__field--how" data-start-fit={fit.verdict}>
           <span className="sheet__label">This task</span>
           <span className="sheet__defaults sheet__fit">
@@ -652,7 +668,7 @@ export function StartWorkSheet({ model, onDone, onCancel }: StartWorkSheetProps)
             what stops a person hunting for a knob that is not here. */}
         <div className="sheet__field sheet__field--how">
           <span className="sheet__label">Runtime</span>
-          <span className="sheet__defaults" data-start-defaults>{runtimeDefaultsLine(backendLabel, {})} · {plan === null ? 'in its own worktree' : `${plan.line} · the person opens the pull request`}</span>
+          <span className="sheet__defaults" data-start-defaults>{runtimeDefaultsLine(backendLabel, engine.model === undefined ? {} : { model: engine.model })} · {plan === null ? 'in its own worktree' : `${plan.line} · the person opens the pull request`}</span>
         </div>
         {/* The route to the grant, named — never a widening from inside a start. */}
         <button type="button" className="pf__verb pf__verb--word" data-start-open-teammates
