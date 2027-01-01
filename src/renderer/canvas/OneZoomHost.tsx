@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, type JSX, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, type JSX, type ReactNode } from 'react'
 import type { OneEngine } from '../one/contract'
 import { floorStands } from './one-first'
 
@@ -30,5 +30,7 @@ class Guard extends Component<{ children: ReactNode }, { why: string | null }> {
 }
 
 export function OneZoomHost({ engine }: { engine: Omit<OneEngine, 'rooms'> }): JSX.Element {
+  // Switched off before the window was there to take it back itself.
+  useEffect(() => () => { delete document.body.dataset.oneZoom }, [])
   return <Guard><Suspense fallback={null}><OneZoom engine={engine} /></Suspense></Guard>
 }

@@ -22,4 +22,5 @@ With the switch off nothing changes but that the four things are asked together.
   terminal is opened in a box without a size, the app is put back, laid out and left out again in one task (`layOut`,
   `terminal/create-terminal.ts`). Writing the style rule another way also made it right, by luck, until the rule changed.
 
-`verify-one-speed-open.cjs` opens the app again over running terminals and reads their size, and lets the window fail.
+`verify-one-speed-open.cjs` opens the app again over running terminals and reads their size, and lets the window fail, and
+reads when the splash gave way.
