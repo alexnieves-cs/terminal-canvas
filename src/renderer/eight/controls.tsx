@@ -79,7 +79,7 @@ export function Choice<T extends string>({ label, value, options, onChange, look
       box.style.setProperty('--z-thumb-w', `${on.offsetWidth}px`)
       if (box.dataset.thumb === undefined) requestAnimationFrame(() => { box.dataset.thumb = 'live' })
     }
-    // Not asked at once: that laid the whole page out in the middle of a render. The observer's first call comes after the layout and before the picture.
+    measure()
     const seen = new ResizeObserver(measure)
     seen.observe(box)
     for (const child of box.children) seen.observe(child)

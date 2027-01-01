@@ -278,7 +278,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       // Measured before it moves, and only on the way in: on the way out the camera stands on the old answer.
       if (levelOf(place) === 2 && levelOf(before.place) < 2) measure(place)
       // Focus was in a level that is being left, and a key pressed on the way must still reach the window.
-      if (host.current?.contains(document.activeElement) === true || document.activeElement === document.body) requestAnimationFrame(() => { host.current?.focus({ preventScroll: true }) })
+      if (host.current?.contains(document.activeElement) === true || document.activeElement === document.body) host.current?.focus({ preventScroll: true })
       fly(place, before.place)
       return
     }
