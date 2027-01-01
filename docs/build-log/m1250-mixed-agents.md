@@ -62,7 +62,7 @@ lane, both turns `read-only` with no folder. After the folder was named on a res
 the app opens, with that folder's rights, both ways.
 
 **Left as they were**
-- A message to Codex that starts with a dash is read as an option and refused, as before this. M1251 mends it.
+- A message to Codex that starts with a dash is read as an option and refused, as before this. M1251 mended it.
 - A Codex conversation saved before this has no lane options, so it stays read-only. A new one is needed.
 - The start sheet shows the task's backend and does not know the agent's.
 - An arrangement of several agents needs a CLI that takes an appended prompt. If the agent runs on Codex it is refused, and the
