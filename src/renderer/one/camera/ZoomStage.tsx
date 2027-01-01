@@ -164,11 +164,10 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       el.style.transform = drawn === null ? 'none' : `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.scale})`
       // Kept in the page and out of the picture: it is drawn and measured before it is reached. M1279. Drawn for good: what is
       // hidden has no pixels, and the graphics card then made a window full of them in the middle of the movement that needed them.
-      el.style.opacity = shown > 0.995 ? '1' : String(Math.max(shown, UNSEEN))
+      el.style.opacity = shown > 0.995 ? '1' : String(shown < 0.01 ? UNSEEN : shown)
       el.toggleAttribute('data-unseen', shown < 0.01)
-      // The browser takes the keyboard from what is hidden and gives it to nobody: a key pressed now would be lost.
+      // What is not to be seen must not keep the keyboard: a key pressed now would go to it.
       if (shown < 0.01 && el.contains(document.activeElement)) host.current?.focus({ preventScroll: true })
-      el.style.visibility = 'visible'
       if (p.level === 'floor') return
       el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
       // Its corners are the corners of what it grows out of, not those shrunk with it.
@@ -407,7 +406,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   useEffect(() => {
     const el = host.current
     if (el === null) return undefined
-    // M1279. Under way nothing is read from the page: a read makes the browser work out the frame that was just written, and then it does it again.
+    // M1279. Where the stage lies is not read again under way: a read makes the browser work out the frame that was just written, and then it does it again.
     const underWay = (): boolean => hand.current !== null || flying.current !== null
     let corner: Point | null = null
     const at = (e: MouseEvent): Point => {
@@ -419,8 +418,9 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
       const means = wheelMeans(e, {
-        // What a push set out to do it goes on doing, whatever comes under the pointer.
-        scrolls: !e.ctrlKey && !e.metaKey && !underWay() && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        // What a push set out to do it goes on doing, whatever comes under the pointer. A flight is asked about: a list that was
+        // flicked before Escape still coasts, and as a zoom that turned the flight round, back into the room.
+        scrolls: !e.ctrlKey && !e.metaKey && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
         tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
       })
       if (means.do === 'leave') return
@@ -479,7 +479,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
     }
   }, [camera, settle, slide, zoomBy])
 
-  // A room somebody points at or tabs to is drawn before they ask for it, and let go of if they do not: it is hidden,
+  // A room somebody points at or tabs to is drawn before they ask for it, and let go of if they do not: it is not to be seen,
   // and everybody in it is drawn again at every word they write. The keyboard is left on a card each time you step
   // back to the floor, so without an end that was every room you had been in last, for as long as you stayed here.
   const hinting = useRef<ReturnType<typeof setTimeout> | null>(null)
