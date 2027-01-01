@@ -5,6 +5,7 @@ import './one.css'
 import type { OneCommand } from '@shared/ipc-contract'
 import { cover } from '@renderer/covered'
 import { roomsClient } from '@renderer/rooms/rooms-client'
+import { takeOpenAt } from './open-at'
 import { roomWith, type OneEngine, type PartProps, type Place } from './contract'
 import type { FloorPlan } from './camera/levels'
 import { ZoomStage, type ZoomHandle } from './camera/ZoomStage'
@@ -66,7 +67,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
 
   useEffect(() => {
     // A room belongs to one workspace, so a switch starts from its floor.
-    setPlace({ level: 'floor' })
+    setPlace(takeOpenAt() ?? { level: 'floor' })
     setUnread(null)
     let gone = false
     client.load().catch((e: unknown) => { if (!gone) setUnread(e instanceof Error ? e.message : String(e)) })

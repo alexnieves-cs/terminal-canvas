@@ -98,6 +98,7 @@ export interface CenterPagesProps {
 }
 
 const MERGED = 'The app shows every workspace at once, which is only to look at. Close that view on the Mac first.'
+const MERGED_LEFT = 'Your rooms give out no new work while every workspace is shown at once. To see them: View, then Your Rooms.'
 
 export function CenterPages({
   centerView, chooseNavigator, setCenterView, leaveForCanvas,
@@ -138,7 +139,7 @@ export function CenterPages({
       {/* M1001. The One zoom window covers the shell; everything that runs the agents stays mounted under it. */}
       {oneZoom && engine !== undefined && <OneZoomHost engine={engine} />}
       {/* M1408. With the canvas in front the rooms go on. Not in the merged view, where no agent can be opened. */}
-      {!oneZoom && settingsRead && engine !== undefined && (merged ? <NobodyAnswers why={MERGED} /> : <RoomsBehind engine={engine} />)}
+      {!oneZoom && settingsRead && engine !== undefined && (merged ? <NobodyAnswers why={MERGED} left={MERGED_LEFT} /> : <RoomsBehind engine={engine} />)}
       {centerView === 'orchestration' && (
         <div className="shell__orch shell__orch--on" data-center-view="orchestration" role="presentation">
           <OrchestrationView

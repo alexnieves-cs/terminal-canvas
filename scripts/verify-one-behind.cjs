@@ -81,10 +81,22 @@ async function run(v) {
   await v.inApp('(w) => { setTimeout(() => w.close(), 0) }')
   const hid = await until(async () => (await v.windows()).app?.visible === false, 8000)
   ok('one-behind.close.1 with a room at work, closing the window hides it', hid === true, say(await v.windows().catch(String)))
+  // The panel says "I am up here", so its item has to be there and open it.
+  await p.js('window.quick.close()'); await sleep(600); await v.tray()
+  const up = await until(async () => (await v.windows()).panel?.visible === true && await p.js(`window.quick.hello().then((s) => s.app === 'here' && s.view.waits.length === 1)`), 15000)
+  ok('one-behind.close.3 closed from the canvas, the menu bar item opens the panel on the same rooms', up === true, say({ w: await v.windows(), q: await p.js('window.quick.hello()') }))
+  await p.js('window.quick.close()')
   await v.main.js(`require('electron').app.emit('activate')`)
   ok('one-behind.close.2 and the Dock brings it back, still on the canvas', await until(async () => (await v.windows()).app?.visible === true, 8000) === true && await v.js(`document.querySelector('.one') === null`))
 
-  // ── And back ──
+  await sleep(600); await v.tray(); await sleep(800)
+  ok('one-behind.close.4 and with its window open again the item is the canvas\'s own', (await v.windows()).panel?.visible !== true)
+
+  // ── And back, by what the panel would press ──
+  await v.inApp('(w) => { setTimeout(() => w.close(), 0) }'); await until(async () => (await v.windows()).app?.visible === false)
+  const went = await p.js(`window.quick.ask({ kind: 'go', place: { level: 'room', roomId: ${say(room().id)} } })`)
+  ok('one-behind.back.3 what is pressed in the panel opens the rooms at that place', went.ok === true && await until(() => v.js(`document.querySelector('.one')?.dataset.level === 'room'`)) === true && await until(async () => (await v.windows()).app?.visible === true) === true, say({ went, at: await v.js(`document.querySelector('.one')?.dataset.level`) }))
+  await v.js(`window.canvas.settings.set('labs.oneZoom', false).then(() => true)`); await until(() => v.js(`document.querySelector('.one') === null`))
   await v.js(`window.canvas.settings.set('labs.oneZoom', true).then(() => true)`)
   ok('one-behind.back.1 back in the rooms, the work is where the canvas left it', await until(() => v.js(`document.querySelector('.one')?.innerText.includes('yours to decide') ?? false`)) === true, await v.js(`document.querySelector('.one')?.innerText.slice(0, 400)`))
   const at = execFileSync('git', ['log', '--format=%s', 'main'], { cwd: v.repo, encoding: 'utf8' }).trim()

@@ -43,7 +43,7 @@ const BUSY_MS = 6 * 60_000
 
 const no = (kind: DecideNo, reason: string): DecideReply => ({ kind: 'no', no: kind, reason })
 const GONE = no('gone', 'That does not wait for you any more in the workspace that is open.')
-const OFF = no('closed', 'Your rooms were closed in the middle of this, before anything was done. Open them and try again.')
+const OFF = no('closed', 'The app went from your rooms to the canvas, or back, in the middle of this, before anything was done. Try again.')
 const MOVED = no('moved', 'It moved while you were looking, so nothing was done. Open it again to see it as it is now.')
 
 /** One reading of a piece of work. `whole`: everything was read, and the folder still held exactly this. */
@@ -249,7 +249,7 @@ function Read({ engine, rooms, item, job }: { engine: OneEngine; rooms: readonly
   return null
 }
 
-/** Tells main when the list is another one, and not for each word an agent writes. */
+/** Mounted with the window and, with the canvas in front, without it. Tells main when the list is another one, and not for each word an agent writes. */
 function useTell(engine: OneEngine, rooms: readonly Room[] | null): void {
   const asks = useApprovals(), rules = useRoomWaitings()
   const now = useRef({ engine, rooms })

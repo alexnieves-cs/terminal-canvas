@@ -60,6 +60,13 @@ export function joinHistory<T>(h: History<T>, change: (state: T) => T): History<
   return { past: h.past.map(change), present: change(h.present), future: h.future.map(change) }
 }
 
+/** What a state of `from` became in `to`, for whoever holds one: a starter caption's undo knows its moment by the state itself. */
+export function joinedState<T>(from: History<T>, to: History<T>, state: T): T {
+  if (state === from.present) return to.present
+  const back = from.past.indexOf(state), on = from.future.indexOf(state)
+  return back !== -1 ? (to.past[back] as T) : on !== -1 ? (to.future[on] as T) : state
+}
+
 /** A no-op at the beginning of history — Cmd+Z on a fresh canvas does nothing. */
 export function undoHistory<T>(h: History<T>): History<T> {
   if (h.past.length === 0) return h
