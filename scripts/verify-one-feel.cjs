@@ -12,6 +12,7 @@ buildSync({
   stdin: { resolveDir: ROOT, loader: 'ts', contents: `
     export * from './src/renderer/one/feel/moments'
     export * from './src/renderer/one/feel/notes'
+    export { talkOf } from './src/renderer/one/room/view'
     export { SETTINGS, ONE_ZOOM_CATEGORY } from './src/shared/settings-schema'
     export { SETTINGS_PANES } from './src/renderer/settings/panes'` },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', loader: { '.css': 'empty' }, alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }
@@ -111,6 +112,15 @@ const found = { kind: 'found', at: T, agent: 'p:kit', change, findings: ['x'] }
 {
   const mine = M.SETTINGS.filter((s) => s.category === M.ONE_ZOOM_CATEGORY)
   ok('one.feel.settings.1 light is on, sound is off until it is turned on, and the current app shows neither', mine.find((s) => s.id === 'one.light')?.default === true && mine.find((s) => s.id === 'one.sound')?.default === 'off' && M.SETTINGS_PANES.every((p) => !p.categories.includes(M.ONE_ZOOM_CATEGORY)), say(mine.map((s) => [s.id, s.default])))
+}
+{
+  // M1283. Where an accepted proof lands: the line about THIS accept, in the room's own list, and no other line of yours.
+  const merged = { into: 'main', sha: 's', at: T + 5 }, yes = (by) => ({ kind: 'accepted', at: T + 5, by, merged, ...(by === 'rule' ? { rule: 'go-ahead' } : {}) })
+  const asked = { kind: 'sent-back', at: T + 1, by: 'you', words: 'Make the button bigger' }, mine = [given('p:ada'), asked, built]
+  const later = { itemId: 'w2', events: [given('p:kit'), { ...asked, at: T + 9, words: 'Not this one' }] }
+  const look = (events, more = []) => { const r = room(events); r.handovers.push(...more); const lines = M.talkOf(r); return lines[M.acceptedLine(r, 'w1', lines)]?.text ?? null }
+  const at = { you: look([...mine, yes('you')]), newer: look([...mine, yes('you')], [later]), rule: look([...mine, yes('rule')]), outside: look([...mine, yes('outside')]), undone: look([...mine, yes('you'), { kind: 'undone', at: T + 6, by: 'you' }]) }
+  ok('one.feel.home.1 accepted work lands on the line that says so, and where the room has none it does not take another line of yours', at.you === 'Accepted. It is in main.' && at.newer === at.you && at.rule === null && at.outside === null && at.undone === null, say(at))
 }
 const bad = results.filter((r) => !r.pass)
 console.log(`${results.length - bad.length} of ${results.length} checks passed`)

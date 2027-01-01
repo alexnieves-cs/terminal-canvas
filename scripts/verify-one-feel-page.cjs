@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (x) => JSON.stringify(x)
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 300s'); app.exit(1) }, 300000)
+const watchdog = setTimeout(() => { console.log('FAIL  one.feel.watchdog did not finish in 360s'); app.exit(1) }, 360000)
 
 /** Hears sounds without a sound card, and writes down every element that is put on the layers. */
 const WATCH = `
@@ -28,8 +28,8 @@ const WATCH = `
 
 app.whenReady().then(async () => {
   const page = await openGallery('try')
-  const open = async (motion, set) => {
-    const win = new BrowserWindow({ width: 1280, height: 820, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false, contextIsolation: true, partition: `feel-${motion}-${Object.keys(set).length}` } })
+  const open = async (motion, set, width = 1280, height = 820) => {
+    const win = new BrowserWindow({ width, height, useContentSize: true, show: false, webPreferences: { backgroundThrottling: false, contextIsolation: true, partition: `feel-${motion}-${Object.keys(set).length}-${width}` } })
     win.showInactive()
     const wc = win.webContents
     await win.loadURL(page.url(''))
@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
     await js(WATCH + Object.entries(set).map(([id, v]) => `await window.canvas.settings.set(${say(id)}, ${say(v)});`).join(''))
     return { js, until }
   }
-  const [a, still, dark] = await Promise.all([open('no-preference', { 'one.sound': 'on' }), open('reduce', {}), open('no-preference', { 'one.light': false, 'one.sound': 'behind' })])
+  const [a, still, dark, far] = await Promise.all([open('no-preference', { 'one.sound': 'on' }), open('reduce', {}), open('no-preference', { 'one.light': false, 'one.sound': 'behind' }), open('no-preference', {}, 700, 700)])
   const waits = `seen.some((s) => /^Waiting for you/.test(s.words))`
   await Promise.all([a.until(waits, 'something that needs you'), still.until(waits, 'something that needs you, with Reduce Motion')])
   const seen = await a.js('return seen'), calm = await still.js('return seen')
@@ -113,7 +113,9 @@ app.whenReady().then(async () => {
   const papers = `document.querySelectorAll('.one-feel__paper, .one-feel__slip').length`
   const leave = (w, then = '') => w.js(`seen.length = 0; ${CLOSE}.click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); ${then}`)
   await dark.js(`await window.canvas.settings.set('one.light', true)`)
-  await Promise.all([accept(still), accept(dark)])
+  await far.js(`document.querySelector('.one-stage').dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 300, clientX: 350, clientY: 350 }))`)
+  await sleep(700)
+  await Promise.all([accept(still), accept(dark), accept(far)])
   const set = await leave(a, `const s = document.querySelector('.proof.z8-sheet'); return { papers: ${papers}, sheet: s === null ? 'gone' : getComputedStyle(s).opacity }`)
   await a.until(`seen.some((s) => s.what === 'ring' && s.mark === 'done')`, 'the slip to land', 100)
   const landed = await a.js(`const q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] }, r = [...document.querySelectorAll('.one-feel__ring[data-mark="done"]')].pop(), l = [...document.querySelectorAll('.room__feed li:has(.room__you)')].pop(); return { ring: q(r), line: q(l), text: l.textContent, slip: seen.find((s) => s.what === 'slip')?.words, papers: ${papers}, moving: document.querySelector('.one-stage[data-moving]') !== null }`)
@@ -123,12 +125,17 @@ app.whenReady().then(async () => {
   ok('one.feel.page.13 it goes home once, and nothing of it stays', twice.slips === 1 && twice.left === 0, say(twice))
   await leave(still)
   await still.until(`seen.some((s) => s.what === 'ring' && s.mark === 'done')`, 'the still ring', 60)
-  const quietly = await still.js(`return { kinds: seen.filter((s) => s.mark === 'done').map((s) => s.what + s.moves), papers: seen.filter((s) => s.what === 'paper' || s.what === 'slip').length, line: [...document.querySelectorAll('.room__feed li:has(.room__you)')].pop().textContent }`)
-  ok('one.feel.page.14 with Reduce Motion nothing folds, and a still ring stands by the line that says it', quietly.papers === 0 && quietly.kinds.includes('ring0') && /Accepted/.test(quietly.line), say(quietly))
+  const quietly = await still.js(`return { kinds: seen.filter((s) => s.mark === 'done').map((s) => s.what + s.moves), papers: seen.filter((s) => s.what === 'paper' || s.what === 'slip').length, ...(() => { const q = (e) => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2) }, l = [...document.querySelectorAll('.room__feed li:has(.room__you)')].pop(); return { line: l.textContent, off: Math.abs(q(l) - q([...document.querySelectorAll('.one-feel__ring[data-mark="done"]')].pop())) } })() }`)
+  ok('one.feel.page.14 with Reduce Motion nothing folds, and a still ring stands by the line that says it', quietly.papers === 0 && quietly.kinds.includes('ring0') && /Accepted/.test(quietly.line) && quietly.off < 12, say(quietly))
   // On the way to the room, somebody chooses the floor.
-  const other = await leave(dark, `const was = ${papers}; [...document.querySelectorAll('.one-bar__path button')][0].click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return { was, now: ${papers} }`)
+  const other = await leave(dark, `const was = ${papers}; [...document.querySelectorAll('.one-bar__path button')][0].click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const s = document.querySelector('.proof.z8-sheet'); return { was, now: ${papers}, sheet: s === null ? 'gone' : getComputedStyle(s).opacity }`)
   await dark.until(`document.querySelector('.one').dataset.level === 'floor' && document.querySelector('.one-stage[data-moving]') === null`, 'the floor')
-  ok('one.feel.page.15 chosen another way halfway, it is put away at once', other.was === 2 && other.now === 0 && (await dark.js(`return ${papers}`)) === 0, say(other))
+  ok('one.feel.page.15 chosen another way halfway, it is put away at once', other.was === 2 && other.now === 0 && other.sheet !== '0' && (await dark.js(`return ${papers}`)) === 0, say(other))
+  // Pinched all the way out by hand, in a window so small that the floor has scrolled. The sheet has gone under the hand already.
+  await far.js(`seen.length = 0; const at = document.querySelector('.proof.z8-sheet'); for (let i = 0; i < 40 && document.querySelector('.one').dataset.level === 'proof'; i += 1) { at.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 22, clientX: 350, clientY: 350 })); await new Promise((r) => setTimeout(r, 16)) }`)
+  await far.until(`document.querySelector('.one').dataset.level === 'floor' && seen.some((s) => s.what === 'ring' && s.mark === 'done')`, 'the slip to land on the floor', 150)
+  const down = await far.js(`const q = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2].map(Math.round) }, card = [...document.querySelectorAll('[data-room-card]')].find((c) => /Faster photos/.test(c.textContent)); return { ring: q([...document.querySelectorAll('.one-feel__ring[data-mark="done"]')].pop()), card: q(card), scrolled: Math.round(document.querySelector('.one-layer[data-one-level="floor"]').getBoundingClientRect().top), drew: seen.map((s) => s.what + ' ' + s.words) }`)
+  ok('one.feel.page.16 pinched out to a floor that has scrolled, no paper comes from nowhere, and the slip lands on the card and says so', down.scrolled < -10 && Math.abs(down.ring[0] - down.card[0]) < 4 && Math.abs(down.ring[1] - down.card[1]) < 4 && !down.drew.some((d) => d.startsWith('paper')) && down.drew.some((d) => d.startsWith('slip')) && down.drew.some((d) => /^said You accepted/.test(d)), say(down))
   page.close()
 }).catch((e) => { ok(`one.feel threw: ${e.stack ?? e}`, false) }).finally(() => {
   clearTimeout(watchdog)

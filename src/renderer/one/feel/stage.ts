@@ -22,6 +22,8 @@ const FOLD_MS = 300, SHRINK_MS = 200, DROP_MS = 380
 const FAR_MS = 160
 /** A camera that has not come to rest by then has been taken somewhere else. */
 const HOME_PATIENCE_MS = 1_500
+/** What the floor keeps clear at the bottom (`CLEAR` in OneZoom), and a little more. */
+const PROMPT_PX = 140
 
 interface Box { x: number; y: number; w: number; h: number }
 const make = (className: string, tone?: Mark): HTMLElement => { const el = document.createElement('div'); el.className = className; if (tone !== undefined) el.dataset.mark = tone; return el }
@@ -223,21 +225,25 @@ export class FeelStage {
    * M1283. ACCEPTED WORK GOES HOME. The sheet folds over, is a slip with a tick and its name, and drops where the work now stands:
    * the line that says it was accepted, or the room's card on the floor. It starts as the camera leaves and never holds it up.
    * The sheet itself is only hidden, by an animation that gives it back: somebody who returns at once finds it whole.
+   * `line` is which line of the room's talk says so, or -1. `done` hears whether it landed: what did not has been shown to nobody here.
    */
-  fold(roomId: string, itemId: string, to: Place, told: Told): void {
+  fold(roomId: string, itemId: string, to: Place, told: Told, line: () => number, done: (landed: boolean) => void): void {
     this.unfold()
     const still = isStill(), sheet = this.root.querySelector<HTMLElement>(`[data-proof="${CSS.escape(itemId)}"]`)?.closest<HTMLElement>('.z8-sheet') ?? null
     const o = this.host.getBoundingClientRect(), b = sheet?.getBoundingClientRect(), began = performance.now()
     const mine: Animation[] = [], els: HTMLElement[] = []
-    let timer = 0
-    const over = (): void => { if (this.folding === over) this.folding = null; this.live.delete(over); clearTimeout(timer); for (const a of mine) a.cancel(); for (const el of els) el.remove() }
+    let timer = 0, ended = false
+    const end = (landed: boolean): void => { if (ended) return; ended = true; if (this.folding === over) this.folding = null; this.live.delete(over); clearTimeout(timer); for (const a of mine) a.cancel(); for (const el of els) el.remove(); done(landed) }
+    const over = (): void => end(false)
     this.folding = over; this.live.add(over)
     const go = (el: HTMLElement, frames: Keyframe[], duration: number, delay = 0, easing = EASE): Animation => { const a = el.animate(frames, { duration, delay, easing, fill: 'both' }); mine.push(a); return a }
 
     const land = (): void => {
-      const at = this.home(to, roomId)
-      over()
+      const at = this.home(to, roomId, line())
+      end(at !== null)
       if (at === null) return
+      if (this.here.childElementCount === 0) this.by.clear()
+      this.by.add(at.el)
       this.mark('accepted', 'done', { box: at.box, round: false }, still)
       // The line in the room says it in words already. On the floor, and where there is no line, they stand beside it.
       if (!at.said) { this.saying = []; this.say(told, 'done', at.box, still, false) }
@@ -250,56 +256,64 @@ export class FeelStage {
     }
     if (still || sheet === null || b === undefined || b.width < 1) { rested(land); return }
 
+    // Pinched away, it has shrunk and faded under the hand already: a whole sheet of paper over that would come from nowhere.
+    const whole = b.width > sheet.offsetWidth * 0.7 && Number(getComputedStyle(sheet.closest('.one-layer') ?? sheet).opacity) > 0.7
     const box = { x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height }
     const paper = make('one-feel__paper', 'done'), slip = make('one-feel__slip', 'done'), name = document.createElement('span')
-    els.push(paper, slip)
+    els.push(slip)
+    if (whole) els.push(paper)
     paper.append(make('one-feel__half'), make('one-feel__half one-feel__half--low'))
     Object.assign(paper.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` })
     name.textContent = told.title ?? told.words; name.dir = 'auto'
     slip.append(make('one-feel__tick'), name)
-    this.host.append(paper, slip)
+    this.host.append(...els)
     // Folded, what is left is the upper half.
-    const x0 = box.x + box.w / 2, y0 = box.y + box.h / 4, small = { x: slip.offsetWidth / box.w, y: slip.offsetHeight / (box.h / 2) }
-    go(sheet, [{ opacity: 0 }, { opacity: 0 }], HOME_PATIENCE_MS + 1_000)
-    go(paper.lastElementChild as HTMLElement, [{ transform: 'none' }, { transform: 'rotateX(180deg)' }], FOLD_MS, 0, 'cubic-bezier(0.5, 0, 0.3, 1)')
-    go(paper, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `scale(${small.x.toFixed(4)}, ${small.y.toFixed(4)})`, opacity: 0 }], SHRINK_MS, FOLD_MS - 40)
+    const x0 = box.x + box.w / 2, y0 = box.y + box.h / (whole ? 4 : 2), small = { x: slip.offsetWidth / box.w, y: slip.offsetHeight / (box.h / 2) }
+    if (whole) {
+      go(sheet, [{ opacity: 0 }, { opacity: 0 }], HOME_PATIENCE_MS + 1_000)
+      go(paper.lastElementChild as HTMLElement, [{ transform: 'none' }, { transform: 'rotateX(180deg)' }], FOLD_MS, 0, 'cubic-bezier(0.5, 0, 0.3, 1)')
+      go(paper, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `scale(${small.x.toFixed(4)}, ${small.y.toFixed(4)})`, opacity: 0 }], SHRINK_MS, FOLD_MS - 40)
+    }
     const at = (x: number, y: number, size: number): string => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${size.toFixed(3)})`
-    go(slip, [{ transform: at(x0, y0, 1.5), opacity: 0 }, { transform: at(x0, y0, 1), opacity: 1 }], SHRINK_MS, FOLD_MS - 40).onfinish = () => {
+    go(slip, [{ transform: at(x0, y0, 1.5), opacity: 0 }, { transform: at(x0, y0, 1), opacity: 1 }], SHRINK_MS, whole ? FOLD_MS - 40 : 0).onfinish = () => {
       const drop = (delay = 0): void => {
-        const home = this.home(to, roomId)
+        const home = this.home(to, roomId, line())
         if (home === null) { over(); return }
-        const x1 = home.box.x + Math.min(home.box.w / 2, 150), y1 = home.box.y + home.box.h / 2, up = Math.min(70, Math.hypot(x1 - x0, y1 - y0) * 0.16)
+        const x1 = home.box.x + Math.min(home.box.w / 2, 150), y1 = home.box.y + Math.min(home.box.h / 2, 90), up = Math.min(70, Math.hypot(x1 - x0, y1 - y0) * 0.16)
         // Measured where it will stand, so a room is landed in as the camera arrives and not after it.
         go(slip, Array.from({ length: 13 }, (_, i) => { const t = i / 12, high = 4 * t * (1 - t); return { transform: at(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - up * high, 1 - 0.45 * t * t), opacity: i === 12 ? 0 : 1 } }), DROP_MS, delay, CARRY).onfinish = () => rested(land)
       }
-      const ahead = this.home(to, roomId)?.ahead
-      if (ahead === true) drop(to.level === 'floor' ? FAR_MS : 0); else rested(drop)
+      const ahead = this.home(to, roomId, line())?.ahead
+      if (ahead === true) drop(to.level === 'floor' && whole ? FAR_MS : 0); else rested(drop)
     }
   }
-  /** Somewhere else was chosen, or it was opened again. */
+  /** Somewhere else was chosen, or a hand has taken the camera and may be on its way back. */
   unfold(): void { this.folding?.() }
 
   /** Where accepted work stands once the camera is there. That is known while it is still on its way into the window, unless it is a floor that scrolls: nobody here knows how far it will be. */
-  private home(to: Place, roomId: string): { box: Box; said: boolean; ahead: boolean } | null {
+  private home(to: Place, roomId: string, line: number): { el: Element; box: Box; said: boolean; ahead: boolean } | null {
     const layer = this.layer(to)
     if (layer === null) return null
     const size = this.host.getBoundingClientRect(), a = layer.getBoundingClientRect(), k = size.width > 0 ? a.width / size.width : 0
     const rest = (el: Element | null | undefined): Box | null => {
       const r = el?.getBoundingClientRect()
-      if (r === undefined || r.width < 1 || k <= 0) return null
-      return { x: (r.left - a.left) / k, y: (r.top - a.top) / k, w: r.width / k, h: r.height / k }
+      return r === undefined || r.width < 1 || k <= 0 ? null : { x: (r.left - a.left) / k, y: (r.top - a.top) / k, w: r.width / k, h: r.height / k }
     }
     if (to.level === 'floor') {
-      const box = rest(layer.querySelector(`[data-room-card="${CSS.escape(roomId)}"]`))
-      if (box === null) return null
-      const fits = [...layer.querySelectorAll('[data-room-card]')].every((c) => { const r = rest(c); return r === null || r.y + r.h <= size.height })
-      if (!fits) box.y += a.top - size.top
-      return !fits && !this.moving && (box.y + box.h < 0 || box.y > size.height) ? null : { box, said: false, ahead: fits }
+      const el = layer.querySelector(`[data-room-card="${CSS.escape(roomId)}"]`), box = rest(el)
+      if (el === null || box === null) return null
+      // At rest it is where it is. Before that, only a floor that cannot scroll is known: one whose cards end well above the prompt bar.
+      if (!this.moving) { box.y += a.top - size.top; return box.y + box.h < 0 || box.y > size.height ? null : { el, box, said: false, ahead: false } }
+      return { el, box, said: false, ahead: [...layer.querySelectorAll('[data-room-card]')].every((c) => { const r = rest(c); return r === null || r.y + r.h <= size.height - PROMPT_PX }) }
     }
-    const feed = layer.querySelector('.room__feed'), list = rest(feed), line = [...feed?.querySelectorAll('li:has(.room__you)') ?? []].pop(), box = rest(line)
-    if (list === null) return null
-    // Somebody is reading further up, or others have spoken since: then it is the talk it went into.
-    return box !== null && box.y >= list.y - 4 && box.y + box.h <= list.y + list.h + 4 ? { box: { x: box.x - 10, y: box.y - 7, w: box.w + 14, h: box.h + 14 }, said: true, ahead: true } : { box: list, said: false, ahead: true }
+    const feed = layer.querySelector('.room__feed'), list = rest(feed), panel = rest(feed?.closest('.room__talk'))
+    if (feed === null || list === null) return null
+    // What can be seen of it: in a narrow window the panel scrolls as well.
+    const top = Math.max(list.y, panel?.y ?? 0, 0), low = Math.min(list.y + list.h, panel === null ? Infinity : panel.y + panel.h, size.height)
+    const el = line < 0 ? undefined : feed.querySelectorAll('li')[line], box = rest(el)
+    if (el !== undefined && box !== null && box.y >= top - 4 && box.y + box.h <= low + 4) return { el, box: { x: box.x - 10, y: box.y - 7, w: box.w + 14, h: box.h + 14 }, said: true, ahead: true }
+    // No line says so, or somebody is reading further up: then it is the talk it went into, and the words are said beside it.
+    return low - top < 24 ? null : { el: feed, box: { ...list, y: top, h: low - top }, said: false, ahead: true }
   }
 
   /** The camera has set off: what was drawn by an agent would be left hanging where it stood. With a list that scrolled, only

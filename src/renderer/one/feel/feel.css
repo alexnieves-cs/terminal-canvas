@@ -25,7 +25,7 @@
 [data-eight] :is(.one-feel__parcel, .one-feel__spark) { left: 0; top: 0; will-change: transform, opacity; }
 [data-eight] .one-feel__spark { width: 14px; height: 14px; border-radius: var(--z-r-full); background: var(--z-feel); box-shadow: 0 0 0 5px color-mix(in srgb, var(--z-feel) 25%, transparent); }
 [data-eight] .one-feel__parcel { max-width: 250px; box-sizing: border-box; padding: 10px 17px; border-radius: var(--z-r-full); background: var(--z-solid); box-shadow: 0 0 0 2px var(--z-feel), 0 14px 34px -8px color-mix(in srgb, var(--z-feel) 60%, transparent); color: var(--z-ink); font: 600 var(--z-fs-ui)/20px var(--z-ui); font-variation-settings: var(--z-round); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (forced-colors: active) { [data-eight] .one-feel__said { border: 1px solid; } }
+@media (forced-colors: active) { [data-eight] :is(.one-feel__said, .one-feel__slip, .one-feel__half) { border: 1px solid; } }
 
 /* M1283. The accepted proof, folding. Two blank halves over the sheet, and the slip they become. */
 [data-eight] .one-feel__paper { transform-origin: 50% 25%; perspective: 1600px; will-change: transform, opacity; }

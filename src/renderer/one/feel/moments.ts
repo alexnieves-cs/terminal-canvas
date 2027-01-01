@@ -193,6 +193,13 @@ export function gestureOf(moments: readonly Moment[]): Gesture | null {
 }
 
 /** What stands beside the light, so that colour is never the only thing that says it. A title is anybody's words and may be long, so it is last and is what gets cut. */
+/** Which line of the room's talk says that this work was accepted, or -1: the talk has one only when it was you. */
+export function acceptedLine(room: Room | undefined, itemId: string, lines: readonly { key: string }[]): number {
+  const events = standingEvents(room?.handovers.find((h) => h.itemId === itemId)?.events ?? [])
+  const i = events.map((e) => e.kind).lastIndexOf('accepted')
+  return i < 0 ? -1 : lines.findIndex((l) => l.key === `${itemId}/${i}`)
+}
+
 export function wordsOf(m: Moment, name: string | undefined, title: string | undefined, toRoom?: string): string {
   const what = title === undefined || title.trim() === '' ? 'a piece of work' : `“${title}”`, who = name ?? 'An agent'
   switch (m.kind) {
