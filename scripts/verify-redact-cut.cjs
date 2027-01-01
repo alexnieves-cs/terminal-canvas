@@ -61,7 +61,7 @@ for (const name of ['RSA PRIVATE KEY', 'PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PG
 const pem = `-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\n${rows(12)}\n${body(30)}==\n-----END RSA PRIVATE KEY-----`
 const inside = pem.replace(/-----[^\n]*-----|^[A-Z][\w-]*: .*$/gm, '').replace(/\n+/g, '\n').trim()
 const DRESS = { indented: (l) => `    ${l}`, 'a diff': (l) => `- ${l}`, 'a diff, tight': (l) => `+${l}`, 'a space after': (l) => `${l} `, numbered: (l, i) => `${String(i + 1).padStart(6)}\t${l}`, 'windows': (l) => `${l}\r`,
-  'a log': (l) => `web-1  | ${l}`, 'a time': (l, i) => `12:00:${String(i + 10)} ${l}`, grep: (l, i) => `id_rsa:${i + 10}:${l}`, 'a box': (l) => `│ ${l.padEnd(70)} │`, comment: (l) => `# ${l}`, 'two numbers': (l, i) => `${i + 10}   ${i + 11} + ${l}`, code: (l) => `"${l}\\n" +` }
+  'a log': (l) => `web-1  | ${l}`, 'a time': (l, i) => `12:00:${String(i + 10)} ${l}`, grep: (l, i) => `id_rsa:${i + 10}:${l}`, 'a box': (l) => `│ ${l.padEnd(70)} │`, comment: (l) => `# ${l}`, 'two numbers': (l, i) => `${i + 10}   ${i + 11} + ${l}`, 'a joined string': (l) => `"${l}" +`, code: (l) => `"${l}\\n" +` }
 for (const [name, dress] of Object.entries(DRESS)) {
   const text = `before\n${pem.split('\n').map(dress).join('\n')}\nafter`
   for (let n = 60; n < text.length - 60; n += 11) {
@@ -74,6 +74,7 @@ const json = JSON.stringify({ a: 1, key: pem, b: 'after' })
 for (let n = 40; n < json.length - 20; n += 7) if (shows(redactCut(json.slice(0, n), { end: true }).text, inside) || shows(redactCut(json.slice(n), { start: 'word' }).text, inside)) wrong.push(`json ${n}`)
 const LINE = { returns: `before\r${pem.replace(/\n/g, '\r')}\rafter`,  spaces: `export KEY="${pem.replace(/\n/g, ' ')}"`, unbroken: `KEY=${pem.replace(/Proc.*|DEK.*/g, '').replace(/\n/g, '')}` }
 for (const [name, text] of Object.entries(LINE)) for (let n = 160; n < text.length - 100; n += 7) if (shows(redactCut(text.slice(0, n), { end: true }).text, inside) || shows(redactCut(text.slice(n), { start: 'word' }).text, inside)) wrong.push(`${name} ${n}`)
+for (const c of [{ start: 'word' }, { start: 'line' }, { end: true }]) if (shows(redactCut(inside.split('\n').slice(1).map((l) => `"${l}" +`).join('\n'), c).text, inside)) wrong.push(`joined, from a row ${say(c)}`)
 // One fixed key cannot see a mistake that one key in fifty has.
 for (let n = 0; n < 1500; n++) {
   const b = key64(3000), one = redactCut(`KEY=-----BEGIN RSA PRIVATE KEY-----${n % 2 ? ' ' : ''}${b}`, { end: true }).text
@@ -90,7 +91,7 @@ ok('redact-cut.pem.1 a private key, PGP\'s too, does not show a row of itself wh
 const same = ['', 'plain words', 'the last task is done', '修好了 測試都通過了', 'src/renderer/one/OneZoom.tsx', 'commit 4cede537f0d38b1c5619ba99e9611322be196f4e', 'see https://example.com/a', '{"a":1,"b":[2,3]}', 'an email to amy@example.com']
 const lost = same.filter((t) => redactCut(t, { end: true }).text !== t || redactCut(`first\n${t}`, { start: 'line' }).text !== `first\n${t}`)
 const log = Array.from({ length: 300 }, (_, i) => `ok ${i} a line of a test run`).join('\n')
-const kept = ['Results\nSummary\n---', 'src\ndocs\nREADME\n--', 'cd\n/Users/Amy/Projects/terminal2/Documents/build/output\nls', 'src/renderer/One2/components/Terminal/pictures/index',
+const kept = ['Results\nSummary\n---', 'src\ndocs\nREADME\n--', 'cd\n/Users/Amy/Projects/terminal2/Documents/build/output\nls', 'src/renderer/One2/components/Terminal/pictures/index', '/Users/amy/Projects/terminalCanvas/src/sharedThings/OneZoom2/index', '/Users/amy/GitHub/terminalCanvas/src/M1400/appServer/v2/API', '/Users/amy/Library/ApplicationSupport/TerminalCanvas/v2/Cache', 'src/main/java/com/acme/OrderServiceV2/OrderControllerTest', 'src/renderer/one/panels/AgentCard2/helpers/readTheWholeThing',
   '-----BEGIN PRIVATE KEY-----\nExpected: a\nReceived: b\nfailed', 'passed\nfailed\n-----END PRIVATE KEY-----\nend', `${log}\ngrep "-----END RSA PRIVATE KEY-----" src`, `Fix the check for -----BEGIN PRIVATE KEY----- in src and go on\n${log}`, `${log}\n-----BEGIN PRIVATE KEY-----\nis the first line`,
   `one\n${'='.repeat(70)}\nFAILED test_a.py`, `a\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}  file\nb`, `x\n${'4cede537f0d38b1c5619ba99e9611322be196f4e4cede537f0d38b1c5619ba99'}\ny`]
 for (const t of kept) for (const c of [{ start: 'line' }, { end: true }, { start: 'line', end: true }]) if (redactCut(t, c).text !== t) lost.push(`${say(c)} ${redactCut(t, c).text.slice(0, 60)}`)

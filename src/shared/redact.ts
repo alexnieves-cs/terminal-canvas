@@ -200,10 +200,11 @@ function withoutHalfAtStart(text: string): string {
   return out.replace(/^(?:e?a?r?er|r)\s+[\w.~+/=-]{16,}|^\s+(?=[A-Za-z._~+/=-]{0,200}[0-9])[\w.~+/=-]{16,}|^[\w.~+/=-]+/, '')
 }
 
-/** A folder path is made of the same letters, but its parts are words. A long key has a part or two like that by chance, so count letters. */
+const WORD = /^(?:[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,}){0,5}|[a-z]?[A-Z]{1,4}|[a-zA-Z])[0-9]{0,4}$/
+/** A folder path is made of the same letters, but its parts are words. A long key has a few like that by chance, so they must hold most of the letters. */
 function isPath(run: string): boolean {
-  const words = run.split('/').filter((x) => /^[A-Z]?[a-z]{2,}[0-9]{0,3}$/.test(x))
-  return words.length >= 2 && words.join('').length * 2 > run.length
+  const words = run.split('/').filter((x) => WORD.test(x))
+  return words.length >= 3 && words.join('').length * 3 > run.replace(/\//g, '').length * 2
 }
 /** A row of a private key's body, or all of it on one line. Upper case, lower case and a digit: a rule of `=====` and a hash are not. */
 const isRow = (run: string): boolean => /[a-z]/.test(run) && /[A-Z]/.test(run) && /[0-9]/.test(run) && !isPath(run)
@@ -240,12 +241,14 @@ function withoutRows(text: string): string {
   const bare = (i: number, width: number): string => {
     // A row is not this long, and a long line of spaces would be read again from each of them.
     if (at(i).length > 400) return ''
-    const cut = at(i).slice(width).replace(/["'\\\s│|]+$/, '')
-    return isPart(cut) ? cut : at(i).replace(/^[\s"'>|+-]+|["'\\\s]+$/g, '')
+    const cut = unjoined(at(i).slice(width)).replace(/["'\\\s│|]+$/, '')
+    return isPart(cut) ? cut : unjoined(at(i)).replace(/^[\s"'>|+-]+|["'\\\s]+$/g, '')
   }
+  /** Code joins two strings with a plus, which is a letter of a key too. */
+  const unjoined = (x: string): string => x.replace(/["'`]\s{0,8}[+,.&]\s{0,8}$/, '')
   /** What a cut left of a row, at the end of a line that may have lost what stood before the row. -1 for none. */
   const tail = (i: number): number => {
-    const m = /[A-Za-z0-9+/]{1,76}={0,2}(?=["'`\\\s│|]{0,40}$)/.exec(at(i).slice(-120))
+    const m = /[A-Za-z0-9+/]{1,76}={0,2}(?=["'`\\\s│|]{0,40}$)/.exec(unjoined(at(i).slice(-120)))
     return m !== null && isPart(m[0]) ? Math.max(0, at(i).length - 120) + m.index : -1
   }
   /** In code a quote and a plus stand between two rows. */
@@ -265,7 +268,7 @@ function withoutRows(text: string): string {
     const over = headerOver(i, width)
     if (over !== -1) { all(over, headerIn(over)); for (let k = over + 1; k < i; k++) all(k) }
     // The cut fell in the row before this one.
-    else if (i === 1 && tail(0) !== -1) all(0, tail(0))
+    else if (i === 1 && !gone.has(0) && tail(0) !== -1) all(0, tail(0))
     const next = isSeam(i + 1) && (at(i + 1) !== '' || i + 2 === last) ? i + 2 : i + 1
     if (next <= last && rowsIn(at(next)) === null && isPart(bare(next, width))) {
       all(next)
