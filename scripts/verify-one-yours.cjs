@@ -163,6 +163,10 @@ app.whenReady().then(async () => {
     key('echo no-$((40+4))\r'); await sleep(400)
     const shownOnly = await js(`return { ran: tail('odd').includes('no-44'), typed: tail('odd').includes('echo no-'), on: document.activeElement.closest('.xterm') === null }`)
     eq('yours.outside.1 shown from outside it is seen and does not take the keyboard, so that what you were typing does not run in it', shownOnly, { ran: false, typed: false, on: true })
+    await js(`document.querySelector('.yours-full .xterm').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+    shells.get('odd').kill(); await until(`btn('Start it again') !== undefined && document.activeElement === btn('Start it again')`, 'the keyboard on Start it again, once somebody has pressed in it')
+    await js(`btn('Start it again').click()`); await until(`document.activeElement.closest('.xterm')`, 'the keyboard in it again')
+    ok('yours.outside.2 once you press in it, it gives and takes the keyboard as any of yours does', true)
     await js(`document.querySelector('#typing')?.remove(); go({ level: 'room', roomId: 'web' }); window.strays?.splice(0)`); await until(`window.place.level === 'room' && tiles().length === 2`, 'the room after that'); await sleep(200)
 
     /* Out, and back. */
@@ -172,7 +176,7 @@ app.whenReady().then(async () => {
     const out = await js(`return { on: document.activeElement.getAttribute('role'), still: panelIds().includes('odd'), run: registry.get('odd').status.kind, free: btn('Bring one in') !== undefined }`)
     await js(`btn('Undo').click()`)
     await until(`tiles().length === 2`, 'it back')
-    eq('yours.out.1 taken out it is on the canvas only and goes on, and Undo brings it back', [out, born.length], [{ on: 'status', still: true, run: 'running', free: true }, 2])
+    eq('yours.out.1 taken out it is on the canvas only and goes on, and Undo brings it back', [out, born.length], [{ on: 'status', still: true, run: 'running', free: true }, 3])
 
     /* New, from the room. */
     await js(`btn('New terminal').click()`)
@@ -210,7 +214,7 @@ app.whenReady().then(async () => {
     eq('yours.end.2 what it said last is still there to read', await js(`return [tail('odd').includes('last-words'), document.querySelectorAll('.yours-full canvas.zv-picture').length]`), [true, 1])
     await js(`btn('Start it again').click()`)
     await until(`document.activeElement.closest('.xterm')`, 'it again')
-    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 3)
+    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 4)
 
     /* The same through the real camera, which puts the keyboard on the level when it lands. */
     await open({ camera: '1' })

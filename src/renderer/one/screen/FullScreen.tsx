@@ -178,7 +178,7 @@ function AgentFull({ engine, place, go, shown }: AtScreen): JSX.Element {
                   : <span role="status" data-nudge={note === NUDGE || undefined}>{note ?? (waiting === 0 ? `${agent.name} is waiting` : hands !== null ? `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} for you to hand it back` : `${messages(waiting)} ${waiting === 1 ? 'waits' : 'wait'} ${registry.asking(panelId) ? 'until you answer its question' : !registry.ready(panelId) ? 'until it has started' : registry.inLines(panelId) ? 'until it can take several lines' : 'until the words on its line are sent'}`)}</span>}
               </p>
               {agent.kind === 'terminal' && hands === null && running && waiting > 0 && agent.mark !== 'need' && registry.ready(panelId) && <Button onClick={() => registry.sendNow(panelId)}>{registry.asking(panelId) ? 'Send anyway' : 'Send now'}</Button>}
-              {next !== null && hands?.state !== 'stopping' && <Button onClick={() => go({ ...place, panelId: next })}>Next</Button>}
+              {next !== null && hands?.state !== 'stopping' && <Button onClick={() => go({ level: 'screen', roomId: place.roomId, panelId: next })}>Next</Button>}
               {chat && (hands === null
                 ? agent.folder !== undefined && <Button key="take" ref={take} look="main" onClick={start}>Take over</Button>
                 : yours
