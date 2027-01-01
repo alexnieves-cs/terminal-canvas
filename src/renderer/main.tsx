@@ -9,6 +9,7 @@ import type { PresetTemplate } from '@shared/ipc-contract'
 import { DEFAULT_CAMERA } from '@shared/layout-schema'
 import { NO_DATA_COLLECTION } from '@shared/telemetry-collection'
 import { App } from './App'
+import { namedInRooms } from './canvas/yours-guard'
 import { installDropGuard } from './drop-guard'
 import { installLinuxKeys } from './linux-keys'
 import { installCoverGate } from './covered'
@@ -169,11 +170,13 @@ async function boot(): Promise<void> {
   try {
     const rows = await window.canvas.workspace.list()
     allPanelIds = rows.flatMap((w) => w.panelIds)
+    allPanelIds = [...allPanelIds, ...await namedInRooms(rows.map((w) => w.id))]
   } catch (error: unknown) {
-    // Degrades to the active workspace's ids — the M4b behaviour. The failure
+    // Degrades to the active workspace's ids — the M4b behaviour — or, when only
+    // the rooms fail, to every workspace's without what a room still names. The failure
     // direction matters: a SHORTER list can collide, so this is logged loudly
     // rather than swallowed.
-    console.warn('[boot] could not list workspaces; ids seed from this canvas only', error)
+    console.warn('[boot] could not read every workspace and its rooms; ids may seed too low', error)
   }
   // And every LIVE session's id, panel or not. A session can outlive the
   // panel that named it (a reload that lands before the layout save, a kill

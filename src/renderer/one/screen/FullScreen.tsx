@@ -5,6 +5,7 @@ import { approvalHeadline } from '@renderer/chat/chat-model'
 import { panelPath, shortPath } from '@renderer/palette/panel-name'
 import type { PartProps, Place } from '../contract'
 import { useRooms } from '../use-rooms'
+import { useIsYours, YourScreen } from '../yours'
 import { PACE, useScreenAgent, type ScreenAgent } from './agent'
 import { MomentView } from './ChatWork'
 import { Contents, Nothing, useStarted } from './Contents'
@@ -21,7 +22,12 @@ type AtScreen = PartProps & { place: Extract<Place, { level: 'screen' }> }
  * way in and out it is the picture, so nothing real is ever scaled or moved
  * mid flight.
  */
-export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element {
+export function FullScreen(props: AtScreen): JSX.Element {
+  // M1303. One the person opened themselves has no agent in it, so there is nobody to take it over from.
+  return useIsYours(props.engine, props.place) ? <YourScreen {...props} /> : <AgentFull {...props} />
+}
+
+function AgentFull({ engine, place, go, shown }: AtScreen): JSX.Element {
   const { panelId } = place
   const { registry } = engine
   const agent = useScreenAgent(engine, panelId, shown ? PACE.full : null)

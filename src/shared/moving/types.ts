@@ -8,7 +8,7 @@ import type { Sort, Thing } from './things'
 export type Opening = { panelId: string } | { itemId: string } | { page: Sort }
 
 export type Fate =
-  | { kind: 'room'; room: string; as: 'task' | 'agent' | 'card' }
+  | { kind: 'room'; room: string; as: 'task' | 'agent' | 'card' | 'yours' }
   /** It is in a room from before this move, by its id. */
   | { kind: 'already'; roomId: string }
   | { kind: 'stays'; why: string; open: Opening }
@@ -33,6 +33,8 @@ export interface PlannedRoom {
   why: string
   tasks: PlannedTask[]
   agents: PlannedAgent[]
+  /** M1303. The person's own terminals, which stand beside the agents. Nobody here is given them. */
+  yours: { panelId: string; name: string }[]
 }
 
 /** What the person changed before saying yes. Things are left out first, then put elsewhere. */
@@ -41,7 +43,7 @@ export interface MoveChanges {
   names?: Readonly<Record<string, string>>
   /** Rooms by key and things by ref that they left out. */
   without?: readonly string[]
-  /** A task's, a chat's or a teammate's ref to a room's key. A key that starts with `own:` is a room they made. */
+  /** A task's, a chat's, a terminal's or a teammate's ref to a room's key. A key that starts with `own:` is a room they made. */
   put?: Readonly<Record<string, string>>
 }
 

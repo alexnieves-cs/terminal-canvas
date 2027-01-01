@@ -40,7 +40,8 @@ import { sendAlong } from './wire-bus'
 import { markFlowed, setAgentsAdder, wireStore } from './wire-store'
 import { judgeAdd, portsIn, runningIn, titleIn } from './wire-judge'
 import { deliverToRunningKit, kitPorts } from './wire-kits'
-import { answerWire, wiredBy } from './wire-answer'
+import { answerWireAsk, wiredBy } from './wire-answer'
+import { yoursRefusal } from '@renderer/canvas/yours-guard'
 
 export const AGENTS_EVERY_MS = 2_000
 
@@ -160,7 +161,7 @@ export function useWires(deps: WiresDeps): WiresApi {
   useEffect(() => {
     const bridge = window.canvas?.wires
     if (bridge === undefined) return
-    return bridge.onAsk((req) => answerWire(req, {
+    return bridge.onAsk((req) => answerWireAsk(req, () => ({
       panels: panelsRef.current,
       portsOf: portsHere(panelsRef.current),
       titleOf: (id) => titleHere(panelsRef.current, id),
@@ -168,7 +169,7 @@ export function useWires(deps: WiresDeps): WiresApi {
       remove,
       takes: kitTakes,
       by: wiredBy
-    }))
+    }), yoursRefusal))
   }, [panelsRef, tryAdd, remove])
 
   // ── The load-drop: wires whose ports are gone ──────────────────────────

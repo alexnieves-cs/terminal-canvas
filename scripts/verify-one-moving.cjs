@@ -98,7 +98,7 @@ function wrong(layout, ws, changes) {
     if (fate.kind === 'already') {
       const r = (ws.rooms ?? []).find((x) => x.id === fate.roomId)
       const item = ws.panels.find((p) => p.id === thing.id)?.work?.itemId ?? thing.id
-      const there = r !== undefined && (thing.sort === 'task' || thing.kind === 'work' ? r.plan.some((w) => w.itemId === item) : r.team.some((x) => x.from === undefined && (thing.sort === 'teammate' ? x.agentId === `t:${thing.id}` : x.panelId === thing.id)))
+      const there = r !== undefined && (thing.sort === 'task' || thing.kind === 'work' ? r.plan.some((w) => w.itemId === item) : r.team.some((x) => x.from === undefined && (thing.sort === 'teammate' ? x.agentId === `t:${thing.id}` : x.panelId === thing.id)) || r.yours?.includes(thing.id) === true)
       if (!there) return `${thing.ref} is said to be in ${r?.name} already`
     }
     if (fate.kind !== 'room') continue
@@ -106,6 +106,7 @@ function wrong(layout, ws, changes) {
     if (room === undefined) return `${thing.ref} is in a room that is not in the plan`
     const inIt = fate.as === 'task' ? room.tasks.some((t) => t.itemId === thing.id)
       : fate.as === 'agent' ? room.agents.some((a) => (thing.sort === 'teammate' ? a.agentId === `t:${thing.id}` : a.panelId === thing.id))
+        : fate.as === 'yours' ? room.yours.some((y) => y.panelId === thing.id) && thing.kind === 'terminal' && !M.runsAgent(ws.panels.find((p) => p.id === thing.id))
         : room.tasks.some((t) => t.itemId === ws.panels.find((p) => p.id === thing.id).work.itemId)
     if (!inIt) return `${thing.ref} is said to be in ${room.name} and is not`
   }
@@ -114,7 +115,9 @@ function wrong(layout, ws, changes) {
   for (const r of plan.rooms) {
     if (r.name.trim() === '' || r.name.length > 80 || /^room \d+$/i.test(r.name)) return `a room called ${JSON.stringify(r.name)}`
     if (r.agents.length > R.ROOM_TEAM_MAX) return `${r.agents.length} agents in ${r.name}`
-    if (r.tasks.length + r.agents.length === 0) return `${r.name} is empty`
+    if (r.yours.length > R.ROOM_YOURS_MAX) return `${r.yours.length} terminals in ${r.name}`
+    for (const y of r.yours) if (saidIn('panel', y.panelId) !== 1) return `${y.panelId} is in ${r.name} and the list says otherwise`
+    if (r.tasks.length + r.agents.length + r.yours.length === 0) return `${r.name} is empty`
     for (const t of r.tasks) if (saidIn('task', t.itemId) !== 1) return `${t.itemId} is in ${r.name} and the list says otherwise`
     for (const a of r.agents) if (a.panelId !== undefined && saidIn('panel', a.panelId) !== 1) return `${a.panelId} is in ${r.name} and the list says otherwise`
   }
@@ -131,6 +134,7 @@ function wrong(layout, ws, changes) {
   const made = M.makeRooms(plan, had, { id: 'm1', at: T })
   if (!made.ok) return made.reason
   if (!same(made.value.map((r) => [r.name, r.goal]), plan.rooms.map((r) => [r.name, r.goal]))) return 'a room says something else than the plan did'
+  if (!same(made.value.map((r) => r.yours ?? []), plan.rooms.map((r) => r.yours.map((y) => y.panelId)))) return 'a terminal is not in the room the plan said'
   if (made.value.some((r) => r.reviewed !== false)) return 'a room arrived as if somebody had looked at it'
   if (JSON.stringify([plan, made.value]).includes('ghp_01')) return 'part of a key got into it'
   const saved = R.saveRooms(had, { rooms: made.value })
@@ -186,8 +190,8 @@ check('moving.year.5 the names and reasons a person reads, written out', () => e
     'Your group “Checkout rewrite” on the canvas, and what goes with it', 'Your run “Search spike”, and what goes with it', 'It is not tied to one folder']))
 check('moving.year.2 what stays says why, and none of it by a rule for something else', () => {
   const why = (ref) => { const f = fate(yp, ref); return f?.kind === 'stays' ? f.why : f }
-  return eq(['panel:c-ada-old', 'panel:n-pay', 'panel:t-shell', 'panel:c-boss', 'panel:k-gone', 'panel:k-old', 'task:old-done', 'teammate:cy', 'receipt:ro-1', 'command:my-claude'].map(why),
-    [M.STAYS.seated('Ada', 'shop'), M.KIND_STAYS.note, M.KIND_STAYS.terminal, M.STAYS.supervisor, M.STAYS.cardGone, M.STAYS.cardOf, M.STAYS.done, M.STAYS.idle, M.SORT_STAYS.receipt, M.SORT_STAYS.command])
+  return eq(['panel:c-ada-old', 'panel:n-pay', 'panel:c-boss', 'panel:k-gone', 'panel:k-old', 'task:old-done', 'teammate:cy', 'receipt:ro-1', 'command:my-claude'].map(why),
+    [M.STAYS.seated('Ada', 'shop'), M.KIND_STAYS.note, M.STAYS.supervisor, M.STAYS.cardGone, M.STAYS.cardOf, M.STAYS.done, M.STAYS.idle, M.SORT_STAYS.receipt, M.SORT_STAYS.command])
 })
 check('moving.year.3 the ones that ended are not work to do again', () => eq(yp.rooms.flatMap((r) => r.tasks.filter((t) => t.merged).map((t) => t.itemId)), ['stock']))
 check('moving.ties.1 every agent the canvas frames a task with is one the plan knows of', () => {
@@ -506,6 +510,38 @@ check('moving.any.1 1,500 layouts nobody would draw, with changes nobody would m
   }
   return true
 })
+/* ── M1303. The person's own terminals ────────────────────────────────────── */
+const ofYours = (p) => Object.fromEntries(p.rooms.map((r) => [r.name, r.yours.map((x) => x.panelId)]))
+check('moving.yours.1 a terminal of yours goes with its frame, then with its folder, and never makes a room', () => {
+  const p = planOf(bare([chat('a'), chat('b', { cwd: '/w/web' }), term('near'), term('sub', { cwd: '/w/web/src', command: '/bin/zsh' }), term('framed'), term('far', { cwd: '/w/else' }), term('home', { cwd: '~' })],
+    { groups: [{ id: 'g', label: 'Payments', colour: 'blue', panelIds: ['b', 'framed'] }] }))
+  return eq([ofYours(p), ['near', 'sub', 'framed', 'far', 'home'].map((id) => { const f = fate(p, `panel:${id}`); return f.as ?? f.why })],
+    [{ app: ['near'], Payments: ['framed'] }, ['yours', M.KIND_STAYS.terminal, 'yours', M.KIND_STAYS.terminal, M.KIND_STAYS.terminal]])
+})
+check('moving.yours.2 it goes where you say, into a room of its own too, and past the most a room keeps it is named', () => {
+  const base = bare([chat('a'), ...Array.from({ length: R.ROOM_YOURS_MAX + 1 }, (_, i) => term(`s${i}`)), term('far', { cwd: '/w/else' })])
+  const own = planOf(base, { put: { 'panel:far': 'own:1', 'panel:s0': 'own:1' }, without: ['panel:s1'] })
+  const full = planOf(base), last = `panel:s${R.ROOM_YOURS_MAX}`
+  const key = full.rooms[0].key, over = planOf(base, { put: Object.fromEntries(Array.from({ length: R.ROOM_YOURS_MAX + 1 }, (_, i) => [`panel:s${i}`, key])) })
+  const alone = planOf(base, { without: [key] })
+  return eq([own.rooms.map((r) => [r.name, r.agents.length, r.yours.length]), own.unmet, fate(own, 'panel:s1').why, full.rooms[0].yours.length, fate(full, last).why, over.unmet, alone.rooms.length, fate(alone, 'panel:s0').why],
+    [[['app', 1, R.ROOM_YOURS_MAX - 1], [own.rooms[1].name, 0, 2]], [], M.STAYS.out, R.ROOM_YOURS_MAX, M.STAYS.yoursFull(R.ROOM_YOURS_MAX), [last], 0, M.STAYS.roomOut])
+})
+check('moving.yours.4 one a room hired somebody in is where it is, and does not stop the move', () => {
+  const base = bare([chat('a'), term('sh')])
+  const room = R.newRoom({ id: 'old', name: 'Old', goal: 'x', at: 1 }).value
+  base.workspaces[0].rooms = R.makeMove([room], { kind: 'hire', roomId: 'old', agentId: 'p:sh', panelId: 'sh' }, { id: 'h', at: 2, by: 'you' }).value
+  const p = planOf(base), f = fate(p, 'panel:sh')
+  return eq([f.kind, f.roomId, p.rooms.every((r) => r.yours.length === 0)], ['already', 'old', true])
+})
+check('moving.yours.3 it is in the room the move makes, a second move leaves it there, and undo lets go of it', () => {
+  const layout = parse(JSON.stringify(bare([chat('a'), term('s')]))), ws = layout.workspaces[0]
+  const made = M.makeRooms(M.planMove(layout, 'w'), [], { id: 'm', at: T }).value
+  ws.rooms = made
+  const again = M.planMove(layout, 'w'), undone = M.unmakeRooms(made, 'm')
+  return eq([made[0].yours, made[0].team.map((x) => x.panelId), again.rooms.length, fate(again, 'panel:s').kind, undone.value], [['s'], ['a'], 0, 'already', []])
+})
+check('moving.cloud.1 what a cloud agent was sent is not fresh work, whatever its card says', () => eq([M.startedOf(task('t'), true).state, M.startedOf(task('t')).state, M.startedOf(task('t', { state: 'review' }), true).state], ['working', 'todo', 'review']))
 check('moving.quick.1 200 panels and 200 tasks are planned and made in well under a second', () => {
   const layout = parse(JSON.stringify(bare(Array.from({ length: 200 }, (_, i) => chat(`c${i}`, { cwd: `/w/r${i % 12}` }, { links: [{ to: `c${(i + 1) % 200}` }] })), { workItems: Array.from({ length: 200 }, (_, i) => task(`t${i}`, { panelId: `c${i}` })) })))
   const from = process.hrtime.bigint()

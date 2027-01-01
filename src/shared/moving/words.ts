@@ -6,7 +6,7 @@ import type { PanelKind, Sort } from './things'
  * one is about their thing and true of it, and none promises a later version.
  */
 export const KIND_STAYS: Record<Exclude<PanelKind, 'chat' | 'work'>, string> = {
-  terminal: 'It was not started as an agent the app knows, and a room holds agents',
+  terminal: 'It is yours, and nothing that it goes with becomes a room',
   note: 'A room has no place for something you wrote on the canvas',
   shape: 'A room has no place for a flowchart',
   image: 'A room has no place for a picture',
@@ -52,6 +52,7 @@ export const STAYS = {
   idle: 'It has no conversation and no task on this canvas',
   unknown: 'Nothing here says where it would go',
   notWith: 'Its conversations and tasks here do not bring it into a room',
+  yoursFull: (max: number): string => `A room holds at most ${max} terminals of yours`,
   tooMany: (max: number): string => `A workspace holds at most ${max} rooms`,
   seated: (mate: string, room: string): string => `${mate} brings one conversation to a room, and another one is in ${room}`,
   noSeat: (mate: string, room: string): string => `${mate} works in ${room} without this conversation`,

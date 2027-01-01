@@ -36,6 +36,10 @@ import { isBrowserPanel, isChatPanel, isFilePanel, isReviewPanel, isTerminalPane
 import type { PaletteActions } from '@renderer/palette/commands'
 import type { ActionCtx } from './types'
 import { quietly } from '../place-quiet'
+import { yoursRefusal } from '../yours-guard'
+
+/** M1303. The steps that see into a terminal, put something in it, or start and stop it. */
+const REACHES_IN: ReadonlySet<string> = new Set(['read', 'type', 'submit', 'interrupt', 'start', 'restart'])
 
 export type ExecutorActions = Pick<PaletteActions,
   | 'runAgentPlan'
@@ -72,6 +76,12 @@ export function executorActions(ctx: ActionCtx): ExecutorActions {
     const creation = CREATABLE_OBJECTS.find((entry) => entry.verb === step.verb)
     if (creation) return self.createObject(creation.id, a.value)
     const panelOf = (id: string): Panel | undefined => panelsRef.current.find((p) => p.rect.id === id)
+    // M1303. A terminal the person keeps in a room is theirs: through a door it is
+    // neither read nor typed in. Their own palette (origin 'person') is never asked.
+    if (origin === 'door' && REACHES_IN.has(step.verb)) {
+      const why = await yoursRefusal([a.panel!])
+      if (why !== null) return { kind: 'refused', reason: why }
+    }
     switch (step.verb) {
       case 'checklist-edit': return self.editChecklist(a.panel!, a.operation!, a.value)
       case 'checklist-hand': return self.handChecklist(a.panel!, Number(a.line), a.agent!)

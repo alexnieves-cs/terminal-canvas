@@ -58,6 +58,12 @@ export function answerWire(req: WireAsk, ctx: WireAnswerContext): WireAnswer {
   return { kind: 'ok', id, said: `${by} wired ${req.from.port} on ${ctx.titleOf(req.from.panel)} to ${req.to.port} on ${ctx.titleOf(req.to.panel)} (${id})${swapped}${waits}` }
 }
 
+/** M1303. A wire out of a terminal is a way to read it, and one into it a way to type, so both ends are asked about first. */
+export async function answerWireAsk(req: WireAsk, ctx: () => WireAnswerContext, refuses: (panelIds: readonly string[]) => Promise<string | null>): Promise<WireAnswer> {
+  const why = req.op === 'add' ? await refuses([req.from.panel, req.to.panel]) : null
+  return why === null ? answerWire(req, ctx()) : { kind: 'refused', reason: why }
+}
+
 /** What a wire says about who made it, from the panel `tc wire` ran in. */
 export function wiredBy(caller: Panel | undefined): string {
   if (caller === undefined) return 'A script'

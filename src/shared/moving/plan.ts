@@ -1,9 +1,9 @@
 import { BACKENDS, BACKEND_IDS } from '../agent-backends'
 import { FRESH_WORKSPACE_NAME, type LayoutSnapshot, type PersistedPanel, type Workspace } from '../layout-schema'
-import { agentIdOf, isAgentId, isRoomId, newRoom, ROOM_NAME_MAX, ROOM_TEAM_MAX, ROOMS_MAX, type AgentId } from '../rooms'
+import { agentIdOf, isAgentId, isRoomId, newRoom, ROOM_NAME_MAX, ROOM_TEAM_MAX, ROOM_YOURS_MAX, ROOMS_MAX, type AgentId } from '../rooms'
 import type { PersistedWorkItem } from '../work-items'
-import { isOpen, keysOf, mergeOf, split, tiesOf, type Agent, type Draft, type Movable, type Ties } from './group'
-import { placeNames } from './places'
+import { groupsOf, isOpen, keysOf, mergeOf, split, tiesOf, type Agent, type Draft, type Movable, type Ties } from './group'
+import { cwdOf, placeNames, placesIn } from './places'
 import { kindOf, refTo, thingsIn, type Sort, type Thing } from './things'
 import type { Fate, MoveChanges, MovePlan, Opening, PlannedAgent, PlannedRoom } from './types'
 import { KIND_STAYS, oneLine, SORT_STAYS, STAYS, TOGETHER } from './words'
@@ -30,8 +30,12 @@ const AGENT_BINARIES = new Set(BACKEND_IDS.map((id) => BACKENDS[id].binary).filt
 function isAgentPanel(p: PersistedPanel): boolean {
   if (p.kind === 'chat') return p.chat.supervisor !== true
   if (p.kind !== undefined && p.kind !== 'terminal') return false
-  return p.agent !== undefined || (p.command !== undefined && AGENT_BINARIES.has(p.command.split('/').pop() ?? ''))
+  return runsAgent(p)
 }
+
+/** Whether a terminal was started as an agent. Any other one is the person's own. */
+export const runsAgent = (p: { agent?: unknown; command?: string }): boolean =>
+  p.agent !== undefined || (p.command !== undefined && AGENT_BINARIES.has(p.command.split('/').pop() ?? ''))
 
 const openingOf = (t: Thing): Opening =>
   t.sort === 'panel' ? { panelId: t.id } : t.sort === 'task' ? { itemId: t.id } : t.on !== undefined ? { panelId: t.on } : { page: t.sort }
@@ -58,8 +62,10 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
     split(key, [...keys.task].flatMap(([id, k]) => (k === key ? [id] : [])).sort((a, b) => taskOf(m, a).createdAt - taskOf(m, b).createdAt), [...keys.agent].flatMap(([id, k]) => (k === key ? [id] : [])), ties))
 
   const { met, seats, out } = change(m, drafts, ties, changes, find, stay)
+  placeOwn(m, drafts, changes, { met, out }, find, stay)
   const leave = (d: Draft, why: string): void => {
     for (const id of d.tasks) stay(find('task', id), why)
+    for (const id of d.yours) stay(find('panel', id), why)
     for (const id of d.agents) {
       const a = agentOf(m, id)
       if (a.mate !== undefined) stay(find('teammate', a.mate.id), why)
@@ -67,7 +73,7 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
     }
   }
   const wanted = drafts.filter((d) => {
-    if (d.tasks.length + d.agents.length === 0) return false
+    if (d.tasks.length + d.agents.length + d.yours.length === 0) return false
     if (!out.has(d.key)) return true
     leave(d, STAYS.roomOut)
     return false
@@ -85,7 +91,7 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
     given.set(key, oneLine(name, ROOM_NAME_MAX))
     met.add(key)
   }
-  const words = wordsOf(ws, m, kept)
+  const words = wordsOf(ws, m, kept, (id) => find('panel', id)?.name ?? '')
   const taken = new Set([...(ws.rooms ?? []).map((r) => r.name), ...given.values()].map((n) => n.toLowerCase()))
   const rooms = kept.map((d): PlannedRoom => {
     const only = d.tasks.length === 1 ? taskOf(m, d.tasks[0] as string) : undefined
@@ -107,8 +113,10 @@ export function planMove(layout: LayoutSnapshot, workspaceId: string, changes: M
       }
       return { agentId: id, ...(seat === undefined ? {} : { panelId: seat.id }), name: oneLine(a.name, 60) }
     })
+    for (const id of d.yours) fates.set((find('panel', id) as Thing).ref, { kind: 'room', room: d.key, as: 'yours' })
     return {
       key: d.key, name, goal: room.ok ? room.value.goal : '', why: words.why(d), agents,
+      yours: d.yours.map((panelId) => ({ panelId, name: (find('panel', panelId) as Thing).name })),
       tasks: d.tasks.map((itemId) => {
         const item = taskOf(m, itemId), merged = mergeOf(item)
         return { itemId, title: (find('task', itemId) as Thing).name, state: item.state, ...(merged === undefined ? {} : { merged }) }
@@ -160,6 +168,7 @@ function sortOut(layout: LayoutSnapshot, ws: Workspace, things: readonly Thing[]
   const tasks = new Map<string, PersistedWorkItem>()
   const agents = new Map<AgentId, Agent>()
   const agentOfPanel = new Map<string, AgentId>()
+  const own = new Map<string, PersistedPanel>()
 
   const seen = new Set<string>()
   const again = (thing: Thing): boolean => { const twice = seen.has(refTo(thing.sort, thing.id)); seen.add(refTo(thing.sort, thing.id)); if (twice) stay(thing, STAYS.twice); return twice }
@@ -180,6 +189,14 @@ function sortOut(layout: LayoutSnapshot, ws: Workspace, things: readonly Thing[]
     if (again(thing)) continue
     const kind = kindOf(p)
     if (kind === 'work') continue
+    if (kind === 'terminal' && !runsAgent(p as { command?: string })) {
+      // In a team as well: a room may have hired somebody in a plain terminal.
+      const keeps = rooms.find((r) => r.yours?.includes(p.id)) ?? rooms.find((r) => r.team.some((s) => s.panelId === p.id))
+      if (keeps !== undefined) already(thing, keeps.id)
+      else if (!isRoomId(p.id)) stay(thing, STAYS.badId)
+      else own.set(p.id, p)
+      continue
+    }
     if (!isAgentPanel(p)) { stay(thing, kind === 'chat' ? STAYS.supervisor : KIND_STAYS[kind]); continue }
     const mate = mateIn(layout, p)
     const id = agentIdOf({ teammateId: (p.kind === 'chat' ? p.chat.teammateId : undefined) ?? mate?.id, panelId: p.id })
@@ -206,7 +223,7 @@ function sortOut(layout: LayoutSnapshot, ws: Workspace, things: readonly Thing[]
     // Somebody with a task and no conversation is hired too, with no screen yet.
     else if (!agents.has(id) && [...tasks.values()].some((t) => t.teammateId === mate.id)) agents.set(id, { id, mate, name: mate.name, panels: [] })
   }
-  return { layout, ws, tasks, agents, agentOfPanel }
+  return { layout, ws, tasks, agents, agentOfPanel, own }
 }
 
 /**
@@ -263,7 +280,7 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
     if (what === undefined || !real(key)) continue
     let to = drafts.find((d) => d.key === key)
     if (to === undefined) {
-      to = { key, base: key, part: 1, tasks: [], agents: [] }
+      to = { key, base: key, part: 1, tasks: [], agents: [], yours: [] }
       drafts.push(to)
     }
     if (what.task !== undefined) {
@@ -312,6 +329,35 @@ function change(m: Movable, drafts: Draft[], ties: ReadonlyMap<string, Ties>, ch
   return { met, seats, out }
 }
 
+/**
+ * M1303. Where the person's own terminals go: where they said, and otherwise
+ * beside the work of their frame or their folder. A terminal never makes a room
+ * by itself, because a shell that is open somewhere is not a piece of work.
+ */
+function placeOwn(m: Movable, drafts: Draft[], changes: MoveChanges, { met, out }: { met: Set<string>; out: ReadonlySet<string> }, find: Find, stay: (t: Thing | undefined, why: string) => void): void {
+  const groups = groupsOf(m.ws), places = placesIn(m.layout, m.ws)
+  const left = new Map([...m.own].map(([id, p]) => [(find('panel', id) as Thing).ref, p]))
+  for (const ref of [...left.keys()]) if (out.has(ref)) { met.add(ref); stay(find('panel', left.get(ref)?.id ?? ''), STAYS.out); left.delete(ref) }
+  for (const [ref, key] of Object.entries(changes.put ?? {})) {
+    const p = left.get(ref)
+    let to = drafts.find((d) => d.key === key)
+    if (p === undefined || out.has(key) || (to === undefined && !key.startsWith(OWN)) || (to?.yours.length ?? 0) >= ROOM_YOURS_MAX) continue
+    if (to === undefined) drafts.push(to = { key, base: key, part: 1, tasks: [], agents: [], yours: [] })
+    to.yours.push(p.id)
+    ;(to.added ??= new Set()).add(p.id)
+    met.add(ref)
+    left.delete(ref)
+  }
+  for (const p of left.values()) {
+    const place = places.of(cwdOf(p))
+    const to = [groups.get(p.id), place === undefined ? undefined : `place:${place}`]
+      .flatMap((base) => drafts.find((d) => d.base === base && d.tasks.length + d.agents.length > 0) ?? [])[0]
+    if (to === undefined) stay(find('panel', p.id), KIND_STAYS.terminal)
+    else if (to.yours.length >= ROOM_YOURS_MAX) stay(find('panel', p.id), STAYS.yoursFull(ROOM_YOURS_MAX))
+    else to.yours.push(p.id)
+  }
+}
+
 /** The one conversation an agent brings: one that has work here, the newest of those, and otherwise its newest. */
 function seatOf(a: Agent, d: Draft, ties: ReadonlyMap<string, Ties>, m: Movable): PersistedPanel | undefined {
   const mine = d.tasks.filter((id) => ties.get(id)?.sure.includes(a.id) === true).map((id) => taskOf(m, id))
@@ -329,12 +375,12 @@ function unlike(name: string, taken: ReadonlySet<string>): string {
   }
 }
 
-function wordsOf(ws: Workspace, m: Movable, drafts: readonly Draft[]): { name: (d: Draft) => string; why: (d: Draft) => string } {
+function wordsOf(ws: Workspace, m: Movable, drafts: readonly Draft[], nameOf: (panelId: string) => string): { name: (d: Draft) => string; why: (d: Draft) => string } {
   const places = placeNames([...new Set(drafts.flatMap((d) => (d.base.startsWith('place:') ? [d.base.slice(6)] : [])))])
   const parts = (d: Draft): [string, string] => { const i = d.base.indexOf(':'); return i === -1 ? [d.base, ''] : [d.base.slice(0, i), d.base.slice(i + 1)] }
   const firstOf = (d: Draft): string => {
-    const names = [...d.tasks.map((id) => taskOf(m, id).title), ...d.agents.map((id) => agentOf(m, id).name)].filter((n) => n.trim() !== '')
-    const more = d.tasks.length + d.agents.length - 1
+    const names = [...d.tasks.map((id) => taskOf(m, id).title), ...d.agents.map((id) => agentOf(m, id).name), ...d.yours.map((id) => nameOf(id))].filter((n) => n.trim() !== '')
+    const more = d.tasks.length + d.agents.length + d.yours.length - 1
     return names[0] === undefined ? 'Work with no name' : more === 0 || d.tasks.length === 1 ? names[0] : `${oneLine(names[0], 60)} and ${more} more`
   }
   const alone = (d: Draft): boolean => d.tasks.length === 1 && d.part === 1 && !drafts.some((x) => x !== d && x.base === d.base)
@@ -353,7 +399,7 @@ function wordsOf(ws: Workspace, m: Movable, drafts: readonly Draft[]): { name: (
       const [sort, id] = parts(d)
       const base = sort === 'by-group' || sort === 'by-run' ? TOGETHER[sort === 'by-group' ? 'group' : 'run'](oneLine(label(sort, id), 60)) : sort === 'place' ? TOGETHER.place(oneLine(id, 100)) : sort === 'loose' ? TOGETHER.loose : TOGETHER.own
       if (d.added === undefined || base === TOGETHER.own) return base
-      return d.added.size === d.tasks.length + d.agents.length ? TOGETHER.own : `${base}. ${TOGETHER.added}`
+      return d.added.size === d.tasks.length + d.agents.length + d.yours.length ? TOGETHER.own : `${base}. ${TOGETHER.added}`
     }
   }
 }

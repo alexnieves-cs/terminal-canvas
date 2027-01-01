@@ -110,11 +110,11 @@ Ships as: 7.0.0.
 - **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
 - **M1311** The phone's page, and pairing on the Mac. ([log](build-log/m1311-phone-page.md))
 - **M1310** A door for your phone on your own network, and who may use it. ([log](build-log/m1310-phone-door.md))
+- **M1303** Your own terminals stand in a room beside its agents, moved in or opened there, and nothing in them restarts. ([log](build-log/m1303-your-own-terminals-in-a-room.md))
 - **M1302** Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. ([log](build-log/m1302-bringing-your-work-along.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
 - **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
 - **M1296** The first card fits a wide, low window. ([log](build-log/m1296-the-first-card-fits-a-low-wide-window.md))
 - **M1295** In the practice room, a question for the lead gets an honest answer. ([log](build-log/m1295-the-practice-lead-says-it-cannot-think.md))
-- **M1294** The first change, timed with a real agent: under three minutes in the middle of five runs. ([log](build-log/m1294-the-first-change-timed.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
