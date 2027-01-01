@@ -18,3 +18,17 @@ export function openToFloor(load: () => Promise<unknown> = () => import('../one/
   load().catch(back)
   setTimeout(back, GIVE_UP_MS)
 }
+
+/* M1277. The startup splash covers the floor too, and went on for two seconds after there was a floor to use. */
+let stands = false
+const waiting = new Set<() => void>()
+
+/** The floor is drawn, or there are words in its place that somebody has to read. */
+export function floorStands(): void { stands = true; for (const w of [...waiting]) w(); waiting.clear() }
+
+/** Calls `then` once when there is something to see in the new window, and at once if there is. With the switch off: never. */
+export function whenFloorStands(then: () => void): () => void {
+  if (stands) then()
+  else waiting.add(then)
+  return () => { waiting.delete(then) }
+}

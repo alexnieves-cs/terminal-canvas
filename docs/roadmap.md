@@ -104,6 +104,7 @@ Ships as: 7.0.0.
 
 ## Recently shipped
 
+- **M1405** A password sent as Basic, and a key with a saved cursor in it. ([log](build-log/m1405-basic.md))
 - **M1404** What counts as touching a terminal that was shown from outside. ([log](build-log/m1404-touched.md))
 - **M1403** A notification about a terminal you keep in a room opens it there. ([log](build-log/m1403-show-yours.md))
 - **M1402** One control sets how much you see of what an agent did, and its room remembers it. ([log](build-log/m1402-depth-everywhere.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1303** Your own terminals stand in a room beside its agents, moved in or opened there, and nothing in them restarts. ([log](build-log/m1303-your-own-terminals-in-a-room.md))
 - **M1302** Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. ([log](build-log/m1302-bringing-your-work-along.md))
 - **M1301** The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. ([log](build-log/m1301-the-move-itself.md))
-- **M1300** The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. ([log](build-log/m1300-the-plan-of-a-move.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
