@@ -118,7 +118,7 @@ async function boot(): Promise<void> {
   // M1277. Asked for together: one after the other, each waited for an answer that had nothing to do with it. Each is
   // awaited where its own failure is handled below, and one that fails before that is not an unhandled rejection.
   const ask = <T,>(read: () => Promise<T>): Promise<T> => { const answer = (async () => read())(); answer.catch(() => undefined); return answer }
-  const asked = { layout: ask(() => window.canvas.layout.load()), sessions: ask(() => window.canvas.pty.list()), workspaces: ask(() => window.canvas.workspace.list()), settings: ask(() => window.canvas.settings.list()) }
+  const asked = { layout: ask(() => window.canvas.layout.load()), sessions: ask(() => window.canvas.pty.list()), workspaces: ask(() => window.canvas.workspace.list()), settings: ask(() => window.canvas.settings.list()), lanes: ask(() => window.canvas.worktree.list()), chats: ask(() => window.canvas.agentSession.list()) }
   // Without a workspace to show, the new window never comes.
   void Promise.all([asked.settings, asked.workspaces]).then(([rows, spaces]) => { if (rows.some((r) => r.id === 'labs.oneZoom' && r.value === true) && spaces.some((w) => w.active)) openToFloor() }, () => undefined)
 
@@ -192,6 +192,12 @@ async function boot(): Promise<void> {
   // that id again: the new panel attaches to the old process, banner,
   // modes and all, with nothing visibly wrong (verify:panels ctx.panel.1).
   allPanelIds = [...allPanelIds, ...liveSessionIds]
+  // M1409. And every conversation main still holds, as a window loaded again in the middle of a start leaves one with no
+  // panel; and every one a folder is kept for. A folder outlives its task's workspace and is found by the
+  // conversation's id, so a new task that took the id was put to work among the old one's files.
+  for (const read of [async () => (await asked.chats).map((c) => c.id), async () => (await asked.lanes).map((w) => w.panelId)]) {
+    try { allPanelIds = [...allPanelIds, ...await read()] } catch (error: unknown) { console.warn('[boot] could not read every conversation and folder; ids may seed too low', error) }
+  }
 
   // The startup splash's inputs, resolved here for the same reason as the
   // layout: useState is synchronous, and a splash decided in an effect would

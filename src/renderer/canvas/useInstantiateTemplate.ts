@@ -195,7 +195,10 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // running) lands in the block's own rows through the same reducer main's
     // events use, so the Runs tab says why in main's words.
     poolTargetsRef.current.set(template.id, { edges: filled.edges.map((e) => ({ ...e })), minted })
+    // M1409. What is left are steps, and a step makes its note or its workers in whichever workspace is open.
+    let stopped = false
     for (const node of poolNodes) {
+      if (!same()) { stopped = true; break }
       const joined = filled.edges.some((e) => e.from === node.key)
       const started = await window.canvas.agentSession.poolStart({ templateId: template.id, key: node.key, node, ...(joined ? { joined: true as const } : {}) })
       if (started.kind === 'refused') applyPoolEvent({ templateId: template.id, key: node.key, event: { kind: 'refused', why: started.reason } })
@@ -205,12 +208,15 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // and the `node-test` verb take — one executor, so a node cannot behave
     // one way when a person tests it and another when the workflow runs it.
     for (const node of runNodes) {
+      if (!same()) { stopped = true; break }
       // The run's caller, never a hard-coded `undefined`: an agent-started run's
       // nodes must be refused and routed exactly as that agent's own line would be.
       const outcome = await runNodeRef.current?.(node, caller, template.reviewed !== false)
       if (outcome !== undefined && outcome.kind === 'failed') sayRef.current(`${node.key}: ${outcome.reason}`)
     }
     for (const { id, text } of messages) void deliverToComposer(id, text)
+    if (stopped) { sayRef.current('Another workspace was opened, so the rest of the workflow was not run'); return { kind: 'spawned' } }
+    if (!same()) return { kind: 'spawned' }
     // The whole shape is the selection: a template is one thing.
     const ids = madePanels.map((p) => p.rect.id)
     if (ids.length > 0) {

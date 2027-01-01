@@ -115,6 +115,21 @@ async function run(v) {
   ok('one-behind.back.1 back in the rooms, the work is where the canvas left it', await until(() => v.js(`document.querySelector('.one')?.innerText.includes('yours to decide') ?? false`)) === true, await v.js(`document.querySelector('.one')?.innerText.slice(0, 400)`))
   const at = execFileSync('git', ['log', '--format=%s', 'main'], { cwd: v.repo, encoding: 'utf8' }).trim()
   ok('one-behind.back.2 and nothing was merged that nobody accepted', at === 'first', at)
+
+  // ── M1409. A new chat never takes a conversation that main still holds, or one a folder is kept for ──
+  const repo = say(v.repo)
+  await v.js(`window.canvas.settings.set('labs.oneZoom', false).then(() => true)`)
+  const loadedThenNew = async () => {
+    await v.app.page.send('Page.reload'); await sleep(1000)
+    await until(() => v.js(`typeof window.__m73Chat === 'function'`)); await sleep(1500)
+    return JSON.parse(await v.js(`window.__m73Chat(${repo}).then((r) => JSON.stringify(r))`)).id
+  }
+  const held = await v.js(`window.canvas.agentSession.create({ id: 'c40', cwd: ${repo}, sessionId: crypto.randomUUID() }).then((r) => r.kind)`)
+  const afterHeld = await loadedThenNew()
+  ok('one-behind.ids.1 a conversation that lost its panel keeps its name', held !== 'refused' && afterHeld === 'c41', say({ held, afterHeld }))
+  const kept = await v.js(`window.canvas.teammate.list().then((all) => window.canvas.board.lane({ itemId: 'gone', chatPanelId: 'c60', teammateId: all[0].id, root: ${repo} })).then((r) => r.reason ?? r.kind)`)
+  const afterKept = await loadedThenNew()
+  ok('one-behind.ids.2 and so does a folder that outlived its task', afterKept === 'c61', say({ kept, afterKept }))
 }
 
 void (async () => {
