@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type JSX } from 'react'
 import type { LeadTask } from '@shared/lead'
-import { openRoom, whoGoesOn, whoHad } from '@shared/lead'
+import { openRoom, reworded, whoGoesOn, whoHad } from '@shared/lead'
 import { handoverOpen, handoverState, waitingFor, type Room } from '@shared/rooms'
 import { Button, Chip, IconButton } from '@renderer/eight'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
@@ -13,6 +13,7 @@ import { unblockable } from '../room/acts'
 import { roomFacts } from '../room/facts'
 import { going } from '../room/still'
 import { asksOf, folderName, money, sentence, stepOf } from './words'
+import { KeptAnswers } from '../answers/Kept'
 import './lead.css'
 
 /**
@@ -56,6 +57,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
           {folder !== undefined && room.reviewed !== false && <Button look="main" onClick={(e) => { toHeading(e); void desk.ask({ goal: room.goal, folder, roomId }) }}>Plan “{room.name}”</Button>}
         </div>
       )}
+      <KeptAnswers engine={engine} roomId={roomId} />
       {cost !== undefined && cost > 0 && <p className="lead-plan__cost">The lead has spent {money(cost)} here</p>}
     </section>
   )
@@ -127,9 +129,7 @@ function DraftTask({ task: t, tasks, desk, draftId, locked }: { task: LeadTask; 
   // What it was called when you began to type: what is left on the way to nothing is not a title.
   const was = useRef(t.title)
   const more = useId()
-  // What the planner called small was its own wording of it. In yours, that is not known any more.
-  const mine = ({ small: _s, ...x }: LeadTask): LeadTask => x
-  const change = (p: Partial<LeadTask>): void => desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.map((x) => (x.id === t.id ? { ...mine(x), ...p } : x)) }))
+  const change = (p: Partial<LeadTask>): void => desk.edit(draftId, (plan) => ({ ...plan, tasks: plan.tasks.map((x) => (x.id === t.id ? { ...reworded(x), ...p } : x)) }))
   const after = t.after.flatMap((id) => tasks.find((x) => x.id === id)?.title ?? [])
   return (
     <li>

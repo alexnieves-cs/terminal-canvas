@@ -31,6 +31,7 @@ app.whenReady().then(async () => {
     const settled = () => until(() => $('.one-first') && firstLog.reports.length > 0 && !/^Looking/.test($('.one-first__note').textContent))
     ${code} })()`, true)
   const open = (q) => win.loadURL(page.url(q))
+  const shot = async (name) => { const dir = process.env.TC_HINT_SHOTS; if (dir) { await new Promise((r) => setTimeout(r, 500)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(join(dir, name + '.png'), (await win.webContents.capturePage()).toPNG()) } }
 
   await open('have=ready')
   const ready = await js(`await settled(); await rest(300); return { ...card(), agents: firstLog.plans.length + firstLog.prepared.length, floor: getComputedStyle($('.one-floor__empty')).visibility, sees: $('.one-first').getBoundingClientRect().bottom < $('.z8-prompt').getBoundingClientRect().top, img: $('.one-first img').naturalWidth }`)
@@ -110,6 +111,15 @@ app.whenReady().then(async () => {
   await open('have=missing')
   const quiet = await js(`await until(() => $('.one-first__line')); firstLog.have = 'silent'; for (let i = 0; i < 20; i++) window.dispatchEvent(new Event('focus')); await rest(150); const c = card(); return { title: c.title, note: c.note, reports: firstLog.reports.length }`)
   ok('first-way.15 the keyboard goes to the next step\'s button; a look nobody answers keeps the step that was known, and a burst of returns is one look', keys === 'Ask for it' && quiet.title === 'Get Claude Code first.' && /did not answer/.test(quiet.note) && quiet.reports === 2, say({ keys, quiet }))
+
+  await open('have=ready')
+  const see = await js(`await settled(); button('Ask for it').click(); const hint = () => $('.one-hint'); await until(hint); const plan = hint().textContent; all('.lead-plan__acts button')[0].click(); await until(() => $('.lead-plan__steps li')); await until(() => !hint()); await firstLog.accept(); const b = await until(() => hint()?.querySelector('button')); const words = hint().textContent, before = firstLog.drawn.length; b.focus(); b.click(); await until(() => $('.one-first-see img')); return { plan, words, before, drawn: firstLog.drawn, focus: $('.one-first-see').contains(document.activeElement) }`)
+  await shot('see')
+  Object.assign(see, await js(`const put = (v) => { const i = $('.one-first-see input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })) }, form = () => $('.one-first-see form').requestSubmit()
+    form(); await rest(120); const none = firstLog.drawn.length; put('  Grace Hopper '); await rest(30); form(); form(); await until(() => /Grace Hopper/.test($('.one-first-see img').alt)); const mine = firstLog.drawn.slice(1); put('no'); await rest(30); form(); await until(() => $('.one-first-see .one-first__trouble').textContent !== ''); const trouble = $('.one-first-see .one-first__trouble').textContent, stays = /Grace/.test($('.one-first-see img').alt)
+    all('.one-first-see button').find((x) => x.textContent === 'Start on my own project').click(); await rest(500); return { none, mine, trouble, stays, places: firstLog.places.map((p) => p.level), left: $('.one-first-see') !== null || $('.one-hint') !== null, stored: localStorage.getItem('tc-first-steps'), on: document.activeElement === $('.z8-prompt textarea') }`))
+  ok('first-way.17 after the first Accept the room offers to show the change working; the project is run on that press and not before, with the name of the first picture and then with yours', /Your change is in the project now/.test(see.words) && see.before === 0 && see.drawn.length === 1 && see.drawn[0][0].endsWith('/skyline') && see.drawn[0][1] === 'Ada Byron' && see.focus && see.none === 1 && see.mine.length === 1 && see.mine[0][1] === 'Grace Hopper' && /could not be drawn: the script did not finish/.test(see.trouble) && see.stays, say(see))
+  ok('first-way.18 from there your own project is one press: the floor, with the keyboard in the bar, and nothing more is explained', see.places.at(-1) === 'floor' && !see.left && see.stored === 'null' && see.on, say(see))
 
   const fits = []
   for (const [w, h] of [[1280, 800], [1024, 640], [800, 600]]) {
