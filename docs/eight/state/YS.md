@@ -9,6 +9,7 @@
 - M1275, M1277: a measure of opening the app to ten rooms, and the app opens straight to its floor: 1.85 s after the window on the Mac, now 0.91 s.
 - M1276: `verify:one-speed-cost` goes red when a part of the new window gets dearer, and names its lane.
 - M1278: the floor and the lead's line count one list of what waits for you.
+- M1279: less is drawn again while the camera moves, and nothing is read from the page then. Merged before it: #375, #378.
 
 **Next**
 - The slowest frames of a movement: the graphics process, and most of that is the blurred light inside the edges (YL has a gradient for it, m1285).
