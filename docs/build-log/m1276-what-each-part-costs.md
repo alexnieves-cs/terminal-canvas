@@ -11,3 +11,8 @@ A part over its limit is red with its lane's name and what it changed most. The 
 **What it does not see.** One call that takes long, and the graphics card. Those are `bench-one.cjs`.
 
 **Raising a limit.** Only by somebody who can say what the person gets for it, in the same pull request.
+
+**What it found first.** On the Mac the floor cost twice as much after a visit to a room as before one. A room is made
+ready behind the floor when somebody points at its card, and the keyboard goes back to that card each time you come out.
+So the room you had left stayed there, hidden, and everybody in it was rendered at every word they wrote, for as long as
+you stayed on the floor. It is let go of after four seconds now (`HINT_KEPT_MS`), and `one-speed.cost.ready` holds that.

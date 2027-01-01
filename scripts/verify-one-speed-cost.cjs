@@ -74,6 +74,8 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
   ipcMain.handle('room:list', () => stored)
   ipcMain.handle('room:save', (_e, _w, save) => { const r = model.saveRooms(stored, save); if (r.kind === 'saved') stored = r.rooms; return r })
   if (!wc.debugger.isAttached()) wc.debugger.attach('1.3') // on a Mac the harness has
+  // As in a window somebody is using: the keyboard goes back to the card you came out of, and a card with the keyboard has its room made ready.
+  await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
   await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
   await js(`window.canvas.settings.set('labs.oneZoom', true)`)
   wc.send(IPC_EVENTS.SETTINGS_CHANGED, 'labs.oneZoom')
@@ -153,6 +155,11 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
   const over = (writes) => Object.entries(writes).filter(([part, n]) => n > (WRITES[part] ?? REST)).map(([part, n]) => `${part} writes ${n} times a second, and may ${WRITES[part] ?? REST}`)
   for (const [where, to, id] of [['floor', 'floor'], ['room', 'room'], ['chat', 'screen', chats[0]], ['floor again', 'floor'], ['terminal', 'screen', terminals[0]]]) {
     await js(`window.__cost.to(${say(to)}, ${say(id ?? null)})`)
+    if (where === 'floor again') {
+      const rooms = () => js(`document.querySelectorAll('.one-layer:not([data-one-level="floor"])').length`)
+      const gone = await waitUntil(async () => (await rooms()) === 0, 9000)
+      ok('one-speed.cost.ready a room that was only made ready is let go of, and nobody in it is drawn any more', gone === true, `${await rooms()} levels besides the floor`)
+    }
     for (let i = 0; i < 20; i += 1) { beat(); await sleep(BEAT_MS) }
     const r = all[where] = await counted(BEATS)
     if (process.env.TC_COST) console.log(`COST ${where}: ${r.all} calls, ${r.renders} renders, writes ${say(r.writes)}\n     ${[...r.who, ...r.most].join('\n     ')}`)
@@ -191,7 +198,8 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
   }
   for (const [what, run] of [['pinch', 'pinch()'], ['flight', `fly(${say(chats[0])})`]]) {
     await js(`window.__cost.${run}`) // once outside the numbers
-    const r = await moved(what, `window.__cost.${run}`), most = MOVES[what]
+    // A build machine can stand still for a whole movement, and then nothing was measured.
+    const r = await moved(what, `window.__cost.${run}`).then((x) => (x.frames > 20 ? x : moved(what, `window.__cost.${run}`))), most = MOVES[what]
     ok(`one-speed.cost.moves.${what} in and out again restyles and lays out no more than it may`, r.frames > 20 && r.restyled > 0 && Object.entries(most).every(([k, n]) => r[k] <= n), `${say(r)}, and it may ${say(most)}`)
   }
   await settle()
