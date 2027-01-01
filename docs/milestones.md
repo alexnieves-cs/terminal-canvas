@@ -687,6 +687,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
 | M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1302 | Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. [Log](build-log/m1302-bringing-your-work-along.md). | ✅ done |
+| M1303 | Your own terminals stand in a room beside its agents, moved in or opened there, and nothing in them restarts. [Log](build-log/m1303-your-own-terminals-in-a-room.md). | ✅ done |
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 | M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
