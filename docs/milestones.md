@@ -652,6 +652,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1250 | Agents of different makers and models share one room. [Log](build-log/m1250-mixed-agents.md). | ✅ done |
 | M1251 | The app asks each agent program for its models and your plan's use, and can say who should run on what. [Log](build-log/m1251-model-lists-and-plan-use.md). | ✅ done |
 | M1252 | Every agent has a profile, opened from its shape anywhere, where you choose what it runs on. [Log](build-log/m1252-agent-profile.md). | ✅ done |
+| M1254 | The sheet that starts a task shows the program its agent really runs on. [Log](build-log/m1254-start-sheet-engine.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
