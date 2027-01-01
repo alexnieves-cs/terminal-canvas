@@ -257,7 +257,9 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       if (t.apart || commit.later?.includes(path) === true) continue
       const last = lastBlob(t)
       const now = path in commit.files ? commit.files[path] as string | null : last
-      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to) t.marks.push({ at: m.at, order, to: { blob: now, ...(commit.base === undefined || (commit.base[path] ?? null) === (baseBy(m.commit)[path] ?? null) ? {} : { brought: { was: baseBy(m.commit)[path] ?? null, is: commit.base[path] ?? null } }) } })
+      const before = commit.base === undefined ? null : baseBy(m.commit)[path] ?? null, theirs = commit.base?.[path] ?? null
+      // A file the other branch changed and this commit did not: then what they changed in it was left out.
+      if (path in commit.files || 'edit' in (t.marks.at(-1) as Mark).to || theirs !== before) t.marks.push({ at: m.at, order, to: { blob: now, ...(theirs === before ? {} : { brought: { was: before, is: theirs } }) } })
     }
   })
 
@@ -282,7 +284,9 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       const m = t.marks[i] as Mark
       if ('blob' in m.to) {
         const said = text(m.to.blob)
-        if (i > 0 && !same(was, said) && !plainer(was, said)) {
+        const { brought } = m.to, kept = same(was, said) || plainer(was, said)
+        if (i > 0 && kept && brought !== undefined && [was, text(brought.was), text(brought.is)].every(readable) && !joined(said, said, text(brought.was), text(brought.is))) hole(t, m, i, since)
+        if (i > 0 && !kept) {
           // Typed in the same second as the commit, and after it: git has the file before those.
           const late = laterThan(t, i, said)
           if (late !== null) {
@@ -296,14 +300,7 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
             continue
           }
           // What the other branch brought in is no hole: git did that, and says so. What neither of the two has is one.
-          const { brought } = m.to
-          if (brought === undefined || !joined(was, said, text(brought.was), text(brought.is))) {
-            const set = holes.get(m.order) ?? new Set<string>()
-            set.add(t.path)
-            holes.set(m.order, set)
-            if (t.marks.slice(since + 1, i).some((k) => 'edit' in k.to && (typed[k.to.edit] as Typed).how === null)) blind.set(m.order, [...blind.get(m.order) ?? [], t.path].sort())
-            t.doubt.push({ from: Math.max((t.marks[since] as Mark).order, commits.filter((o) => o < m.order).at(-1) ?? -1), to: m.order })
-          }
+          if (brought === undefined || !joined(was, said, text(brought.was), text(brought.is))) hole(t, m, i, since)
         }
         // What came between is only lost from where it stopped fitting.
         if (brokeAt !== -1) for (let k = brokeAt; k < i; k++) t.lost[k] = true
@@ -330,6 +327,15 @@ export function historyOf(git: ReplayGit, typed: readonly Typed[], relative: (pa
       if (++played % KEEP === 0) saved.set(i, was)
     }
     if (brokeAt !== -1) for (let k = brokeAt; k < t.marks.length; k++) t.lost[k] = true
+  }
+
+  /** From `since`, the last thing git vouched for, to this commit something happened that is in no record. */
+  function hole(t: Track, m: Mark, i: number, since: number): void {
+    const set = holes.get(m.order) ?? new Set<string>()
+    set.add(t.path)
+    holes.set(m.order, set)
+    if (t.marks.slice(since + 1, i).some((k) => 'edit' in k.to && (typed[k.to.edit] as Typed).how === null)) blind.set(m.order, [...blind.get(m.order) ?? [], t.path].sort())
+    t.doubt.push({ from: Math.max((t.marks[since] as Mark).order, commits.filter((o) => o < m.order).at(-1) ?? -1), to: m.order })
   }
 
   function vouched(t: Track, i: number): Stood { const { to } = t.marks[i] as Mark; return 'blob' in to ? text(to.blob) : null }
@@ -421,18 +427,34 @@ function joined(ours: Stood, is: Stood, was: Stood, theirs: Stood): boolean {
     if (s !== null) s.text.split(/\r?\n/).forEach((l, k) => { const a = at.get(l); if (a === undefined) at.set(l, [k]); else a.push(k) })
     return at
   }
-  const clash = is !== null && 'text' in is && CLASH.test(is.text)
-  const o = of(ours), i = of(clash ? { text: is.text.replace(CLASH_LINE, '') } : is), w = of(was), t = of(theirs)
+  const bare = is !== null && 'text' in is ? unclashed(is.text) : null, clash = bare !== null
+  const o = of(ours), i = of(bare === null ? is : { text: bare }), w = of(was), t = of(theirs)
   if (o === null || i === null || w === null || t === null) return false
   const often = (m: Map<string, number[]>, l: string): number => m.get(l)?.length ?? 0
-  // Both may have put the same line in, and then it is there once.
-  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(a, b, both) && often(i, l) <= (clash ? a + b : Math.max(a, b, both)) })
+  // Both may have put the same line in, and then it is there once. One that only one of them put in has to be there.
+  const counted = [...new Set([...i.keys(), ...o.keys(), ...t.keys()])].every((l) => { const a = often(o, l), b = often(t, l), both = a + b - often(w, l); return often(i, l) >= Math.min(Math.max(a, b), both) && often(i, l) <= (clash ? a + b : Math.max(a, b, both)) })
   // By the lines that stand once in each of the two.
   const inOrder = (a: Map<string, number[]>, b: Map<string, number[]>): boolean => { let last = -1; for (const [l, at] of a) { const to = b.get(l); if (at.length !== 1 || to?.length !== 1) continue; if ((to[0] as number) < last) return false; last = to[0] as number } return true }
   return counted && (inOrder(i, o) || !inOrder(w, t)) && (inOrder(i, t) || !inOrder(w, o))
 }
-/** The marks git puts in a file where two sides clashed. All of them, and in their order: a line of `=======` alone is a heading. */
-const CLASH = /^<{7} .*\n(?:.*\n)*?={7}\r?\n(?:.*\n)*?>{7} /m, CLASH_LINE = /^(?:<{7} .*|\|{7}.*|={7}|>{7} .*)\r?\n?/gm
+/** A file without the marks git puts around two sides that clashed, and without what stood there before, which some have git write down too. Null when it has none. One look at each line, or a file full of marks that never end holds up the page. */
+function unclashed(text: string): string | null {
+  const lines = text.split('\n'), drop = new Set<number>()
+  let open = -1, was = -1, mid = -1
+  lines.forEach((l, k) => {
+    if (l.startsWith('<<<<<<< ')) { open = k; was = mid = -1 }
+    else if (open === -1) return
+    else if (mid === -1 && /^\|{7}( |\r?$)/.test(l)) was = k
+    else if (mid === -1 && /^={7}\r?$/.test(l)) mid = k
+    else if (mid !== -1 && l.startsWith('>>>>>>> ')) {
+      drop.add(open).add(k)
+      for (let n = was === -1 ? mid : was; n <= mid; n++) drop.add(n)
+      open = -1
+    }
+  })
+  return drop.size === 0 ? null : lines.filter((_, k) => !drop.has(k)).join('\n')
+}
 /** Typed with Windows line ends, and kept by git with plain ones: the same lines, and nobody changed them. */
 const plainer = (was: Stood, said: Stood): boolean => was !== null && said !== null && 'text' in was && 'text' in said && !said.text.includes('\r\n') && was.text.includes('\r\n') && was.text.replaceAll('\r\n', '\n') === said.text
+const readable = (s: Stood): boolean => s === null || 'text' in s
 const same = (a: Stood, b: Stood): boolean => a === null || b === null ? a === b : 'text' in a ? 'text' in b && a.text === b.text : 'not' in b && a.not === b.not && a.not !== 'lost'

@@ -241,6 +241,31 @@ async function main() {
   try { cl2.g(cl2.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* The same. */ }
   cl2.put(cl2.lane, 'a.ts', `1\n${two}3\nby hand\n`); cl2.commit()
   ok('one-replay-history.clash.2 and what somebody put in beside it is', say((await cl2.read()).h.holes.map((x) => x.paths)) === say([['a.ts']]), '')
+  const styles = []
+  for (const [style, end] of [['diff3', '\n'], ['zdiff3', '\n'], ['merge', '\r\n']]) {
+    const st = room(`style ${styles.length}`, { 'a.ts': ['1', '2', '3', ''].join(end) }); st.g(st.root, 'config', 'merge.conflictStyle', style)
+    st.edit('a.ts', '2', 'two'); st.commit(); st.put(st.root, 'a.ts', ['1', 'TWO', '3', ''].join(end)); st.g(st.root, 'commit', '-qam', 'theirs'); clock += 3000
+    try { st.g(st.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* The same. */ }
+    st.commit(); const x = await st.read(); styles.push([x.h.holes.length, x.h.stood('a.ts', x.h.moments.length - 1).text.includes('<<<<<<< ')])
+  }
+  ok('one-replay-history.clash.3 however git is told to write a clash down', say(styles) === say([[0, true], [0, true], [0, true]]), say(styles))
+  const five = '1\n2\n3\n4\n5\n6\n7\n8\n', dropped = []
+  for (const how of ['rebase', 'theirs left out', 'clash']) {
+    const dr = room(`dropped ${how}`, { 'a.ts': five })
+    dr.edit('a.ts', '2', '2\nADA'); if (how === 'rebase') dr.put(dr.lane, 'a.ts', five); if (how === 'clash') dr.edit('a.ts', '7', 'seven')
+    dr.put(dr.lane, 'k.ts', 'k\n'); dr.tool('Write', { file_path: join(dr.lane, 'k.ts'), content: 'k\n' }); dr.commit()
+    dr.put(dr.root, 'a.ts', how === 'clash' ? five.replace('7', 'SEVEN') : five.replace('8', '8\nGUARD')); dr.g(dr.root, 'commit', '-qam', 'theirs'); const on3 = dr.g(dr.root, 'rev-parse', 'HEAD'); clock += 5000
+    if (how === 'rebase') dr.g(dr.lane, 'rebase', '-q', 'main')
+    else {
+      try { dr.g(dr.lane, 'merge', '-q', '--no-ff', '--no-commit', 'main') } catch { /* It clashes. */ }
+      const p = join(dr.lane, 'a.ts'); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(how === 'clash' ? 'ADA\n' : 'GUARD\n', '')); dr.commit()
+    }
+    dropped.push([how, (await dr.read({ from: on3 })).h.holes.flatMap((q) => q.paths)])
+  }
+  ok('one-replay-history.land.7 a line that one side put in and that is gone when they are together is a hole', dropped.every(([, p]) => say(p) === say(['a.ts'])), say(dropped))
+  const odd2 = '<<<<<<< a\n=======\n'.repeat(20_000), gitOf = (blobs) => ({ base: '', tip: '', squashed: false, folders: [], files: { a: 'w' }, apart: [], commits: [{ sha: 'x', at: 1, files: { a: 'i' }, base: { a: 't' } }], blobs }), began2 = Date.now()
+  T.historyOf(gitOf({ w: { text: 'w\n' }, t: { text: `t\n${odd2}` }, i: { text: `${odd2}i\n` } }), [{ at: 0, path: 'a', how: { whole: 'o\n' } }], (p) => p)
+  ok('one-replay-history.clash.4 a file full of marks that never end does not hold up the page', Date.now() - began2 < 500, `${Date.now() - began2} ms`)
   const long = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n') + '\n', renamed = []
   for (const how of ['merge', 'rebase', 'by hand']) {
     const rn = room(`renamed ${how}`, { 'a.ts': long }); rn.edit('a.ts', 'line 3', 'LINE 3'); rn.commit(); rn.g(rn.root, 'mv', 'a.ts', 'b.ts'); rn.g(rn.root, 'commit', '-qam', 'theirs'); const on2 = rn.g(rn.root, 'rev-parse', 'HEAD'); clock += 5000
@@ -248,7 +273,7 @@ async function main() {
     if (how === 'by hand') { rn.put(rn.lane, 'b.ts', `${long.replace('line 3', 'LINE 3')}more\n`); rn.commit() }
     const x = await rn.read({ from: on2 }); renamed.push([how, x.h.holes.map((q) => q.paths), x.h.stood('b.ts', x.h.moments.length - 1)?.text.includes('LINE 3')])
   }
-  ok('one-replay-history.rename.1 work that git carried over to a file main renamed is no hole, and what was added to it is', say(renamed) === say([['merge', [], true], ['rebase', [], true], ['by hand', [['b.ts']], true]]), say(renamed))
+  ok('one-replay-history.rename.1 work that git carried over to a file main renamed is no hole, and what was added to it is', say(renamed) === say([['merge', [], true], ['rebase', [], true], ['by hand', [['a.ts', 'b.ts']], true]]), say(renamed))
   const ud = room('kept', { 'a.ts': '1\n2\n', k: 'k' }); ud.edit('a.ts', '2', 'two'); ud.commit(); ud.g(ud.root, 'rm', '-q', 'a.ts'); ud.g(ud.root, 'commit', '-qm', 'theirs')
   try { ud.g(ud.lane, 'merge', '-q', '--no-ff', '-m', 'm', 'main') } catch { /* It clashes. */ }
   const hud = await ud.read()
