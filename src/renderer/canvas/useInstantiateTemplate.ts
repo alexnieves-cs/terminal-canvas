@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useCallback, type RefObject, type Dispatch, type SetStateAction } from 'react'
 import type { PersistedTemplate, TemplateEdge } from '@shared/templates'
 import type { AgentPlanCaller } from '@shared/plan'
@@ -13,6 +14,11 @@ import { ANOTHER_WORKSPACE, sameWorkspace } from './same-workspace'
 import type { RunNode } from './useLateRefs'
 import type { RunsApi } from './useRuns'
 import type { Viewport } from './viewport'
+
+/** The steps that open another workspace themselves: what follows one is meant for there. */
+const GOES = /(?:^|;)\s*(?:workspace|import-canvas)(?:\s|$)/
+/** And the one that only opens its sheet: the workspace comes later, at a moment nobody here is told. */
+const GOES_LATER = /(?:^|;)\s*workspace-from-template(?:\s|$)/
 
 /**
  * A workflow template made into panels, links and a run.
@@ -159,7 +165,9 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       madePanels.push({ ...(node.title === undefined ? panel : { ...panel, title: node.title }), templateBinding: { templateId: template.id, key: node.key } })
       minted.set(node.key, id)
     }
-    setPanels((current) => {
+    // M1409. Drawn before the first step: one that opens another workspace saved this one without them, and their chats were lost.
+    // From inside an effect or an updater React would not draw here, so no door calls this from one.
+    flushSync(() => setPanels((current) => {
       let next: Panel[] = [...current]
       let z = nextZ(current)
       for (const panel of madePanels) next = [...next, { ...panel, z: z++ }]
@@ -172,7 +180,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       }
       commitHistory(next)
       return next
-    })
+    }))
     // M133. THE ONE PLACE a run learns its template. The recorder opens runs
     // from the handoff hook's events and knows nothing about templates, so
     // the origin is handed to it here, at the only moment anything knows that
@@ -195,7 +203,10 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // running) lands in the block's own rows through the same reducer main's
     // events use, so the Runs tab says why in main's words.
     poolTargetsRef.current.set(template.id, { edges: filled.edges.map((e) => ({ ...e })), minted })
+    // M1409. What is left are steps, and a step makes its note or its workers in whichever workspace is open.
+    let stopped = false, later = false, here = same
     for (const node of poolNodes) {
+      if (!same()) { stopped = true; break }
       const joined = filled.edges.some((e) => e.from === node.key)
       const started = await window.canvas.agentSession.poolStart({ templateId: template.id, key: node.key, node, ...(joined ? { joined: true as const } : {}) })
       if (started.kind === 'refused') applyPoolEvent({ templateId: template.id, key: node.key, event: { kind: 'refused', why: started.reason } })
@@ -205,12 +216,18 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // and the `node-test` verb take — one executor, so a node cannot behave
     // one way when a person tests it and another when the workflow runs it.
     for (const node of runNodes) {
+      if (!later && !here()) { stopped = true; break }
       // The run's caller, never a hard-coded `undefined`: an agent-started run's
       // nodes must be refused and routed exactly as that agent's own line would be.
       const outcome = await runNodeRef.current?.(node, caller, template.reviewed !== false)
+      // Asked anew also when it failed: a switch that is turned down counts as one.
+      if (node.kind === 'action' && GOES.test(node.line)) here = sameWorkspace(switchesRef)
+      if (node.kind === 'action' && outcome?.kind !== 'failed' && GOES_LATER.test(node.line)) later = true
       if (outcome !== undefined && outcome.kind === 'failed') sayRef.current(`${node.key}: ${outcome.reason}`)
     }
     for (const { id, text } of messages) void deliverToComposer(id, text)
+    if (stopped) { sayRef.current('Another workspace was opened, so the rest of the workflow was not run'); return { kind: 'spawned' } }
+    if (!same()) return { kind: 'spawned' }
     // The whole shape is the selection: a template is one thing.
     const ids = madePanels.map((p) => p.rect.id)
     if (ids.length > 0) {

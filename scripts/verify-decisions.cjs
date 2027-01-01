@@ -33,6 +33,11 @@ ok('decisions.rows.2 two agents outside any task are two decisions, each named',
 ok('decisions.rows.3 a change already read and waiting only on Accept stays the person\'s, though the queue let it go', inSection('ready').includes('read'), say(inSection('ready')))
 ok('decisions.rows.4 the newest five accepted tasks, newest first', say(inSection('accepted')) === say(['m7', 'm6', 'm5', 'm4', 'm3']), say(inSection('accepted')))
 ok('decisions.rows.5 a task with a panel and no branch is never called not started', inSection('busy').includes('bare') && !/not started/i.test(rows.find((r) => r.itemId === 'bare').line), say(rows.find((r) => r.itemId === 'bare')))
+{
+  const note = /FOLDER_COMING = '([^']+)'/.exec(read('src/renderer/canvas/same-workspace.ts'))[1]
+  const at = (o) => M.decisionRows({ groups: [], workItems: [item('x', { state: 'todo', panelId: 'e', note, ...o })], handoffOf: () => undefined })[0]
+  ok('decisions.rows.6 a task whose folder is still being made waits, and one with a folder does not', at({}).section === 'waiting' && at({}).line === 'No agent has it yet' && at({ worktreeId: 'w' }).section === 'busy', say([at({}), at({ worktreeId: 'w' })]))
+}
 ok('decisions.headline.1 only rows that need the person are counted', M.decisionsHeadline(rows) === '6 decisions for you. 2 still working.' && M.decisionsHeadline([]) === 'Nothing needs you.', M.decisionsHeadline(rows))
 const need = M.deciding(rows)
 ok('decisions.next.1 next wraps through what needs the person and skips the rest; alone, there is no next',

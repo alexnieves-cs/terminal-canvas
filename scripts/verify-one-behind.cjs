@@ -12,7 +12,7 @@ const { ok, results } = require('./lib/checks.cjs').createChecks()
 const { openVoiceApp, press, typed } = require('./lib/voice-app.cjs')
 const { sleep, waitUntil } = require('./lib/real-app.cjs')
 const say = (x) => JSON.stringify(x)
-const watchdog = setTimeout(() => { console.log('FAIL  one-behind.watchdog did not finish in 200s'); process.exit(1) }, 200000)
+const watchdog = setTimeout(() => { console.log('FAIL  one-behind.watchdog did not finish in 260s'); process.exit(1) }, 260000)
 
 /* Builds only once the file named in TC_GO is there, so that the person is on the canvas by then. */
 const AGENT = (go) => `'use strict'
@@ -115,6 +115,41 @@ async function run(v) {
   ok('one-behind.back.1 back in the rooms, the work is where the canvas left it', await until(() => v.js(`document.querySelector('.one')?.innerText.includes('yours to decide') ?? false`)) === true, await v.js(`document.querySelector('.one')?.innerText.slice(0, 400)`))
   const at = execFileSync('git', ['log', '--format=%s', 'main'], { cwd: v.repo, encoding: 'utf8' }).trim()
   ok('one-behind.back.2 and nothing was merged that nobody accepted', at === 'first', at)
+
+  {
+  // ── M1409. What is left of a workflow is not run in a workspace it was not started in, unless it goes there itself ──
+  await v.js(`window.canvas.settings.set('labs.oneZoom', false).then(() => true)`); await sleep(1500)
+  const other = await v.js(`window.canvas.workspace.list().then((l) => l.find((w) => !w.active).id)`)
+  const notes = () => JSON.parse(readFileSync(join(v.userData, 'layout.json'), 'utf8')).workspaces.map((w) => w.panels.filter((x) => x.kind === 'note').length)
+  const step = (key, line) => ({ key, kind: 'action', line, cwd: v.repo, dx: 0, dy: 0 })
+  const flow = (...nodes) => v.js(`Promise.resolve(window.__m1409Workflow(${say({ id: 't-x', name: 'x', nodes, edges: [] })})).then((r) => r.kind)`)
+  const before = notes()
+  let answer; const waits = require('node:http').createServer((_, res) => { answer = () => res.end('ok') }); await new Promise((go) => waits.listen(0, '127.0.0.1', go))
+  const left2 = flow(step('no', 'workspace nowhere'), { key: 'w', kind: 'http', url: `http://127.0.0.1:${waits.address().port}/`, cwd: v.repo, dx: 0, dy: 0 }, step('n', 'note-add sticky'))
+  await until(() => answer !== undefined); await v.js(`window.__m7aWorkspace().switchTo(${say(other)})`); await sleep(1000); answer(); await left2; waits.close(); await sleep(1500)
+  ok('one-behind.flow.1 a workflow left for another workspace stops, and says so', say(notes()) === say(before) && (await said()).includes('the rest of the workflow was not run'), say({ before, now: notes(), said: await said() }))
+  await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
+  const had = chats().length
+  await flow({ key: 'c', kind: 'chat', cwd: v.repo, dx: 0, dy: 0 }, step('go', `workspace ${other}`), step('n', 'note-add sticky'))
+  const went2 = await until(() => notes()[1] === before[1] + 1, 8000)
+  ok('one-behind.flow.2 and one that goes there by a step of its own goes on there', went2 === true && notes()[0] === before[0] && chats().length === had + 1, say({ had, chats: chats(), before, now: notes(), said: await said() }))
+  await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
+  }
+
+  // ── M1409. A new chat never takes a conversation that main still holds, or one a folder is kept for ──
+  const repo = say(v.repo)
+  await v.js(`window.canvas.settings.set('labs.oneZoom', false).then(() => true)`)
+  const loadedThenNew = async () => {
+    await v.app.page.send('Page.reload'); await sleep(1000)
+    await until(() => v.js(`typeof window.__m73Chat === 'function'`)); await sleep(1500)
+    return JSON.parse(await v.js(`window.__m73Chat(${repo}).then((r) => JSON.stringify(r))`)).id
+  }
+  const held = await v.js(`window.canvas.agentSession.create({ id: 'c40', cwd: ${repo}, sessionId: crypto.randomUUID() }).then((r) => r.kind)`)
+  const afterHeld = await loadedThenNew()
+  ok('one-behind.ids.1 a conversation that lost its panel keeps its name', held !== 'refused' && afterHeld === 'c41', say({ held, afterHeld }))
+  const kept = await v.js(`window.canvas.teammate.list().then((all) => window.canvas.board.lane({ itemId: 'gone', chatPanelId: 'c60', teammateId: all[0].id, root: ${repo} })).then((r) => r.reason ?? r.kind)`)
+  const afterKept = await loadedThenNew()
+  ok('one-behind.ids.2 and so does a folder that outlived its task', kept === 'lane' && afterKept === 'c61', say({ kept, afterKept }))
 }
 
 void (async () => {

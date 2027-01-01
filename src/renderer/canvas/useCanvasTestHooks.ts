@@ -15,6 +15,7 @@ import type { PanelUsage } from '@shared/cost'
 export interface CanvasTestHooksDeps {
   /** M133. The instantiation counter — see `__m132Instantiations` below. */
   instantiateCountRef: RefObject<number>
+  instantiateTemplateRef: RefObject<unknown>
   registry: Registry
   viewportRef: RefObject<Viewport>
   focusedIdRef: RefObject<string | null>
@@ -57,6 +58,7 @@ export interface CanvasTestHooksDeps {
 export function useCanvasTestHooks(deps: CanvasTestHooksDeps): void {
   const {
     instantiateCountRef,
+    instantiateTemplateRef,
     registry, viewportRef, focusedIdRef, panelsRef, defaultTemplateRef,
     deleteWorkspaceRef, setHistory, applyHistory, resetCanvas, switchWorkspace, setSelectedIds,
     movePanelsToWorkspace
@@ -78,6 +80,7 @@ export function useCanvasTestHooks(deps: CanvasTestHooksDeps): void {
     // workflow panel's whole claim is that Run reaches THAT function and not
     // a second copy, and only a count separates the two.
     w.__m132Instantiations = (): number => instantiateCountRef.current
+    w.__m1409Workflow = (template: unknown): unknown => (instantiateTemplateRef.current as (t: unknown, v: object) => unknown)(template, {})
     w.__m4aScale = (): number => viewportRef.current.scale
     w.__m4aWrite = (data: string): void => {
       const id = focusedIdRef.current

@@ -105,11 +105,11 @@ export function decisionRows(input: DecisionsInput): DecisionRow[] {
       out.push({ key: `task:${w.id}`, section: 'ready', title: w.title, line: `${files(h.changes.files)}, reviewed`, tone: 'done', itemId: w.id, asks: [], since: w.reviewed?.at ?? w.updatedAt })
       continue
     }
-    const started = w.panelId !== undefined || w.worktreeId !== undefined
+    const started = (w.panelId !== undefined && w.note !== FOLDER_COMING) || w.worktreeId !== undefined
     out.push({
       key: `task:${w.id}`, section: started ? 'busy' : 'waiting', title: w.title,
       // `no-lane` is the review's "not started", which is false of a task whose panel is open.
-      line: !started || w.note === FOLDER_COMING ? 'No agent has it yet' : h === undefined || h.state === 'no-lane' ? 'In your own checkout, on no branch of its own' : h.word,
+      line: !started ? 'No agent has it yet' : h === undefined || h.state === 'no-lane' ? 'In your own checkout, on no branch of its own' : h.word,
       tone: started && (h === undefined || agentWorkingOf(h.state)) ? BUSY_TONE : 'idle', itemId: w.id, asks: [], since: w.updatedAt
     })
   }
