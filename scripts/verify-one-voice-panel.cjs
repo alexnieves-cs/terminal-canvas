@@ -16,6 +16,10 @@ const say = (x) => JSON.stringify(x), mac = process.platform === 'darwin', SHOTS
 const watchdog = setTimeout(() => { console.log('FAIL  one-voice.panel.watchdog did not finish in 240s'); process.exit(1) }, 240000)
 // The windows are the other app's. This one shows none.
 self.dock?.hide()
+// One of the checks makes a window here and takes it away. Without this that ends the run half way, and as a pass.
+self.on('window-all-closed', () => {})
+let done = false
+process.on('exit', () => { if (!done) { console.log('FAIL  one-voice.panel.ended it ended before its checks did'); process.exitCode = 1 } })
 
 /* The app in front, by its process. Null where nothing says. */
 const front = () => { try { return /"pid"=(\d+)/.exec(execFileSync('lsappinfo', ['info', '-only', 'pid', execFileSync('lsappinfo', ['front'], { encoding: 'utf8' }).trim()], { encoding: 'utf8' }))?.[1] ?? null } catch { return null } }
@@ -193,6 +197,7 @@ self.whenReady().then(async () => {
   try { if (v) await v.end() } catch (e) { console.log('end:', e?.message) }
   clearTimeout(watchdog)
   const bad = results.filter((r) => !r.pass)
+  done = true
   console.log(`\n${results.length - bad.length}/${results.length} passed`)
   process.exit(bad.length === 0 ? 0 : 1)
 })

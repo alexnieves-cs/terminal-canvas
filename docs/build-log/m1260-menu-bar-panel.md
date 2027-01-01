@@ -43,6 +43,5 @@ Checks: `verify-one-voice.cjs` (no window: the bridge, what may cross, the place
 - macOS says that a window was shown 20 to 50 ms after it was. Said of a window closed again by then, that put the note about the rooms away and
   let Chromium freeze the hidden page, with every room in it. Seen once on the Mac runner as the note going too soon; forced in `stay.11`. What sent
   it that one time was not caught: 48 closes with every event written down all went right. That it was shown or restored now counts only while it is on screen. That it was hidden always counts: macOS says it of a window another one covers, which is still on screen to Electron.
-- The repository offered is the one work was last begun in, and the likely one only before that, and an agent's own copy is turned into the repository it is
-  a copy of. Before, with an agent at work, the panel offered that copy, and the next sentence would have built on what the agent had not finished
-  (`say.4`, `say.5`). The prompt bar's own guess can still do it; the lead's lane has been told.
+- The repository offered is the prompt bar's, by the lead's `useLikelyFolder`, and never an agent's own copy of it. With an agent at work the panel did
+  offer that copy, and the next sentence would have built on what the agent had not finished (`say.4`, `say.5`; the cure is the lead lane's, #359).

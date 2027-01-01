@@ -46,7 +46,7 @@ export default VoicePart
 function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickView | null) => void }): null {
   const { rooms: floor, outside } = useFloor(engine)
   const desk = useDesk(deskFor(engine))
-  const folder = useRepository(engine, desk.folder)
+  const folder = useLikelyFolder(engine, true, desk.folder)
   const look = useLook()
   const view = useMemo(() => quickView({ floor, outside, desk, folder, ...look, titleOf: (id) => engine.workItems.find((w) => w.id === id)?.title }), [floor, outside, desk, folder, look, engine.workItems])
   const key = JSON.stringify(view)
@@ -55,30 +55,6 @@ function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickVi
   useEffect(() => { onView(latest.current) }, [key, onView])
   useEffect(() => () => onView(null), [onView])
   return null
-}
-
-/** A Mac has two names for its temporary folders. */
-const place = (path: string): string => path.replace(/^\/private\//, '/')
-const repositories = new Map<string, string>()
-
-/**
- * Where work was last begun, else where most of the canvas is, and never an agent's own copy of it: a sentence sent
- * into one of those would build on what that agent has not finished. Where the copies cannot be read it is not known, and the app asks.
- */
-function useRepository(engine: OneEngine, known: string | undefined): string | undefined {
-  const guess = useLikelyFolder(engine, known === undefined)
-  const at = known ?? guess
-  const [, read] = useState(0)
-  useEffect(() => {
-    if (at === undefined || repositories.has(at)) return undefined
-    let gone = false
-    void window.canvas.worktree.list().then((all) => {
-      repositories.set(at, all.find((w) => place(w.path) === place(at))?.root ?? at)
-      if (!gone) read((n) => n + 1)
-    }, () => undefined)
-    return () => { gone = true }
-  }, [at])
-  return at === undefined ? undefined : repositories.get(at)
 }
 
 function useLook(): { theme: 'light' | 'dark'; contrast: boolean } {
