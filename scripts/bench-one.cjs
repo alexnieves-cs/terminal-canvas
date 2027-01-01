@@ -64,12 +64,9 @@ const PARTS = {
 }
 /* Not taken away but drawn another way, to see what that would buy. */
 const KEPT = '.one-stage .one-layer { will-change: transform, opacity !important }'
-const LIFTED = '.one-stage .one-layer::before, .one-stage [data-room-card][style*="--z-one-open"] > * > * { will-change: opacity !important }'
-Object.assign(PARTS, {
-  kept: KEPT, lifted: LIFTED, both: `${KEPT} ${LIFTED}`,
-  noglow: `${KEPT} ${LIFTED} [data-eight] { --z-edge: inset 0 0 0 1px rgb(255 255 255 / 0.7) !important; --z-edge-need: inset 0 0 0 1px rgb(242 161 0 / 0.3) !important }`,
-  flat: `${KEPT} ${LIFTED} .one * { box-shadow: none !important }`
-})
+const NO_EDGE = '[data-eight] { --z-edge: 0 0 0 0 transparent !important; --z-edge-need: 0 0 0 0 transparent !important }'
+const NO_LIFT = '[data-eight] { --z-lift-0: 0 0 0 0 transparent !important; --z-lift-1: 0 0 0 0 transparent !important; --z-lift-2: 0 0 0 0 transparent !important }'
+Object.assign(PARTS, { kept: KEPT, edges: NO_EDGE, lifts: NO_LIFT, keptflat: `${KEPT} ${PARTS.shadows}` })
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {
@@ -310,6 +307,7 @@ async function runOnce(tree, f, index) {
     console.log(`\nWHERE ${r.tree} ${p}: ${a.slowFrames} of ${a.frames} frames over ${SLOW_MS} ms, mean ${a.slowMeanMs} ms. Milliseconds a slow frame:`)
     console.log(`  main thread   ${JSON.stringify(a.mainPerSlowFrameMs)}`)
     console.log(`  other threads ${JSON.stringify(a.otherThreadsPerSlowFrameMs)}`)
+    for (const x of a.worst) console.log(`  one of ${x.ms} ms  ${x.threads.map((th) => `${th.name}: ${th.at.map(([n, ms]) => `${ms} ${n}`).join(', ')}`).join(' | ')}`)
     console.log(`  in itself     ${a.selfPerSlowFrameMs.slice(0, 14).map(([k, ms]) => `${ms} ${k}`).join(' | ')}`)
     console.log(`  with callees  ${a.inclusivePerSlowFrameMs.map(([k, ms]) => `${ms} ${k}`).join(' | ')}`)
     console.log(`  every frame   ${JSON.stringify(a.mainPerFrameMs)}`)
