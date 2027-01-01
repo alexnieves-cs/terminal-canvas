@@ -30,7 +30,7 @@ using port". It looks first. A check of it failed in this pull request; 2 of 40 
 
 **Not done**
 
-- A header right after a folded password goes with it when nothing stands after its colon (`X-Request-ID:z`).
+- A header right after a folded password goes with it when no space stands after its colon (`X-Request-ID:z`).
 - A settings file that cannot be read counts as never touched, as it always did, so it opens the rooms with the first card and
   does not say that the file could not be read.
 - The rooms should go on while the canvas is in front. The runner, the lead and the rule that accepts would have to live outside
