@@ -12,7 +12,7 @@ small repository, on 2027-01-01. `scripts/one-room-live-screen.cjs` is the run.
    change came with a `format(seconds)` section and examples.
 5. Bob and Cat each named the rule when they looked, said it was kept, and had run the examples.
 
-It passed after 22 minutes, 11 of them waiting for a person. Three things needed somebody outside the script: agents'
+It passed after 22 minutes, 19 of them waiting for a person. The agents themselves needed about three. Three things needed somebody outside the script: agents'
 questions, which it did not answer yet; its second press on Accept, which came sooner than the proof takes one; and a
 question behind the open proof. The script does all three now.
 
