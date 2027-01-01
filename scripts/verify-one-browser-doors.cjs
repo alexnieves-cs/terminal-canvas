@@ -56,8 +56,8 @@ const J = JSON.stringify
   let browsers = [], tick = null
   const file = join(TMP, 'sites.json')
   const forgiven = []
-  const make = () => {
   let drops = false
+  const make = () => {
     const d = M.createBrowserDoors({ on: () => on, rooms: () => rooms, agent: (p) => agents[p], sitesFile: file, warn: () => {}, every: (_ms, look) => { tick = look; return () => { tick = null } },
       askExternal: async (...a) => { asks.push(a); if (drops) { a[5](); return false } return true } })
     d.start({ run: async (who, c) => { ran.push([who.panelId, who.roomId, c.do]); browsers = [{ ...who, url: '' }]; return { ok: true, text: '', url: '', title: '' } }, stop: async (p, why) => { stops.push([p, why]); browsers = browsers.filter((b) => b.panelId !== p) }, stopRoom: async () => {}, stopAll: async () => {}, limitsChanged: (r) => cut.push(r), forgive: (p) => forgiven.push(p), open: () => browsers })
