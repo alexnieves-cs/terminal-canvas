@@ -174,11 +174,12 @@ app.whenReady().then(async () => {
 
   // ── A room goes while you are on your way to another ──
   await js(`page.go({ level: 'room', roomId: 'pay' })`); await sleep(200)
-  const steps = await js(`const seen = [], w = () => document.querySelector('.one-layer[data-one-level="room"]').getBoundingClientRect().width; seen.push(w()); page.drop('web'); for (let i = 0; i < 60; i += 1) { await new Promise(requestAnimationFrame); seen.push(w()) } return seen`)
+  const steps = await js(`const seen = [], w = () => document.querySelector('.one-layer[data-one-level="room"]').getBoundingClientRect().width; seen.push([w(), performance.now()]); page.drop('web'); for (let i = 0; i < 60; i += 1) { await new Promise(requestAnimationFrame); seen.push([w(), performance.now()]) } return seen`)
   await sleep(1500)
   const lost = await state()
-  const leap = Math.max(...steps.slice(1).map((w, i) => w / steps[i]))
-  ok('one.gone.1 a flight goes on when some other room is removed, and still lands', leap < 1.7 && lost.name === 'Payments' && !lost.moving && lost.transform === 'none', say({ leap, lost, steps: steps.slice(0, 8).map(Math.round) }))
+  // How much it grew from one frame to the next, for each 50 ms between them: on a busy machine a frame comes late, and the flight has rightly gone on.
+  const leap = Math.max(...steps.slice(1).map(([w, t], i) => (w / steps[i][0]) ** (1 / Math.max(1, (t - steps[i][1]) / 50))))
+  ok('one.gone.1 a flight goes on when some other room is removed, and still lands', leap < 1.7 && lost.name === 'Payments' && !lost.moving && lost.transform === 'none', say({ leap, lost, steps: steps.slice(0, 8).map((x) => x.map(Math.round)) }))
 
   // ── What a card shows ──
   for (const [per, words] of [['2', true], ['3', true], ['5', null]]) {

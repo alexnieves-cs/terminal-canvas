@@ -35,6 +35,7 @@ import { FocusPlan } from './FocusPlan'
 import { OrchWorkbench, type BenchSubject } from '@renderer/orchestration/OrchWorkbench'
 import { useOrchOutput, useOrchWorktrees } from '@renderer/orchestration/orch-view-hooks'
 import { TaskReviewPanel } from '@renderer/review/TaskReviewPanel'
+import { MARKS, markFrom } from '@renderer/canvas/ancestor-mark'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
 import { benchTabOf, clampSplit, focusHeaderOf, openingSide, shownAgent, sideLabel, FOCUS_SIDES, type FocusSide } from './focus-model'
 import { readFocusPrefs, writeFocusPrefs } from './focus-prefs-store'
@@ -642,9 +643,10 @@ function FocusPreview(p: { url: string; title: string; others: { i: number; labe
     el.className = 'focus__guest'
     el.setAttribute('partition', 'persist:tc-browser')
     el.setAttribute('src', p.url)
+    const unmark = markFrom(host, MARKS.webPage)
     host.appendChild(el)
     guestRef.current = el
-    return () => { guestRef.current = null; el.remove() }
+    return () => { guestRef.current = null; el.remove(); unmark() }
   }, [p.url])
   return (
     <div className="focus__preview" data-focus-preview={p.url}>

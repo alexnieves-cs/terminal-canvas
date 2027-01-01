@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 // this app can see one — and pure, so verify:file drives it under plain node
 // (trail.chat.1a–d) rather than through a rendered panel.
 import { trailFromTurns, type Trail } from '@shared/skill-trail'
-import { getChat, subscribeChat } from '@renderer/chat/chat-store'
+import { getChat, subscribeShellChat } from '@renderer/chat/chat-store'
 import type { Panel } from '@renderer/panels/panels'
 
 /**
@@ -105,7 +105,7 @@ export { trailFromTurns }
 
 export function useTrailFor(id: string, kind: Panel['kind']): Trail {
   const stored = useTrail(id)
-  const chat = useSyncExternalStore((cb) => subscribeChat(id, cb), () => getChat(id).turns, () => getChat(id).turns)
+  const chat = useSyncExternalStore((cb) => subscribeShellChat(id, cb), () => getChat(id).turns, () => getChat(id).turns)
   // Derived per render rather than memoised: `turns` is a stable array
   // identity between turn ends, and a memo keyed on it would cost a hook in
   // every frame for a walk over at most a few hundred blocks.

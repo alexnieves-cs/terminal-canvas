@@ -645,6 +645,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1212 | Drag back through how a change was made. [Log](build-log/m1212-player.md). | ✅ done |
 | M1213 | A proof reads at a glance, and Accept leads on. [Log](build-log/m1213-glance.md). | ✅ done |
 | M1214 | The files and checks on a proof open at three depths. [Log](build-log/m1214-made.md). | ✅ done |
+| M1215 | What an agent did in its browser is a step of the slider. [Log](build-log/m1215-browse.md). | ✅ done |
 | M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
 | M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
 | M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
@@ -672,6 +673,13 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1260 | The lead opens under the menu bar, and a closed window goes on working. [Log](build-log/m1260-menu-bar-panel.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
+| M1272 | The floor says which rooms wait to be looked over, and calls an agent the same thing everywhere. [Log](build-log/m1272-floor-words.md). | ✅ done |
+| M1273 | A frame of the camera restyles only what reads it. [Log](build-log/m1273-the-cameras-numbers.md). | ✅ done |
+| M1274 | The app underneath hears of its agents once a second, and waits while you zoom. [Log](build-log/m1274-the-app-underneath-waits.md). | ✅ done |
+| M1275 | A measure of how long the app takes to open to its floor. [Log](build-log/m1275-opening-to-the-floor.md). | ✅ done |
+| M1276 | A check that goes red when a part of the new window gets dearer, and names the part. [Log](build-log/m1276-what-each-part-costs.md). | ✅ done |
+| M1277 | The app opens straight to its floor. [Log](build-log/m1277-straight-to-the-floor.md). | ✅ done |
+| M1278 | The floor and the line above the prompt bar count the same things. [Log](build-log/m1278-one-list-of-what-waits.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1281 | What happens in a room is seen, and heard if you want. [Log](build-log/m1281-what-happens-is-seen.md). | ✅ done |
 | M1282 | One light falls on everything in the new design, and it goes further than the prototype. [Log](build-log/m1282-one-light.md). | ✅ done |
@@ -687,6 +695,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1300 | The plan of a move: a saved canvas in, the rooms it would become and why the rest stays out. [Log](build-log/m1300-the-plan-of-a-move.md). | ✅ done |
 | M1301 | The move itself: a saved canvas becomes rooms, the canvas from before is kept, and it can all be undone. [Log](build-log/m1301-the-move-itself.md). | ✅ done |
 | M1302 | Bringing your canvas into rooms: see what will happen, change it, undo it, and look a room over before it starts. [Log](build-log/m1302-bringing-your-work-along.md). | ✅ done |
+| M1303 | Your own terminals stand in a room beside its agents, moved in or opened there, and nothing in them restarts. [Log](build-log/m1303-your-own-terminals-in-a-room.md). | ✅ done |
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 | M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |

@@ -8,7 +8,7 @@ import {
   type HistoryEvent, type QueueCheckRun, type RememberedDecision, type TaskQueue
 } from './task-queue'
 import { onRecordLanded } from '@renderer/orchestration/record-landed'
-import { getChat, useChatsVersion } from '@renderer/chat/chat-store'
+import { getChat, useShellChatsVersion } from '@renderer/chat/chat-store'
 import { autoVerdictOf } from '@shared/auto'
 
 /**
@@ -151,7 +151,7 @@ export function useTaskQueue(deps: TaskQueueDeps): TaskQueue {
 
   // M476. A finished auto run's verdict, read from the member chats' snapshots
   // (main's projection) whenever any chat changes.
-  const chatsVersion = useChatsVersion()
+  const chatsVersion = useShellChatsVersion()
   const autoOf = (panelIds: readonly string[]): { verdict: 'checked' | 'claimed'; check?: string } | undefined => {
     for (const id of panelIds) {
       const a = getChat(id).snapshot?.auto

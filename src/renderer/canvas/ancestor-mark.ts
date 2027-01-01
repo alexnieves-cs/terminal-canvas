@@ -55,8 +55,16 @@ export const MARKS = {
   /** The right-click menu is open. */
   contextOpen: { name: 'data-context-open', host: (el) => el.closest('.canvas') },
   /** A flowchart shape is selected, so its ports are out. */
-  shapeSelected: { name: 'data-shape-selected', host: (el) => el.closest('.world') }
+  shapeSelected: { name: 'data-shape-selected', host: (el) => el.closest('.world') },
+  /** M1277. A web page is open in it, so it is never left out of the page whole (theme.css). */
+  webPage: { name: 'data-web-page', host: (el) => el.closest('.app') }
 } as const satisfies Record<string, AncestorMark>
+
+/** M1277. For an element put in by hand (a `<webview>`): marks from `inside`, before it is there, until called. */
+export function markFrom(inside: Element, mark: AncestorMark): () => void {
+  const host = mark.host(inside)
+  return host === null ? () => {} : holdMark(host, mark.name)
+}
 
 /**
  * A ref for the element, marking its ancestor while the element is mounted and

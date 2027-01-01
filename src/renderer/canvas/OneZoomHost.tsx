@@ -14,6 +14,8 @@ const OneZoom = lazy(() => import('../one/OneZoom'))
 class Guard extends Component<{ children: ReactNode }, { why: string | null }> {
   override state = { why: null as string | null }
   static getDerivedStateFromError(e: unknown): { why: string } { return { why: e instanceof Error ? e.message : String(e) } }
+  // M1277. The app may have been told that it is covered before this window drew anything (`openToFloor`), and these words are in the app.
+  override componentDidCatch(): void { delete document.body.dataset.oneZoom }
   override render(): ReactNode {
     if (this.state.why === null) return this.props.children
     return (

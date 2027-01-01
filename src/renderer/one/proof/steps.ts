@@ -2,6 +2,7 @@ import type { AgentId, HandoverEvent, Room } from '@shared/rooms'
 import { outward } from '@shared/outward'
 import type { TranscriptTurn } from '@shared/transcript'
 import type { Mark } from '@renderer/eight'
+import { answers, askedOf, toldOf, type Browsed } from './browse'
 import { typedBy, type Hole, type Typed } from './history'
 
 /**
@@ -24,6 +25,7 @@ export type Step =
   | { kind: 'event'; at: number; mark: Mark; event: HandoverEvent; /** The panel whose conversation holds nothing of what it typed on the way here. */ lost?: string }
   | { kind: 'edit'; at: number; mark: Mark; phase: Phase; agent: AgentId; path: string; /** What it did to each file, as recorded. */ made: Typed[]; /** Read when they are looked at: a long history has thousands. */ readonly lines: Line[]; readonly more: number }
   | { kind: 'run'; at: number; mark: Mark; phase: Phase; agent: AgentId; command: string; /** As recorded: `outputOf` is what may be shown. */ output: string; failed: boolean }
+  | { kind: 'browse'; at: number; mark: Mark; phase: Phase; agent: AgentId; did: Browsed; /** What the page said back to it, as recorded: `outputOf` is what may be shown. */ said?: string }
   | { kind: 'hole'; at: number; mark: Mark; /** Changed, and not by anything the record holds. */ paths: string[]; /** Who had the work last, where their conversation holds nothing: then it may well have been them. Otherwise nobody is named, because a commit shows what came at any time since the one before it. */ silent?: { agent: AgentId; panelId: string }; /** Of these, an edit is recorded without what was typed. */ blind?: string[]; /** Found in the folder as it is now. */ now?: true }
 
 /** Which part of the work somebody was at. */
@@ -175,18 +177,33 @@ export function editOf(name: string, input: Record<string, unknown>, result: str
 const RUNS = new Set(['bash', 'shell', 'execute', 'exec_command', 'run_terminal_cmd'])
 const commandOf = (input: Record<string, unknown>): string => str(input.command) ?? (Array.isArray(input.command) ? input.command.map(String).join(' ') : str(input.cmd) ?? '')
 
-function during(go: Go, turns: readonly TranscriptTurn[]): Step[] {
-  const uses = new Map<string, { name: string; input: Record<string, unknown> }>()
+type Browse = Extract<Step, { kind: 'browse' }>
+/** No browser answers this fast, so an asking this close to its answer was written down with it. */
+const TOGETHER_MS = 20
+function during(go: Go, turns: readonly TranscriptTurn[], browsed: readonly Browsed[]): Step[] {
+  const uses = new Map<string, { name: string; input: Record<string, unknown>; at: number }>()
   const out: Step[] = []
+  const pages = browsed.filter((b) => b.at > go.from && b.at <= go.to).map((did): Browse => ({ kind: 'browse', at: did.at, mark: go.mark, phase: go.phase, agent: go.agent, did }))
+  const told = new Set<Browse>()
   for (const turn of turns) {
     for (const b of turn.blocks) {
-      if (b.type === 'tool_use') { uses.set(b.id, b); continue }
+      if (b.type === 'tool_use') { uses.set(b.id, { name: b.name, input: b.input, at: turn.at }); continue }
       if (b.type !== 'tool_result' || turn.at <= go.from || turn.at > go.to) continue
       const use = uses.get(b.toolUseId)
       if (use === undefined) continue
       const base = { at: turn.at, mark: go.mark, phase: go.phase, agent: go.agent }
-      if (RUNS.has(use.name.toLowerCase())) {
-        const command = commandOf(use.input)
+      const command = RUNS.has(use.name.toLowerCase()) ? commandOf(use.input) : null, asked = askedOf(use.name, use.input, command)
+      if (asked !== null) {
+        // The same thing twice: the app saw it happen, and the conversation has what the agent got back. It is one step.
+        const said = toldOf(b.content)
+        if (asked === 'read') { if (!b.isError && use.input.run_in_background !== true) { out.push({ kind: 'browse', ...base, did: { at: turn.at, what: 'Read the page' }, said }); continue } }
+        else {
+          // Some conversations write the asking down only with its answer, so after the row. Then it is the last one that fits.
+          const fit = pages.filter((p) => !told.has(p) && p.at <= turn.at && answers(p.did, asked, said)), page = fit.find((p) => p.at >= use.at) ?? (turn.at - use.at < TOGETHER_MS ? fit.at(-1) : undefined)
+          if (page !== undefined) { page.said = said; told.add(page); continue }
+        }
+      }
+      if (command !== null) {
         if (command !== '') out.push({ kind: 'run', ...base, command, output: b.content, failed: b.isError })
         continue
       }
@@ -200,13 +217,13 @@ function during(go: Go, turns: readonly TranscriptTurn[]): Step[] {
       })
     }
   }
-  return out
+  return pages.length === 0 ? out : [...pages, ...out].sort((a, b) => a.at - b.at)
 }
 
 /** The whole walk, oldest first. `turnsOf` answers null for a conversation nobody has, and for one that could not be read. */
-export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: string) => readonly TranscriptTurn[] | null, now: number): Step[] {
+export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: string) => readonly TranscriptTurn[] | null, now: number, browsedBy: (panelId: string) => readonly Browsed[] = () => []): Step[] {
   const all = goes(events, now)
-  const said = new Map<Go, Step[]>(all.map((g) => [g, during(g, turnsOf(g.panelId) ?? [])]))
+  const said = new Map<Go, Step[]>(all.map((g) => [g, during(g, turnsOf(g.panelId) ?? [], browsedBy(g.panelId))]))
   const out: Step[] = []
   for (const e of events) {
     const go = all.find((g) => g.to === e.at && 'agent' in e && e.agent === g.agent && e.kind !== 'assigned')
@@ -224,6 +241,9 @@ export function walkOf(events: readonly HandoverEvent[], turnsOf: (panelId: stri
   // Being given it is where the walk starts, with nothing made yet. After that it shows nothing, and what was done with it is the next step.
   return told.filter((s, i) => s.kind !== 'event' || s.event.kind !== 'assigned' || i === 0 || i === told.length - 1)
 }
+
+/** Whether a conversation asks anything of the browser, shown or not. */
+export const browses = (turns: readonly TranscriptTurn[]): boolean => turns.some((t) => t.blocks.some((b) => b.type === 'tool_use' && askedOf(b.name, b.input, RUNS.has(b.name.toLowerCase()) ? commandOf(b.input) : null) !== null))
 
 /** The files somebody is at this moment writing: asked for, with no answer yet. What is in them now is theirs, and recorded when it is done. */
 export function writingNow(gos: readonly Go[], now: number, turnsOf: (panelId: string) => readonly TranscriptTurn[] | null): string[] {

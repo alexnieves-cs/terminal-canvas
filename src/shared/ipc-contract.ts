@@ -2901,7 +2901,7 @@ export interface CanvasBridge {
   }
   /** M703. `tc wire`, answered by the canvas. Optional for the same reason as kits. */
   wires?: {
-    onAsk(handle: (req: WireAsk) => WireAnswer): () => void
+    onAsk(handle: (req: WireAsk) => Promise<WireAnswer>): () => void
   }
   /** M1210. Deciding from outside the window. Optional for the same reason. */
   decide?: {

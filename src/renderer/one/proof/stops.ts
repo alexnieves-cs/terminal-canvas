@@ -56,7 +56,7 @@ const PHASE_WORDS: Record<Phase, string> = { build: 'Build', break: 'Test', fix:
 export const partOf = (s: Step): string | null => { const p = phaseOf(s); return p === null ? null : s.kind === 'event' && s.event.kind === 'found' ? 'Break' : PHASE_WORDS[p] }
 /** Which part of the work a step belongs to, or null for what is nobody's go at it. */
 export function phaseOf(s: Step): Phase | null {
-  if (s.kind === 'edit' || s.kind === 'run') return s.phase
+  if (s.kind === 'edit' || s.kind === 'run' || s.kind === 'browse') return s.phase
   if (s.kind === 'hole') return null
   switch (s.event.kind) {
     case 'built': return 'build'
@@ -87,6 +87,8 @@ const GO_STOPS = 14
 const holdOf = (s: Step): number => {
   if (s.kind === 'edit') return EDIT_MS
   if (s.kind === 'run') return s.failed ? 1700 : EDIT_MS
+  // A picture takes longer to look at than a line.
+  if (s.kind === 'browse') return s.did.refused !== undefined ? 1700 : s.did.picture !== undefined ? 1400 : EDIT_MS
   if (s.kind === 'hole') return 2000
   if (broke(s)) return 4500
   return s.event.kind === 'fixed' ? 3600 : s.event.kind === 'assigned' ? 1200 : 2600
@@ -99,11 +101,11 @@ export function paceOf(steps: readonly Step[]): Array<{ at: number; ms: number }
   const flush = (): void => {
     const by = Math.max(1, Math.ceil(run.length / GO_STOPS))
     // The last of a run is where it ended up, so it is counted from there.
-    run.forEach((at, k) => { if ((run.length - 1 - k) % by === 0) out.push({ at, ms: EDIT_MS }) })
+    run.forEach((at, k) => { if ((run.length - 1 - k) % by === 0) out.push({ at, ms: holdOf(steps[at] as Step) }) })
     run = []
   }
   steps.forEach((s, at) => {
-    if (s.kind === 'edit' || (s.kind === 'run' && !s.failed)) { run.push(at); return }
+    if (s.kind === 'edit' || (s.kind === 'run' && !s.failed) || (s.kind === 'browse' && s.did.refused === undefined)) { run.push(at); return }
     flush()
     out.push({ at, ms: holdOf(s) })
   })

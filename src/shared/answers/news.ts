@@ -24,5 +24,5 @@ export function newsFor(waits: readonly Waits[], told: ReadonlySet<string>, look
 function newsOf(fresh: readonly Waits[], looking: (w: Waits) => boolean): { news?: News; seen: string[] } {
   const seen = fresh.filter(looking).flatMap((w) => w.keys), left = fresh.filter((w) => !looking(w)), first = left[0]
   if (first === undefined) return { seen }
-  return { seen, news: left.length === 1 ? { text: first.text, keys: first.keys, from: first.from } : { text: `${left.length} things wait for you.`, keys: left.flatMap((w) => w.keys) } }
+  return { seen, news: left.length === 1 ? { text: first.text, keys: first.keys, from: first.from } : { text: `${left.reduce((n, w) => n + w.keys.length, 0)} things wait for you.`, keys: left.flatMap((w) => w.keys) } }
 }

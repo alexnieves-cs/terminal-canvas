@@ -60,6 +60,14 @@ const { roomScene } = require('./one-floor-scene.cjs')
   ok('one-floor.facts.13 an agent in no room that needs you is counted once and named, with where it is', out.needs.length === 1 && out.needs[0] === 'Iris' && told.about === '1 thing needs you.' && told.sub.endsWith('. Iris needs you in the current app, outside any room') && H.headline(calm, 9).about === 'Nothing needs you.', say([out, told]))
   const strange = structuredClone(scene.now())[0]
   strange.reviewed = false
+  const alone = H.headline([{ ...calm[0], unread: true }, { ...calm[1], unread: true }], 9), both2 = H.headline([{ ...calm[0], unread: true }, { ...calm[1], needs: 1 }], 9)
+  ok('one-floor.facts.15 a floor whose rooms nobody has looked over does not say that nothing needs you', alone.about === '2 rooms wait to be looked over.' && both2.about === '1 thing needs you.' && both2.sub.endsWith('. 1 room waits to be looked over'), say([alone, both2]))
+  const N = load('src/renderer/one/floor/agent-name.ts')
+  const at = (id, over) => ({ rect: { id, x: 0, y: 0, w: 1, h: 1 }, z: 0, kind: 'chat', chat: { cwd: '/w/shop' }, ...over })
+  const from = { teammates: [{ id: 'm1', name: 'Ada' }], panels: [at('c1', {}), at('c2', { chat: { cwd: '/w/shop', backend: 'codex-app' } }), at('c3', { chat: { cwd: '/w/shop/', backend: 'codex' } }), at('c4', { title: 'The migration' }), at('c5', { chat: { cwd: '/w/shop', teammateId: 'm1' } }), at('c6', { chat: { cwd: '/x/c6', sandbox: true } }), at('t1', { kind: 'terminal', spec: { cwd: '/w/shop', agent: 'claude-code' } }), at('t2', { kind: 'terminal', spec: { cwd: '~' } })] }
+  const called = from.panels.map((p) => N.panelAgentName(from, p.rect.id))
+  ok('one-floor.names.1 an agent with no name is its program and its folder, and no two are the same', say(called) === say(['Claude in shop', 'Codex in shop', 'Codex in shop 2', 'The migration', 'Ada', 'Claude', 'Claude in shop 2', 'Terminal in home']) && N.agentName(from, 't:m1') === 'Ada' && N.agentName(from, 'p:c2') === 'Codex in shop' && N.panelAgentName(from, 'gone') === undefined, say(called))
+  ok('one-floor.names.2 closing the first of two does not rename the second', N.panelAgentName({ ...from, panels: from.panels.filter((p) => p.rect.id !== 'c2') }, 'c3') === 'Codex in shop 2')
   ok('one-floor.facts.9 a room that came from outside says that nobody has looked it over', /nobody has looked it over yet/.test(F.roomSentence(F.floorRoom(strange, source([strange])))))
 }
 
