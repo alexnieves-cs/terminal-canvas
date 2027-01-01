@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { redactSecrets } from '../shared/redact'
-import { DECISION_AUDIT_MAX, decisionOf, parseDecisionRow, type DecisionRow } from '../shared/decision-audit'
+import { DECISION_AUDIT_MAX, DECISION_TEXT_MAX, decisionOf, parseDecisionRow, type DecisionRow } from '../shared/decision-audit'
 import type { EventRow, LedgerRow } from '../shared/run-ledger'
 import { keepNewestLines } from './atomic-file'
 
@@ -21,6 +21,8 @@ export interface DecisionAudit {
   list(limit: number): { rows: DecisionRow[]; skipped: number }
 }
 
+const clip = (s: string): string => (s.length > DECISION_TEXT_MAX ? `${s.slice(0, DECISION_TEXT_MAX - 1)}…` : s)
+
 export function createDecisionAudit(o: { file: string; max?: number }): DecisionAudit {
   const max = o.max ?? DECISION_AUDIT_MAX
   let appends = 0
@@ -32,7 +34,7 @@ export function createDecisionAudit(o: { file: string; max?: number }): Decision
       const title = redactSecrets(d.title)
       const detail = d.detail === undefined ? undefined : redactSecrets(d.detail)
       const scrubbed = title.count + (detail?.count ?? 0)
-      const out: DecisionRow = { ...d, title: title.text, ...(detail === undefined ? {} : { detail: detail.text }), ...(scrubbed > 0 ? { scrubbed } : {}) }
+      const out: DecisionRow = { ...d, title: clip(title.text), ...(detail === undefined ? {} : { detail: clip(detail.text) }), ...(scrubbed > 0 ? { scrubbed } : {}) }
       try {
         mkdirSync(dirname(o.file), { recursive: true })
         appendFileSync(o.file, `${JSON.stringify(out)}\n`)

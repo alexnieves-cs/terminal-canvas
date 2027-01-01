@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import { checkWords, type CheckRecord } from '@shared/check-evidence'
 import { latestChecks, type Receipt } from '@shared/receipt'
-import { outward } from '@shared/outward'
+import { outwardLines } from '@shared/outward'
 import type { ReviewDiff, ReviewFile } from '@shared/review'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
@@ -230,9 +230,10 @@ function FileDiff({ root, base, file, subject }: { root: string; base: string; f
   }, [root, base, file.path, file.untracked])
   if (diff === null) return <p className="receipt__none">Reading…</p>
   if (diff.kind !== 'diff') return <p className="receipt__none">{diff.kind === 'binary' ? 'A binary file, with no text to show.' : 'This file could not be read.'}</p>
+  const shown = outwardLines(diff.lines.map((l) => l.text), subject)
   return (
     <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${file.path}`}>
-      {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{outward(l.text, subject).text}{'\n'}</span>)}
+      {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{shown[i]}{'\n'}</span>)}
       {diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`${diff.truncated} more lines. Open the task to read them all.`}</span>}
     </pre>
   )

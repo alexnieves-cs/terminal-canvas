@@ -214,7 +214,8 @@ const isPart = (x: string): boolean => /^[A-Za-z0-9+/]{1,76}={0,2}$|^=[A-Za-z0-9
 /** From the first row in a line to the end of the last, with the short one behind it. A key can stand on one line with spaces in it. */
 function rowsIn(line: string): { from: number; to: number } | null {
   let from = -1, to = -1
-  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (isRow(m[0])) { if (from === -1) from = m.index; to = m.index + m[0].length }
+  // A lock file's hash and a public key are made of the same letters, and say what they are.
+  for (const m of line.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) if (!/(?:\bsha(?:1|256|384|512)[-:]|\b(?:ssh|ecdsa|sk)-[\w@.-]{1,40} )$/.test(line.slice(Math.max(0, m.index - 60), m.index)) && isRow(m[0])) { if (from === -1) from = m.index; to = m.index + m[0].length }
   if (from === -1) return null
   const short = /^\s+([A-Za-z0-9+/]{1,76}={0,2})(?![\w+/=])/.exec(line.slice(to, to + 100))
   if (short !== null && isPart(short[1] as string)) to += short[0].length
@@ -321,6 +322,8 @@ function withoutRows(text: string): string {
   return out
 }
 
+export type CutEnds = { start?: 'word' | 'line' | false; end?: boolean }
+
 /**
  * M1400. `redactSecrets` for a text that is only a PART of what was there. A rule knows a key by its whole shape, so a
  * text cut first and scrubbed after shows the half the cut left. Say which ends were cut; `line` is a cut between two lines.
@@ -329,7 +332,7 @@ function withoutRows(text: string): string {
  * start an ordinary word goes too. Colours go as well, because one could stand in that half. Scrub BEFORE you put a
  * "…" at the cut: with it the text no longer ends in the half.
  */
-export function redactCut(text: string, cut: { start?: 'word' | 'line' | false; end?: boolean }): Redaction {
+export function redactCut(text: string, cut: CutEnds): Redaction {
   // A code can be what was cut in half, and then it is no code and hides the key beside it.
   let plain = text.replace(CODE, '')
   if (cut.end === true) plain = plain.replace(/(?:[\x1b\x9b][[()?0-9;:]{0,60}|\x1b\][^\x07\x1b]{0,400})$/, '')

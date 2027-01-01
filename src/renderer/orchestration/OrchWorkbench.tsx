@@ -8,7 +8,8 @@ import { OrchCombine } from './OrchCombine'
 import { OrchDeliverables } from './OrchDeliverables'
 import { EmptyState } from '@renderer/shell/EmptyState'
 import { KindFile } from '@renderer/icons'
-import { outward } from '@shared/outward'
+import { outward, outwardLines } from '@shared/outward'
+import { watchCut } from '@shared/watch-trigger'
 import { displayPath } from '@shared/display-path'
 import { CheckRunOutput } from '../checks/CheckRunOutput'
 import { agentWorkingOf, verificationOf } from '@shared/review-comments'
@@ -420,6 +421,14 @@ function useChecks(subject: BenchSubject | null, active: boolean, panels: readon
   return { evidence, identities }
 }
 
+/** M1401. A diff's lines scrubbed together, once for each diff: this page draws again far more often than it reads one. */
+const scrubbedDiffs = new WeakMap<readonly { text: string }[], string[]>()
+function scrubbedLine(lines: readonly { text: string }[], i: number, source: string): string {
+  let shown = scrubbedDiffs.get(lines)
+  if (shown === undefined) scrubbedDiffs.set(lines, (shown = outwardLines(lines.map((l) => l.text), source)))
+  return shown[i] ?? ''
+}
+
 function CheckOutput({ record }: { record: CheckRecord }): JSX.Element {
   // M306. A run with a record opens ITS OWN output; the tail fallback below is
   // only for a run that has none (a pre-M306 row), and says what it is.
@@ -427,13 +436,13 @@ function CheckOutput({ record }: { record: CheckRecord }): JSX.Element {
   const [tail, setTail] = useState<string[] | null>(null)
   useEffect(() => {
     if (hasRecord) return
-    if (record.source === 'watcher') { setTail(getWatch(record.panelId).tail.split('\n').slice(-40)); return }
+    if (record.source === 'watcher') { const kept = getWatch(record.panelId).tail; setTail(outward(kept, `panel ${record.panelId}`, watchCut(kept)).text.split('\n').slice(-40)); return }
     if (typeof window.canvas?.scrollback?.tail !== 'function') { setTail([]); return }
     let live = true
     void window.canvas.scrollback.tail({ panelId: record.panelId, lines: 40 }).then((got) => { if (live) setTail(got) }, () => { if (live) setTail([]) })
     return () => { live = false }
   }, [record.key, record.source, record.panelId, hasRecord])
-  const text = tail === null ? null : outward(tail.join('\n'), `panel ${record.panelId}`).text
+  const text = tail === null ? null : outward(tail.join('\n'), `panel ${record.panelId}`, { start: 'line' }).text
   return (
     <div className="orch__check-detail" data-orch-check-detail={record.key}>
       <dl className="orch__check-facts">
@@ -991,8 +1000,8 @@ export function OrchWorkbench(props: OrchWorkbenchProps): JSX.Element {
               {changes.diff.kind === 'none' && changes.read.kind === 'result' && (changes.read.result.kind === 'changes' || changes.read.result.kind === 'shared') && <p className="orch__caption">Choose a file to read its diff.</p>}
               {changes.diff.kind === 'loading' && (previousDiff !== null && previousDiff.diff.kind === 'diff' ? (
                 <pre className="orch__diff orch__diff--bench orch__diff--pending" data-orch-diff-previous aria-busy="true" aria-label="Reading the next diff">
-                  {previousDiff.diff.lines.map((line, i) => (
-                    <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}`}>{outward(line.text, `panel ${dataSubject}`).text}{'\n'}</span>
+                  {previousDiff.diff.lines.map((line, i, all) => (
+                    <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}`}>{scrubbedLine(all, i, `panel ${dataSubject}`)}{'\n'}</span>
                   ))}
                 </pre>
               ) : <p className="orch__caption" role="status">Reading the diff…</p>)}
@@ -1001,14 +1010,14 @@ export function OrchWorkbench(props: OrchWorkbenchProps): JSX.Element {
                 changes.diff.diff.kind === 'diff' ? (
                   <pre ref={diffRef} className="orch__diff orch__diff--bench" data-orch-diff data-orch-diff-key={changes.diff.key} aria-label="Diff"
                     onScroll={(e) => { if (openDiffKey !== null) { scrolls.current.set(openDiffKey, e.currentTarget.scrollTop); if (openPath !== null) focus?.onScroll?.(openPath, e.currentTarget.scrollTop) } }}>
-                    {changes.diff.diff.lines.map((line, i) => {
+                    {changes.diff.diff.lines.map((line, i, all) => {
                       // M324. In a focus view a numbered line is a comment's
                       // anchor: a press picks it, and a commented line is marked.
                       const at = line.newNo !== undefined && line.kind !== 'del' ? `new:${line.newNo}` : line.oldNo !== undefined && line.kind === 'del' ? `old:${line.oldNo}` : null
                       const pickable = focus?.onLine !== undefined && at !== null && openPath !== null
                       return (
                         <span key={i} className={`orch__diff-line orch__diff-line--${line.kind}${pickable ? ' orch__diff-line--pickable' : ''}${at !== null && focus?.commented?.has(at) === true ? ' orch__diff-line--commented' : ''}${at !== null && focus?.picked === at ? ' orch__diff-line--picked' : ''}`}
-                          {...(pickable ? { 'data-orch-diff-line': at, title: 'Comment on this line', onClick: () => { if ((window.getSelection()?.toString() ?? '') !== '') return; focus?.onLine?.(openPath as string, line) } } : {})}>{outward(line.text, `panel ${dataSubject}`).text}{'\n'}</span>
+                          {...(pickable ? { 'data-orch-diff-line': at, title: 'Comment on this line', onClick: () => { if ((window.getSelection()?.toString() ?? '') !== '') return; focus?.onLine?.(openPath as string, line) } } : {})}>{scrubbedLine(all, i, `panel ${dataSubject}`)}{'\n'}</span>
                       )
                     })}
                     {changes.diff.diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`… ${changes.diff.diff.truncated} more lines. Open the review on canvas for the whole diff`}</span>}
