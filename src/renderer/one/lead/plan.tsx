@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type JSX } from 'react'
 import type { LeadTask } from '@shared/lead'
-import { openRoom, reworded, whoGoesOn, whoHad } from '@shared/lead'
+import { openRoom, reworded, takesWork, whoGoesOn, whoHad } from '@shared/lead'
 import { handoverOpen, handoverState, waitingFor, type Room } from '@shared/rooms'
 import { Button, Chip, IconButton } from '@renderer/eight'
 import { useApprovals, useChatsVersion } from '@renderer/chat/chat-store'
@@ -33,6 +33,8 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   if (rooms === null || room === undefined) return null
   const drafts = state.drafts.filter((d) => d.roomId === roomId)
   const teammates = engine.teammates ?? []
+  // Until the profiles are read, none of them counts as gone.
+  const takes = (agent: string): boolean => takesWork(agent, (id) => engine.teammates?.some((t) => t.id === id) ?? true)
   const titleOf = (id: string): string | undefined => engine.workItems.find((w) => w.id === id)?.title
   const nameOf = (agent: string): string => teammates.find((t) => `t:${t.id}` === agent)?.name || 'An agent'
   // One you have just answered is still in the facts until the agent has heard it.
@@ -48,7 +50,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       {asks.map((a) => <p key={`${a.kind}${a.itemId}`} className="lead-plan__ask">{a.say}</p>)}
       {steps.length > 0 && (
         <ol className="lead-plan__steps">
-          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span><GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} /></li>)}
+          {steps.map((s) => <li key={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span><GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} takes={takes} /></li>)}
         </ol>
       )}
       {steps.length === 0 && drafts.length === 0 && (
@@ -64,9 +66,9 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
 }
 
 /** What waits for you, sent on by one press. It names who gets it, in the words of the room's own card. */
-function GoOn({ room, itemId, title, desk, nameOf }: { room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
+function GoOn({ room, itemId, title, desk, nameOf, takes }: { takes: (agent: string) => boolean; room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
   const [busy, setBusy] = useState(false)
-  const to = whoGoesOn(room, itemId), s = handoverState(room.handovers.find((h) => h.itemId === itemId))
+  const to = whoGoesOn(room, itemId, takes), s = handoverState(room.handovers.find((h) => h.itemId === itemId))
   // Finished, and something is in the way of landing it: there is nobody to give it to.
   const again = s.stage === 'deciding' && s.blocked !== undefined && unblockable(room, itemId)
   if (to === undefined && !again) return null
