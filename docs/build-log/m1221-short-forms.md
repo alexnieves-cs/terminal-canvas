@@ -23,9 +23,9 @@ out is counted. `forms.ts` and `change.ts` are the rules, `kinds.tsx` draws them
 on the build machine. Reading and shaping 50,000
 lines takes about 0.1 s. It was 17 s until the search for a line's twin was given an end.
 
+A long line is never cut for good: a short form moves sideways when one is wider than the card.
+
 ## Not done
 
 - A merge's combined diff (`@@@`) is not read, and says so.
 - The words of results are those of the English tools people use. Another tool's output shows its last lines and their number.
-
-A long line is never cut for good: a short form moves sideways when one is wider than the card.
