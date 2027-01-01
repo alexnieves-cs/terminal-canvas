@@ -4,6 +4,7 @@ import { checkOutputShown } from '@shared/check-output'
 import { AgentShape, Button, IconButton, type Mark } from '@renderer/eight'
 import { endedWords, useCheckOutput } from '@renderer/checks/CheckRunOutput'
 import type { OneEngine, Place } from '../contract'
+import { Depth } from '../depth'
 import { ago, money } from '../lead/words'
 import { linked, openWords, placeOf, samePlace, sourceWords } from './words'
 import './answers.css'
@@ -94,29 +95,32 @@ const Arrow = ({ down = false }: { down?: boolean }): JSX.Element => <svg viewBo
 
 const MORE: Record<Card['kind'], string> = { work: 'What happened', run: 'About this run', cost: 'What is not counted', agent: 'More about it' }
 
+/**
+ * M1236. At three depths: what it is and how it is, then what shows that and the way to it, then all the record says.
+ * What the line said is over the other two, so they do not say it again.
+ */
 function CardView({ card: c, ...rest }: { card: Card } & Shared): JSX.Element {
-  const [more, setMore] = useState(false)
   // The bars say what each cost already.
   const claims = c.kind === 'cost' ? c.more.slice(c.parts.length) : c.more
   const to = placeOf(c.from), here = to !== undefined && samePlace(to, rest.place)
+  const shows = c.kind === 'run' ? <p className="answer-card__run"><code>{c.command}</code><b>exit {c.exitCode}</b></p>
+    : c.kind === 'work' && c.changed !== undefined ? <Changed {...c.changed} />
+      : c.kind === 'cost' && c.parts.length > 0 ? <Parts card={c} {...rest} /> : null
+  const way = here ? null : <Button look="quiet" aria-label={`${openWords(c)}: ${c.title}`} onClick={() => rest.open(c.from)}>{openWords(c)}</Button>
+  const short = shows === null && way === null ? undefined : <>{shows !== null && <div className="answer-card__shows" data-at="shows">{shows}</div>}{way !== null && <div className="answer-card__way" data-at="way">{way}</div>}</>
   return (
-    <article className="answer-card" data-kind={c.kind} data-mark={c.mark}>
-      <header>
+    <Depth id={c.id} name={c.title} className="answer-card" state={c.mark} start="short"
+      line={<div className="answer-card__line" data-kind={c.kind}>
         {c.kind === 'agent' ? <AgentShape id={c.agentId} name={c.title} mark={c.mark as Mark} size={34} /> : c.kind !== 'cost' && <i className="answer-card__dot" aria-hidden="true" />}
-        <h4>{c.title}</h4>
-      </header>
-      {c.kind === 'cost' && <p className="answer-card__sum">{c.usd === undefined ? 'Not reported' : <>{c.partial && c.usd >= 0.01 && <small>at least </small>}{money(c.usd)}</>}</p>}
-      {c.kind === 'run' && <p className="answer-card__run"><code>{c.command}</code><b>exit {c.exitCode}</b></p>}
-      {!(c.kind === 'cost' && c.usd !== undefined) && <p className="answer-card__line">{c.line}</p>}
-      {c.kind === 'work' && c.changed !== undefined && <Changed {...c.changed} />}
-      {c.kind === 'cost' && c.parts.length > 0 && <Parts card={c} {...rest} />}
-      <footer>
-        {!here && <Button look="quiet" aria-label={`${openWords(c)}: ${c.title}`} onClick={() => rest.open(c.from)}>{openWords(c)}</Button>}
-        {claims.length > 0 && <Button look="quiet" aria-expanded={more} aria-label={`${more ? 'Less' : MORE[c.kind]}: ${c.title}`} onClick={() => setMore(!more)}>{more ? 'Less' : MORE[c.kind]}</Button>}
-      </footer>
-      {/* What rests on the thing the card itself opens says so no more: that is the button above it. */}
-      {more && <ul className="answer-card__more">{claims.map((m, i) => <li key={i}><Told claim={{ ...m, from: m.from.filter((s) => keyOf(s) !== keyOf(c.from)) as unknown as Claim['from'] }} {...rest} /></li>)}</ul>}
-    </article>
+        <div>
+          <h4>{c.title}</h4>
+          {c.kind === 'cost' && c.usd !== undefined ? <p className="answer-card__sum">{c.partial && c.usd >= 0.01 && <small>at least </small>}{money(c.usd)}</p> : <p>{c.line}</p>}
+        </div>
+      </div>}
+      short={short} more={claims.length > 0 ? MORE[c.kind] : undefined}
+      full={claims.length === 0 ? undefined : <>{short}
+        {/* What rests on the thing the card itself opens says so no more: that is the button above it. */}
+        <ul className="answer-card__more">{claims.map((m, i) => <li key={i}><Told claim={{ ...m, from: m.from.filter((s) => keyOf(s) !== keyOf(c.from)) as unknown as Claim['from'] }} {...rest} /></li>)}</ul></>} />
   )
 }
 

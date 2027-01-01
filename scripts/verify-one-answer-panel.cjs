@@ -42,11 +42,11 @@ app.whenReady().then(async () => {
   // Every way in, on every one of the six, goes to a place or opens what was printed.
   const ways = await js(`const bad = [], went = []
     for (const q of ['What changed today?', 'Why did this fail?', 'What did this cost?', 'Who is stuck?', 'What is waiting for me?', 'Is it safe to accept?']) {
-      await ask(q); const n = all('.answer__name, .answer__from > button, .answer-card > footer > button:first-child, .answer-card__parts button').length
+      await ask(q); const n = all('.answer__name, .answer__from > button, .answer-card__way button, .answer-card__parts button').length
       if (n === 0) bad.push(q + ': nothing to press')
       for (const p of all('.answer__say')) if (!p.querySelector('.answer__name, .answer__from > button, .answer__here')) { /* A cost's rows are its sources, and a room you stand in is where to look. */ if (!$('.answer-card__parts button') && !/^(?:Nobody|Nothing) .* in Web app/.test(p.textContent)) bad.push('no source: ' + p.textContent) }
       for (let i = 0; i < n; i++) {
-        const el = all('.answer__name, .answer__from > button, .answer-card > footer > button:first-child, .answer-card__parts button')[i], what = (el.getAttribute('aria-label') ?? el.textContent)
+        const el = all('.answer__name, .answer__from > button, .answer-card__way button, .answer-card__parts button')[i], what = (el.getAttribute('aria-label') ?? el.textContent)
         el.click(); await wait(30)
         if ($('.answer__out')) { went.push('printed'); $('.answer__out').querySelector('header button').click(); await wait(30); continue }
         const at = $('.lead').dataset.level; went.push(at); if ($('.answer-aside') === null) bad.push(what + ': went nowhere')
@@ -54,6 +54,13 @@ app.whenReady().then(async () => {
       } }
     return { bad, went: [...new Set(went)].sort(), n: went.length }`)
   ok('answer.panel.2 every sentence has a way to check it, and every one of them goes somewhere', ways.bad.length === 0 && ways.went.join() === 'printed,proof,screen' && ways.n > 15, say(ways))
+
+  const deep = await js(`await ask('What changed today?'); await wait(400); const card = () => $('.answer-card'), at = () => card().dataset.depth, says = () => card().querySelector('.zd__stage').innerText.trim(), line = card().querySelector('.zd__line').innerText, got = [at()], words = [says()]
+    const marks = () => card().querySelector('.zd__marks'), go = async (k, el = marks()) => { el.focus(); key(el, k); await wait(700); got.push(at()); words.push(says()) }
+    await go('End'); await go('Home'); await go('+'); card().querySelector('.zd__more').click(); await wait(700); got.push(at())
+    const again = card().innerText; await ask('What changed today?'); await wait(200); got.push(at()); $('.answer-panel [aria-label^="Put"], .answer-panel header button')?.click()
+    return { got, words, line, twice: words.slice(0, 2).some((w) => line.split(String.fromCharCode(10)).some((l) => l.trim() !== '' && w.split(String.fromCharCode(10)).includes(l.trim()))), name: marks()?.getAttribute('aria-label') }`)
+  ok('answer.panel.21 a card is at three depths by key, mark and press, says no line twice, and is as far open when you ask again', deep.got.join() === 'short,full,line,short,full,full' && !deep.twice && deep.words[1].length > deep.words[0].length && deep.words[2] === '', say(deep))
 
   const out = await js(`await ask('Why did this fail?'); await press('Read what it printed: npm test'); await until(() => $('.answer__out pre')); const pre = $('.answer__out pre'), end = Math.abs(pre.scrollTop + pre.clientHeight - pre.scrollHeight) < 2, on = document.activeElement.className
     await wait(500) /* It slides in: where it stops is what counts. */; const seen = $('.answer__out').getBoundingClientRect().bottom <= $('.answer-panel__body').getBoundingClientRect().bottom + 1; const t = pre.textContent
@@ -100,7 +107,7 @@ app.whenReady().then(async () => {
   ok('answer.panel.13 a name or a file is tinted as it is typed and can be opened, and the words stay', names.seen.join() === 'agent:Ada,work:put an Export button on the recipes page,room:Web app,file:src/export/csv.ts' && names.tool.length === 0 && /^Open src\/export\/csv.ts, a file/.test(names.offers) && names.opened[0] === '/Users/me/code/recipes/src/export/csv.ts' && names.words === 'Look at src/export/csv.ts and Bram' && names.level === 'screen' && names.trouble === 'There is no file there', say(names))
 
   await open()
-  const more = await js(`await ask('What changed today?'); await wait(60); const heard = text('.answer-heard'), marks = all('.answer-card').map((c) => c.dataset.mark).join(); await write('Then print it too'); await press('Add a task from this'); const both = box().value, does = send().textContent
+  const more = await js(`await ask('What changed today?'); await wait(60); const heard = text('.answer-heard'), marks = all('.answer-card').map((c) => c.dataset.state).join(); await write('Then print it too'); await press('Add a task from this'); const both = box().value, does = send().textContent
     const r = await leadSay('What did this cost?'), none = await leadSay(' '); return { heard, marks, both, does, r, none, live: all('.answer-panel [aria-live]').length }`)
   ok('answer.panel.15 what is heard is the sentences and no more, what was half written is kept, and the lead answers without a bar', /^1 task was merged/.test(more.heard) && !/Open the proof|lines added/.test(more.heard) && more.live === 0 && more.marks === 'done,need' && /What changed today\?[^]*Then print it too/.test(more.both) && more.does === 'Add' && more.r.kind === 'answer' && /\$3\.97|\$3\.99/.test(more.r.said) && more.r.cards.length === 1 && more.none.kind === 'refused', say(more))
 

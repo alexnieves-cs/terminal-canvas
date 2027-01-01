@@ -1,5 +1,6 @@
 import { useMemo, useState, type JSX } from 'react'
 import { IconButton } from '@renderer/eight'
+import { DepthRoom } from '../depth'
 import type { OneEngine } from '../contract'
 import { ago } from '../lead/words'
 import { answerTo, useFolders } from './AnswerPanel'
@@ -30,7 +31,7 @@ function One({ kept: k, engine, onDrop, go }: { kept: KeptAnswer; engine: OneEng
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><b>{k.text}</b><small>Asked {ago(k.at, Date.now())}</small></button>
         <IconButton label={`Take “${k.text}” off this room`} onClick={(e) => { const row = e.currentTarget.closest('li'), to = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('button') ?? e.currentTarget.closest('.lead-plan')?.querySelector<HTMLElement>('h2'); onDrop(); to?.focus({ preventScroll: true }) }}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></IconButton>
       </div>
-      {open && (a === undefined || facts === undefined ? <p className="answer__asof">Reading the record.</p> : <AnswerView answer={a} engine={engine} now={facts.now} place={{ level: 'room', roomId: k.roomId }} go={go} />)}
+      {open && (a === undefined || facts === undefined ? <p className="answer__asof">Reading the record.</p> : <DepthRoom id={k.roomId}><AnswerView answer={a} engine={engine} now={facts.now} place={{ level: 'room', roomId: k.roomId }} go={go} /></DepthRoom>)}
     </li>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { answer, judgedAnswer, type Answer, type AnswerFacts } from '@shared/answers'
 import { Button, IconButton, LeadOrb } from '@renderer/eight'
+import { DepthRoom } from '../depth'
 import type { OneEngine, Place } from '../contract'
 import { askLead } from './ask-lead'
 import { aloud } from './say'
@@ -74,7 +75,7 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
           {thinking && <div className="answer__thinking"><p>{THINKING}</p><i aria-hidden="true" /><i aria-hidden="true" /></div>}
           {open.kind === 'judge' && open.state === 'refused' && <div className="answer__refused" role="alert"><p>There is no answer. {open.reason.replace(/\.$/, '')}.</p><Button onClick={() => { void askLead(engine, open.place, open.text); onDone() }}>Ask again</Button></div>}
           {settled && a === undefined && <p className="answer__asof">Reading the record.</p>}
-          {a !== undefined && facts !== undefined && <AnswerView key={open.id} answer={a} engine={engine} now={facts.now} place={place} go={travel} />}
+          {a !== undefined && facts !== undefined && <DepthRoom id="answer"><AnswerView key={open.id} answer={a} engine={engine} now={facts.now} place={place} go={travel} /></DepthRoom>}
         </div>
         {(settled || onWork !== undefined) && !thinking && (
           <footer>
