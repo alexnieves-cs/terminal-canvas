@@ -1,9 +1,9 @@
-import { useEffect, useRef, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useRef, type JSX } from 'react'
 import { useChatsVersion, getChat } from '@renderer/chat/chat-store'
 import { isChatPanel } from '@renderer/panels/panels'
 import { panelName } from '@renderer/palette/panel-name'
 import { useRoomWaitings } from '@renderer/rules/ask-room'
-import { waitingFor, type AgentId, type Room } from '@shared/rooms'
+import { handoverState, waitingFor, type AgentId, type Room } from '@shared/rooms'
 import type { PartProps } from '../contract'
 import { roomFacts } from '../room/facts'
 import { useSetting } from '../settings/use-setting'
@@ -42,6 +42,9 @@ export default function FeelPart(props: PartProps): JSX.Element {
   const heard = useRef<{ client: typeof engine.rooms; rooms: Room[] | null; needs: Needs | null; up: Map<AgentId, boolean> }>({ client: engine.rooms, rooms: null, needs: null, up: new Map() })
   const waiting = useRef<Moment[]>([])
   const play = useRef<(moments: Moment[]) => void>(() => {}), dark = useRef(() => {})
+  /** Accepted with its proof in front of you. It goes home when you leave, however you leave. */
+  const accepted = useRef<{ roomId: string; itemId: string } | null>(null)
+  const home = useRef<(from: { roomId: string; itemId: string } | null) => void>(() => {})
 
   useEffect(() => {
     const el = host.current, root = el?.closest<HTMLElement>('.one')
@@ -73,9 +76,20 @@ export default function FeelPart(props: PartProps): JSX.Element {
         return { words: wordsOf(m, nameOf(m.agent), title, m.toRoom === undefined ? undefined : roomOf(m.toRoom)), more, ...(title === undefined ? {} : { title }), ...(here ? {} : { where: roomOf(m.roomId) }) }
       })
     }
+    home.current = (from) => {
+      stage.unfold()
+      const { engine: e, place: to, light: lit } = now.current
+      if (from === null || !lit || document.hidden || !(to.level === 'floor' || (to.level === 'room' && to.roomId === from.roomId))) return
+      // Left before it was told: this tells it.
+      waiting.current = waiting.current.filter((m) => m.kind !== 'accepted' || m.itemId !== from.itemId)
+      const title = e.workItems.find((w) => w.id === from.itemId)?.title
+      stage.fold(from.roomId, from.itemId, to, { words: wordsOf({ kind: 'accepted', roomId: from.roomId, itemId: from.itemId, at: Date.now(), by: 'you' }, undefined, title), more: 0, ...(title === undefined ? {} : { title }) })
+    }
     dark.current = () => stage.clear()
     play.current = (moments) => {
       if (moments.length === 0) return
+      const { place: at } = now.current
+      if (at.level === 'proof') for (const m of moments) if (m.kind === 'accepted' && m.itemId === at.itemId) accepted.current = { roomId: m.roomId, itemId: at.itemId }
       // The sound is at once and is one, whatever the camera is doing.
       const first = [...moments].sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind))[0]!
       sound(first.kind, () => now.current.when)
@@ -90,7 +104,7 @@ export default function FeelPart(props: PartProps): JSX.Element {
     root.addEventListener('wheel', wheel, { passive: true, capture: true })
     root.addEventListener('scroll', scrolled, { passive: true, capture: true })
     window.addEventListener('resize', gone)
-    return () => { root.removeEventListener('wheel', wheel, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); window.removeEventListener('resize', gone); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; stage.clear() }
+    return () => { root.removeEventListener('wheel', wheel, { capture: true }); root.removeEventListener('scroll', scrolled, { capture: true }); window.removeEventListener('resize', gone); set.disconnect(); clearTimeout(timer); waiting.current = []; play.current = () => {}; home.current = () => {}; stage.clear() }
   }, [])
 
   // Turned off: what is up goes too.
@@ -106,6 +120,15 @@ export default function FeelPart(props: PartProps): JSX.Element {
     heard.current.rooms = rooms
     play.current(momentsBetween(before, rooms, Date.now()))
   }, [rooms, engine.rooms])
+
+  // Before the page is drawn and before the camera has moved: the sheet is still where it was read.
+  useLayoutEffect(() => {
+    const a = accepted.current
+    accepted.current = null
+    // Taken back while it was open: then it did not go anywhere.
+    const stands = a !== null && handoverState(heard.current.rooms?.find((r) => r.id === a.roomId)?.handovers.find((h) => h.itemId === a.itemId)).stage === 'accepted'
+    home.current(stands ? a : null)
+  }, [place])
 
   // What needs you, and who stopped: read from the conversations, a little after they change.
   const chats = useChatsVersion(), asked = useRoomWaitings()
