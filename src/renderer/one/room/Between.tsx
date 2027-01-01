@@ -22,7 +22,18 @@ export function Between(props: Props): JSX.Element {
   const low = useRef(true)
   const all = useRef<HTMLElement>(null), inside = useRef(false)
   // It follows the newest line, unless you have gone up to read an older one.
-  useLayoutEffect(() => { const el = feed.current; if (el !== null && low.current) el.scrollTop = el.scrollHeight }, [lines, waiting.length])
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    const el = feed.current
+    if (el === null) return undefined
+    const down = (): void => { if (low.current) el.scrollTop = el.scrollHeight }
+    if (!first.current) { down(); return undefined }
+    // The first time it waits for the layout that is coming anyway.
+    first.current = false
+    const seen = new ResizeObserver(() => { seen.disconnect(); down() })
+    seen.observe(el)
+    return undefined
+  }, [lines, waiting.length])
   // The button you pressed goes with what it answered. Focus then goes to the next card, never to a button in it:
   // Enter held down on one answer would give the next one too, unread.
   useLayoutEffect(() => {

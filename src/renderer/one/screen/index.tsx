@@ -6,6 +6,8 @@ import { FullScreen } from './FullScreen'
 import { useHands } from './hands'
 import './screen.css'
 
+let lastHeight = 0
+
 /**
  * M1121. ONE AGENT'S SCREEN, at whatever size its box is: what its terminal
  * shows, or what a chat agent is doing. The room draws one per agent. The full
@@ -14,12 +16,13 @@ import './screen.css'
 export function AgentScreen({ engine, panelId, live }: ScreenProps): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const seen = useSeen(box)
-  const [height, setHeight] = useState(0)
+  const [height, setHeight] = useState(lastHeight)
   useLayoutEffect(() => {
     const el = box.current
     if (el === null) return undefined
-    setHeight(el.clientHeight)
-    const sized = new ResizeObserver(() => setHeight(el.clientHeight))
+    // Not asked at once: thirty screens that each ask lay the whole room out in the middle of its first render, and then it
+    // is laid out again. The observer's first call comes after the layout. Till then it is as tall as the last one was.
+    const sized = new ResizeObserver(() => { lastHeight = el.clientHeight; setHeight(lastHeight) })
     sized.observe(el)
     return () => sized.disconnect()
   }, [])

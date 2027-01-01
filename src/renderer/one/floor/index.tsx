@@ -150,19 +150,18 @@ function Crossings({ rooms, floor, shown, list }: Pick<FloorProps, 'rooms' | 'sh
     const el = list.current
     const moved = crossings(before.current, rooms ?? [])
     if (rooms !== null) before.current = rooms
-    if (el === null) return
+    // M1491. Nobody is looking at the floor the moment a room is pressed, and a read here laid out the new room before its time.
+    if (el === null || !shown) return
     const origin = el.getBoundingClientRect()
     const spotOf = (node: Element): Box => { const b = node.getBoundingClientRect(); return { x: b.left - origin.left, y: b.top - origin.top, w: b.width } }
     const seat = (roomId: string, id: string): HTMLElement | null => el.querySelector(`[data-room-card="${CSS.escape(roomId)}"] [data-agent-id="${CSS.escape(id)}"]`)
-    const next = !shown || isStill() ? [] : moved.flatMap((m): Flying[] => {
+    const next = isStill() ? [] : moved.flatMap((m): Flying[] => {
       const target = seat(m.toRoom, m.agentId), agent = floor.find((r) => r.id === m.toRoom)?.agents.find((a) => a.id === m.agentId)
       const from = spots.current.get(`${m.fromRoom} ${m.agentId}`)
       return target === null || agent === undefined || from === undefined ? [] : [{ key: `${m.agentId} ${m.toRoom}`, agent, from, to: spotOf(target), target }]
     })
-    if (shown) {
-      spots.current.clear()
-      for (const r of floor) for (const a of r.agents) { const node = seat(r.id, a.id); if (node !== null) spots.current.set(`${r.id} ${a.id}`, spotOf(node)) }
-    }
+    spots.current.clear()
+    for (const r of floor) for (const a of r.agents) { const node = seat(r.id, a.id); if (node !== null) spots.current.set(`${r.id} ${a.id}`, spotOf(node)) }
     if (next.length > 0) setFlying((now) => [...now.filter((f) => !next.some((n) => n.agent.id === f.agent.id)), ...next])
   }, [rooms, floor, shown, list])
   const over = useMemo(() => (key: string) => { setFlying((now) => now.filter((f) => f.key !== key)) }, [])
