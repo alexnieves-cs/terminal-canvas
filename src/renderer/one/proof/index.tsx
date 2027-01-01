@@ -4,7 +4,7 @@ import { ROOM_TEXT_MAX, standingEvents, type Room } from '@shared/rooms'
 import { openComments } from '@shared/review-comments'
 import type { PersistedWorkItem } from '@shared/work-items'
 import { Button, Sheet } from '@renderer/eight'
-import { ReceiptView } from '@renderer/decisions/ReceiptView'
+import { ReceiptView, type Drawn } from '@renderer/decisions/ReceiptView'
 import { openPoints } from '@renderer/decisions/decisions-model'
 import { useDecisionAccept } from '@renderer/decisions/useDecisionAccept'
 import { notifyRefused } from '@renderer/shell/toast'
@@ -16,6 +16,8 @@ import { Story } from './Story'
 import { nextIn } from './decide-list'
 import { hopsOf, sendBackProblem, trustOf } from './hops'
 import { commentsThatFit } from './send-back'
+import { DepthRoom } from '../depth'
+import { MadeCheck, MadeFile } from './Made'
 import { Walk } from './Walk'
 import { useProof } from './use-proof'
 import './proof.css'
@@ -197,6 +199,10 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
     </>
   )
 
+  const draw: Drawn = {
+    file: (f, base, root, plain) => <MadeFile id={`proof:${item.id}:file:${f.path}`} file={f} base={base} root={root} now={receipt.change?.content ?? ''} plain={plain} />,
+    check: (c, row) => <MadeCheck id={`proof:${item.id}:check:${c.command}`} command={c.command} outcome={c.outcome} outputId={c.outputId} subject={item.title} row={row} />
+  }
   const hops = hopsOf(events, receipt.change ?? state.change)
   const trust = trustOf(receipt, hopsOf(standingEvents(events), receipt.change ?? state.change), nameOf, room !== undefined, checks === null)
   return (
@@ -211,8 +217,9 @@ function Proof({ engine, item, rooms, room, close, open: openNext, shown }: { en
         <RuleNote item={item} noSettings />
         {!accepted && waiting !== null && <p className="rule-note" data-proof-waiting>The room's rule has not accepted this: {waiting.reason}.</p>}
         <Walk events={events} nameOf={nameOf} root={context?.lanePath} base={began ?? receipt.change?.base} merged={state.accepted?.merged.sha ?? item.merged?.sha} />
-        <ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing} told={receipt.asked.brief !== undefined}
-          {...(room === undefined ? {} : { story: <Story hops={hops} nameOf={nameOf} /> })} />
+        {/* How far each is open is remembered with the room it is in. */}
+        <DepthRoom id={room?.id ?? ''}><ReceiptView receipt={receipt} checks={checks} files={files} {...(context === undefined ? {} : { context })} onChecksStarted={refresh} missing={missing} told={receipt.asked.brief !== undefined} draw={draw}
+          {...(room === undefined ? {} : { story: <Story hops={hops} nameOf={nameOf} /> })} /></DepthRoom>
       </div>
     </Level>
   )

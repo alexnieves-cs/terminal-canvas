@@ -1,0 +1,11 @@
+# M1214: the files and checks on a proof open at three depths
+
+- Under "Changed", a file's one line says what was changed in it: "retries: 3 → 5", "New, 11 lines". Open it a little for the first
+  changed lines, and wholly to review it. A check opens the same way: its result, where it went wrong and how it ended, then all of
+  it with where it ran and who saw it. It is YD's `<Depth>` (`one/proof/Made.tsx`), so pinching, keys and remembering are the same.
+- Its diffs are read when the proof opens, four at a time: without the diff there is no such line. Until then the plain row stands there.
+- The review door gives the first 600 lines of a file. Longer than that, the plain row stays, because a card that counts what it was
+  given would say that less was changed.
+- Decisions, outside One zoom, draws the plain rows as before: `ReceiptView` takes `draw` from the proof only.
+
+To look at it: `npm run dev:web`, then `/one-proof/?scene=ready`. Check: `verify-one-proof-made.cjs`.
