@@ -2,14 +2,15 @@
 
 **In the room.** A line between agents was cut at 220 letters, only the first thing found was told, and code was dropped
 without a word. Where something is left out the line now has two marks beside the name, and opens to all of it: every
-finding in its own words, with its code. A line that is all there is looks as it did, with no marks. "Breaks a rule you
+finding in its own words, with its code, and what somebody added to "I could not break it" or "I would keep it". The record
+keeps 2,000 letters of each, so words that long say that there may have been more. A line that is all there is looks as it did, with no marks. "Breaks a rule you
 made" is outside what folds, so it is there either way.
 
 - `Line.whole` (`one/room/view.ts`) is there only when the line leaves something out. What the machine reads (the verdict)
   is taken off it by `reportOf`, as in an agent's own screen.
 - What a person wrote when they sent it back is always whole, as before.
 - The feed follows its newest line. Opening something above pushes that line out of sight without a scroll, so no scroll
-  event said you were reading: the next line pulled you away. A `ResizeObserver` looks again when something is open.
+  event said you were reading: the next line pulled you away. A `ResizeObserver` looks again when something is open, and not when it was the room that became smaller.
 
 **What the last reviewers left.**
 

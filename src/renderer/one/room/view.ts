@@ -1,7 +1,7 @@
 import { toolArgument, toolVerb } from '@renderer/chat/chat-model'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { reportOf } from './words'
-import { handoverOpen, handoverState, standingEvents, type AgentId, type HandoverEvent, type HandoverStage, type Room, type WaitingItem } from '@shared/rooms'
+import { ROOM_TEXT_MAX, handoverOpen, handoverState, standingEvents, type AgentId, type HandoverEvent, type HandoverStage, type Room, type WaitingItem } from '@shared/rooms'
 
 /**
  * M1112. What the room shows, worked out from its record and nothing else.
@@ -11,9 +11,10 @@ import { handoverOpen, handoverState, standingEvents, type AgentId, type Handove
  */
 
 export type Speaker = AgentId | 'you'
-export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string; /** In Markdown, all that was said, where `text` is only part of it. One for each thing that was found. */ whole?: readonly string[]; /** The app read this off the rules it gave: an agent that only writes the sentence does not get it. */ breaks?: true }
+export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string; /** In Markdown, all that was said, where `text` is only part of it. One for each thing that was found. */ whole?: readonly string[]; /** As long as the record keeps, so there may have been more. */ cut?: true; /** The app read this off the rules it gave: an agent that only writes the sentence does not get it. */ breaks?: true }
 
 const LINE_MAX = 220
+const HELD = 'I could not break it, and its checks pass. Read it cold: I will not say how it works.', CLEAN = 'I read it cold and would keep it.'
 
 /** Only what Markdown reads as a mark: `a > b` and `add_two_numbers` are what somebody wrote. */
 const unmarked = (text: string): string => text.replace(/\{\s*"verdict"[\s\S]*$/, ' ').replace(/^\s*(#{1,6}|>|[-•*])\s+/gm, '').replace(/`+([^`]*)`+/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[\s(])([*_])(?=\S)([^*_]*\S)\2(?=$|[\s).,;:!?])/gm, '$1$3').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim()
@@ -27,10 +28,13 @@ export function plainly(text: string, max = LINE_MAX): string {
   return end > max / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ') === -1 ? max : cut.lastIndexOf(' '))}…`
 }
 
+/* The record trims after it cuts, so one that was cut can be a few letters under the limit. */
+/** A form at the end that nobody asked this one for. Between words it stays: what follows it was said too. */
+const FORM = /\s*(?:```\w*\s*)?\{\s*"verdict"[^{}]*\}\s*(?:```)?\s*$/
 /** All of it, where the line leaves something out. What the machine reads is not something it said. */
-function wholeOf(said: readonly string[]): readonly string[] | undefined {
-  const all = said.map((s) => reportOf(s, false).text.trim()).filter((s) => s !== '')
-  return all.length > 1 || all.some((s) => s.includes('```') || plainly(s, Infinity) !== plainly(s)) ? all : undefined
+function wholeOf(said: readonly string[], shown: string): readonly string[] | undefined {
+  const all = said.map((s) => reportOf(s, false).text.replace(FORM, '').trim()).filter((s) => s !== '')
+  return all.length > 1 || all.some((s) => s.includes('```') || /\{\s*"verdict"/.test(s) || plainly(s, Infinity) !== shown) ? all : undefined
 }
 
 /** Who had it before each step, so that "Bram to Ada" is who really got it. */
@@ -41,13 +45,13 @@ function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
     const key = `${itemId}/${i}`
     const next = events.slice(i + 1).find((x) => x.kind === 'assigned')
     const to = next?.kind === 'assigned' ? next.agent : undefined
-    const line = (from: Speaker, text: string, whom?: Speaker, said: readonly string[] = []): void => { const whole = wholeOf(said); out.push({ key, at: e.at, itemId, from, text, ...(whole === undefined ? {} : { whole }), ...((e.kind === 'found' || e.kind === 'read') && e.rules?.some((r) => !r.kept) ? { breaks: true as const } : {}), ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
+    const line = (from: Speaker, text: string, whom?: Speaker, said: readonly string[] = []): void => { const whole = wholeOf(said, text); out.push({ key, at: e.at, itemId, from, text, ...(whole === undefined ? {} : { whole }), ...(said.some((s) => s.length >= ROOM_TEXT_MAX - 8) ? { cut: true as const } : {}), ...((e.kind === 'found' || e.kind === 'read') && e.rules?.some((r) => !r.kept) ? { breaks: true as const } : {}), ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
     switch (e.kind) {
       case 'built': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'I built it. Try to break it.', to, [e.said ?? '']); break
       case 'fixed': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'Fixed. Try again.', to, [e.said ?? '']); break
       case 'found': line(e.agent, plainly(e.findings[0] ?? '') + (e.findings.length > 1 ? ` And ${e.findings.length - 1} more.` : ''), to ?? builder, e.findings); break
-      case 'held': line(e.agent, 'I could not break it, and its checks pass. Read it cold: I will not say how it works.', to); break
-      case 'read': line(e.agent, e.clean ? 'I read it cold and would keep it.' : plainly(e.said), e.clean ? 'you' : to ?? builder, e.clean ? [] : [e.said]); break
+      case 'held': line(e.agent, HELD, to, e.said === undefined || e.said === '' ? [] : [`${HELD}\n\n${e.said}`]); break
+      case 'read': line(e.agent, e.clean ? CLEAN : plainly(e.said), e.clean ? 'you' : to ?? builder, [e.clean ? `${CLEAN}\n\n${e.said}` : e.said]); break
       case 'sent-back': line('you', e.words, to ?? builder); break
       case 'changed': if (e.by === 'you') line('you', 'You changed it yourself, so it is checked again.'); else if (e.agent !== undefined) line(e.agent, 'I changed the work, so it is checked again.'); break
       case 'updated': if (builder !== undefined) line(builder, e.conflicts.length === 0 ? `${e.from} moved on, so my work now has it too and is checked again.` : `${e.from} changed ${e.conflicts.length === 1 ? 'a file' : `${e.conflicts.length} files`} I changed too, and the two do not fit together, so that is settled first.`, e.conflicts.length === 0 ? to : undefined); break

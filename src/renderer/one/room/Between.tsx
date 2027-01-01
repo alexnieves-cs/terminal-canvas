@@ -29,9 +29,10 @@ export function Between(props: Props): JSX.Element {
   useLayoutEffect(() => {
     const el = feed.current
     if (el === null) return undefined
-    const grew = new ResizeObserver(() => {
+    const grew = new ResizeObserver((sizes) => {
       if (!low.current) return
-      if (el.querySelector('[data-moving], [data-depth="full"]') === null) el.scrollTop = el.scrollHeight
+      // The room itself became smaller: that is nobody opening anything.
+      if (sizes.some((s) => s.target === el) || el.querySelector('[data-moving], [data-depth="full"]') === null) el.scrollTop = el.scrollHeight
       else low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
     })
     for (const x of [el, el.firstElementChild]) if (x !== null) grew.observe(x)
@@ -67,14 +68,14 @@ function Said({ id, l, name }: { id: string; l: Line; name: InRoom['name'] }): J
   return (
     <li>
       {l.from === 'you' ? <span className="room__you" aria-hidden="true" /> : <AgentShape id={l.from} name={name(l.from)} mark="idle" size={26} />}
-      <div data-more={l.whole === undefined ? undefined : ''}><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p>{l.whole === undefined ? <p>{l.text}</p> : <Depth id={id} name={`What ${who(l.from)} said`} title={false} line={<p>{l.text}</p>} full={() => <Whole all={l.whole ?? []} />} />}{l.breaks && <small>Breaks a rule you made</small>}</div>
+      <div data-more={l.whole === undefined ? undefined : ''}><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p>{l.whole === undefined ? <p>{l.text}</p> : <Depth id={id} name={`What ${who(l.from)} said: ${l.text.slice(0, 48)}`} title={false} line={<p>{l.text}</p>} full={() => <Whole all={l.whole ?? []} cut={l.cut === true} />} />}{l.breaks && <small>Breaks a rule you made</small>}</div>
     </li>
   )
 }
 
 /** All of what somebody said, or everything they found, in their words. */
-const Whole = ({ all }: { all: readonly string[] }): JSX.Element => (
-  <div className="zd-words">{all.length === 1 ? <Markdown text={all[0] ?? ''} /> : <ol className="room__found">{all.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ol>}</div>
+const Whole = ({ all, cut }: { all: readonly string[]; cut: boolean }): JSX.Element => (
+  <div className="zd-words">{all.length === 1 ? <Markdown text={all[0] ?? ''} /> : <ol className="room__found">{all.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ol>}{cut && <p className="room__cut">This is as much as the room keeps. If there was more, it is on the agent’s own screen.</p>}</div>
 )
 
 function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {

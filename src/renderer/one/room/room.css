@@ -72,6 +72,7 @@
 [data-eight] .room__feed [data-more] > .zd > .zd__stage > .zd__form::before { content: none; }
 [data-eight] .room__feed .md__list { padding-left: 1.6em; list-style: disc; }
 [data-eight] .room__feed ol.md__list { list-style: decimal; }
+[data-eight] .room__feed .room__cut { color: var(--z-ink-3); font-size: var(--z-fs-small); }
 [data-eight] .room__found { padding-left: 1.6em; list-style: decimal; }
 [data-eight] .room__feed small { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: var(--z-r-s); background: var(--z-fail-bg); color: var(--z-fail-ink); font-size: var(--z-fs-small); font-weight: 500; }
 [data-eight] .room__feed b { font-weight: 600; color: var(--z-ink); }

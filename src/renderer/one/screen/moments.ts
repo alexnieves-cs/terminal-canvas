@@ -90,13 +90,11 @@ export function moments(rows: readonly ChatRow[], asks: readonly PendingPermissi
 function askedFor(rows: readonly ChatRow[], asks: readonly PendingPermission[]): ReadonlySet<ChatRow> {
   const found = new Set<ChatRow>()
   for (const a of asks) {
-    const input = JSON.stringify(a.input)
-    for (let i = rows.length - 1; i >= 0; i -= 1) {
-      const r = rows[i]
-      if (r?.kind !== 'tool' || r.result !== undefined || found.has(r) || !(a.toolUseId !== undefined ? r.id === a.toolUseId : r.name === a.toolName && JSON.stringify(r.input) === input)) continue
-      found.add(r)
-      break
-    }
+    const input = JSON.stringify(a.input), alike = (r: ChatRow): boolean => r.kind === 'tool' && r.name === a.toolName && JSON.stringify(r.input) === input
+    const open = rows.filter((r) => r.kind === 'tool' && r.result === undefined && !found.has(r) && (a.toolUseId === undefined ? alike(r) : r.id === a.toolUseId)).reverse()
+    // Two may have one number.
+    const row = open.find(alike) ?? open[0]
+    if (row !== undefined) found.add(row)
   }
   return found
 }
@@ -116,6 +114,6 @@ export function lineOf(list: readonly Moment[]): string {
     case 'thinking': return 'Thinking'
     case 'ran': return `${asks ? 'Wants to run' : now ? 'Running' : m.state === 'error' ? 'Failed' : 'Ran'} ${oneLine(m.command)}`
     case 'changed': return `${asks ? 'Wants to change' : now ? 'Changing' : m.state === 'error' ? 'Could not change' : 'Changed'} ${fileName(m.file) || 'a file'}`
-    case 'did': return `${!asks ? m.verb : m.verb === 'Read' || m.verb === 'Search' ? `Wants to ${m.verb.toLowerCase()}` : `Wants to use ${m.verb}:`} ${m.what}`.trim()
+    case 'did': return asks && /question/i.test(m.verb) ? 'Asks you something' : `${!asks ? m.verb : m.verb === 'Read' || m.verb === 'Search' ? `Wants to ${m.verb.toLowerCase()}` : `Wants to use ${m.verb}:`} ${m.what}`.trim()
   }
 }

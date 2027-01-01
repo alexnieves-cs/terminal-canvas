@@ -78,9 +78,9 @@ const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== ''
 const headWords = (h: string): string => bare(h.replace(/\n[=-]+\s*$/, ''))
 /** The first thing it says, in whole sentences. "Done." alone says nothing yet, so what follows goes with it. */
 function firstWords(blocks: readonly string[]): string {
-  const i = blocks.findIndex(speaks), head = blocks.slice(0, Math.max(0, i)).reverse().find(isHead)
+  const i = blocks.findIndex(speaks), head = blocks.slice(0, Math.max(0, i)).reverse().find((b) => isHead(b) && !NAMES_NOTHING.test(headWords(b)))
   // "Not done" over "The login." is half of what was said. "Result" is not.
-  return head === undefined || NAMES_NOTHING.test(headWords(head)) ? wordsFrom(blocks) : `${headWords(head).replace(/[:.]$/, '')}: ${wordsFrom(blocks.slice(i))}`
+  return head === undefined ? wordsFrom(blocks) : `${headWords(head).replace(/[:.]$/, '').replace(/[^?!]$/, '$&:')} ${wordsFrom(blocks.slice(i))}`
 }
 const NAMES_NOTHING = /^(?:(?:the )?(?:results?|summary|overview|answer|outcome)|tl;?dr|what (?:i|we) (?:did|changed))[:.]?$/i
 const speaks = (b: string): boolean => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''
@@ -150,9 +150,9 @@ const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not fou
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed(?:\W*$| in \d)|\.\.\. ok$|^\s*=== /
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b(?! (?:to|by|into|as|through|via|for|from|on|is|are|was|were|must|should|have|has|in (?!\d)))|\.\.\. ok$|^\s*=== /
 /** Its command ended well all the same: it was piped, or another came after it. Only what no tool prints when all is well. */
-const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0\s*(?:$|[,;|)]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
+const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0(?![\w.%]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
 /** And "0 errors" is none. */
 const NONE = /\b(?:0|no) (?:errors?|failed|failures?|failing)\b/gi
 
