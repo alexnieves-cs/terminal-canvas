@@ -1,10 +1,11 @@
 import type { CheckRecord } from '../check-evidence'
 import { isRecord } from '../guards'
 import { parseReviewIdentity, sameReviewIdentity, type ReviewIdentity } from '../review-identity'
+import { ruleText } from './learned'
 import { roomLine, roomText } from './text'
 import {
   FINDINGS_MAX, ROOM_LINE_MAX, ROOM_RULES, ROOM_TEXT_MAX, ROOM_WHY_MAX, isAgentId, isRoomId, isTime,
-  type HandoverCheck, type HandoverEvent, type HandoverMerge, type RoomRule, type WorkRisk
+  type HandoverCheck, type HandoverEvent, type HandoverMerge, type RoomRule, type RuleSaid, type WorkRisk
 } from './types'
 
 /**
@@ -18,6 +19,8 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim() !==
 const isWho = (v: unknown): v is 'lead' | 'you' => v === 'lead' || v === 'you'
 /** A record's key is its panel's id with a source and a time round it. */
 const KEY_MAX = 300
+/** A room's own rules and those lent to it. */
+const SAID_RULES_MAX = 60
 const RISKS: readonly WorkRisk[] = ['low', 'medium', 'high', 'unknown']
 
 function check(raw: unknown): HandoverCheck | null {
@@ -33,6 +36,12 @@ function merge(raw: unknown): HandoverMerge | null {
 
 const texts = (raw: unknown, max: number): string[] | null =>
   Array.isArray(raw) && raw.length <= max && raw.every((x) => typeof x === 'string') ? (raw as string[]).map((x) => roomText(x, ROOM_TEXT_MAX)).filter((x) => x !== '') : null
+
+/** One that cannot be read costs itself: it is about a rule, and the report it is in is still a report. */
+const ruleSaid = (raw: unknown): { rules?: RuleSaid[] } => {
+  const out = (Array.isArray(raw) ? raw : []).slice(0, SAID_RULES_MAX).flatMap((r): RuleSaid[] => (!isRecord(r) || !isRoomId(r.noteId) || !isStr(r.text) || typeof r.kept !== 'boolean' ? [] : [{ noteId: r.noteId, text: roomText(r.text, ROOM_TEXT_MAX), kept: r.kept, ...(isStr(r.how) && roomLine(r.how, ROOM_WHY_MAX) !== '' ? { how: roomLine(r.how, ROOM_WHY_MAX) } : {}) }]))
+  return out.length === 0 ? {} : { rules: out }
+}
 
 export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
   if (!isRecord(raw) || !isTime(raw.at)) return null
@@ -66,19 +75,23 @@ export function parseHandoverEvent(raw: unknown): HandoverEvent | null {
   if (change === undefined) return null
   const said = text(raw.said) === '' ? {} : { said: text(raw.said) }
   switch (raw.kind) {
-    case 'built': case 'fixed': return { kind: raw.kind, ...from, change, ...said }
-    case 'read': return typeof raw.clean === 'boolean' ? { kind: 'read', ...from, change, clean: raw.clean, said: text(raw.said) } : null
+    case 'built': return { kind: 'built', ...from, change, ...said }
+    case 'fixed': {
+      const rule = isStr(raw.rule) ? ruleText(raw.rule) : null
+      return { kind: 'fixed', ...from, change, ...said, ...(rule === null ? {} : { rule }) }
+    }
+    case 'read': return typeof raw.clean === 'boolean' ? { kind: 'read', ...from, change, clean: raw.clean, said: text(raw.said), ...ruleSaid(raw.rules) } : null
     case 'found': {
       const findings = texts(raw.findings, FINDINGS_MAX)
       const run = raw.check === undefined ? undefined : check(raw.check)
       const on = raw.on === undefined ? undefined : parseReviewIdentity(raw.on)
       if (findings === null || run === null || (raw.on !== undefined && on === undefined)) return null
-      return { kind: 'found', ...from, change, findings, ...(run === undefined ? {} : { check: run }), ...(on === undefined ? {} : { on }) }
+      return { kind: 'found', ...from, change, findings, ...(run === undefined ? {} : { check: run }), ...(on === undefined ? {} : { on }), ...ruleSaid(raw.rules) }
     }
     case 'held': {
       const checks = Array.isArray(raw.checks) ? raw.checks.map(check) : [null]
       const required = texts(raw.required, 50)
-      return checks.includes(null) || required === null ? null : { kind: 'held', ...from, change, checks: checks as HandoverCheck[], required, ...said }
+      return checks.includes(null) || required === null ? null : { kind: 'held', ...from, change, checks: checks as HandoverCheck[], required, ...said, ...ruleSaid(raw.rules) }
     }
     default: return null
   }

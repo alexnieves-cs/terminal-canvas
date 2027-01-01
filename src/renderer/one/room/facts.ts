@@ -88,7 +88,9 @@ function astray(turns: ReturnType<typeof getChat>['turns'], input: Record<string
   const before = turns.flatMap((t) => t.blocks.flatMap((b) => (b.type === 'tool_use' && typeof b.input['command'] === 'string' ? [b.input['command']] : [])))
   // The newest of the same words is this request itself.
   const self = typeof command === 'string' ? before.lastIndexOf(command) : -1
-  return before.some((c, i) => i !== self && /\b(cd|chdir|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
+  // What would go through as reading or editing its own copy has not moved, whatever words it looks for or writes. The
+  // task's checks are left out of that: one of them can change folder.
+  return before.some((c, i) => i !== self && ownWork('Bash', { command: c }, folder) === null && /\b(cd|chdir|pushd|popd|source|eval)\b|(^|[;&|\n])\s*\.\s/.test((home(c.trim()) ? c.trim().slice(folder.length + 3) : c).replace(/["'\\]/g, '')))
 }
 
 /** Whether a name fits a pattern of `*` and `?`. One letter can be several here, so `?` is as wide as `*`. */

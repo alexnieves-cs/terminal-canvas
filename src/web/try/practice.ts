@@ -23,7 +23,7 @@ import { goalFor, type Change, type Story } from './stories'
  */
 
 type Real = { [K in keyof CanvasBridge]?: Partial<CanvasBridge[K]> }
-export interface PracticeOptions { home: string; now?: () => number; /** 1 is the pace a person can follow. A check goes faster. */ pace?: number }
+export interface PracticeOptions { home: string; now?: () => number; /** 1 is the pace a person can follow. A check goes faster. */ pace?: number; /** No rooms yet, as somebody who opens the app for the first time has it. */ empty?: boolean }
 
 const MAIN = 'c0ffee0000000000000000000000000000000000'
 const CHECKS: RepoChecks = { always: ['npm test'], more: [], notes: [], scripts: { test: 'vitest run' } }
@@ -303,7 +303,7 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
   /* ── Two rooms that are already at work ────────────────────────────────── */
 
   const items: PersistedWorkItem[] = []
-  for (const [i, seed] of [{ goal: 'Search should find a recipe by its ingredients', name: 'Better search', rule: 'go' as const }, { goal: 'Make the recipe photos load faster', name: 'Faster photos', rule: 'ask' as const }].entries()) {
+  for (const [i, seed] of [{ goal: 'Search should find a recipe by its ingredients', name: 'Better search', rule: 'go' as const }, { goal: 'Make the recipe photos load faster', name: 'Faster photos', rule: 'ask' as const }].slice(options.empty === true ? 2 : 0).entries()) {
     const at = now(), roomId = `practice-${i + 1}`
     const made = newRoom({ id: roomId, name: seed.name, goal: seed.goal, at })
     if (!made.ok) continue

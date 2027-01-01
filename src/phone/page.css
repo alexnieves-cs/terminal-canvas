@@ -1,0 +1,110 @@
+/* M1311. The phone's page: the One zoom tokens, made for a thumb. No colour is written here. */
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body[data-eight] { margin: 0; min-height: 100dvh; background: var(--z-ground); font-size: var(--z-fs-sub); overscroll-behavior-y: none; }
+:where(h1, p, ul) { margin: 0; padding: 0; }
+:where(ul) { list-style: none; }
+[data-eight] button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+.app { box-sizing: border-box; max-width: 560px; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; gap: var(--z-4);
+  padding: env(safe-area-inset-top) max(var(--z-4), env(safe-area-inset-right)) calc(var(--z-5) + env(safe-area-inset-bottom)) max(var(--z-4), env(safe-area-inset-left)); }
+.app header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--z-3); min-height: 56px; margin: 0 calc(-1 * var(--z-4)); padding: 0 var(--z-4); background: var(--z-ground); }
+/* Kept in the page while it says nothing, so that what it says later is read out; it takes no room. */
+.app > [role="status"]:empty { margin-bottom: calc(-1 * var(--z-4)); }
+.app header .z8-icon { width: 44px; height: 44px; margin-left: calc(-1 * var(--z-2)); }
+.mac { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.note { padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-need-bg); color: var(--z-need-ink); font-size: var(--z-fs-body); }
+.app main { flex: 1; display: flex; flex-direction: column; gap: var(--z-3); }
+.hello { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 640; overflow-wrap: anywhere; text-wrap: balance; }
+.goal { font-size: var(--z-fs-lead); overflow-wrap: anywhere; }
+.quiet { color: var(--z-ink-2); }
+
+.rooms { display: flex; flex-direction: column; gap: var(--z-3); margin-top: var(--z-2); }
+.room { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: var(--z-2); padding: var(--z-4) var(--z-5) var(--z-5); border-radius: var(--z-r-xl); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); cursor: pointer; transition: transform var(--z-t-1) var(--z-ease); }
+.waits { display: flex; flex-direction: column; gap: var(--z-2); margin-top: var(--z-2); }
+.wait { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--z-3); padding: var(--z-4) var(--z-5); border-radius: var(--z-r-xl); background: var(--z-need-bg); box-shadow: var(--z-edge); transition: transform var(--z-t-1) var(--z-ease); }
+button.wait { cursor: pointer; }
+.wait > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wait b { font-size: var(--z-fs-lead); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.wait__kind { display: flex; align-items: center; gap: var(--z-2); color: var(--z-need-ink); font-size: var(--z-fs-ui); font-weight: 550; }
+.wait__kind i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--z-need); }
+.wait__why { color: var(--z-ink-2); font-size: var(--z-fs-body); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.wait__code { font-family: var(--z-mono); font-size: var(--z-fs-ui); }
+.over { margin: var(--z-4) 0 0; font-size: var(--z-fs-head); font-weight: 620; }
+:is(.room, .wait):active:not(div) { transform: scale(0.98); }
+:is(.room, .wait):focus-visible { outline: 3px solid var(--z-pri); outline-offset: 3px; }
+.room__top { display: flex; align-items: center; gap: var(--z-2); min-height: 32px; }
+.room__top b { flex: 1; min-width: 0; font-size: var(--z-fs-head); font-weight: 620; overflow-wrap: anywhere; }
+.room__top .z8-chip { flex: none; }
+.next { flex: none; color: var(--z-ink-3); margin-right: calc(-1 * var(--z-1)); }
+.room__goal { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.room__line { color: var(--z-ink-2); font-size: var(--z-fs-ui); }
+.dots { display: flex; gap: 5px; margin-top: var(--z-1); }
+.dots i { flex: 1; max-width: 44px; height: 8px; border-radius: var(--z-r-full); background: var(--tone, var(--z-idle)); opacity: 0.55; }
+.dots i[data-full] { opacity: 1; }
+
+[data-mark="build"] { --tone: var(--z-build); }
+[data-mark="check"] { --tone: var(--z-check); }
+[data-mark="need"] { --tone: var(--z-need); }
+[data-mark="done"] { --tone: var(--z-done); }
+[data-mark="idle"] { --tone: var(--z-idle); }
+.tasks { margin-top: var(--z-2); border-radius: var(--z-r-xl); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); overflow: hidden; }
+.tasks:empty { display: none; }
+.tasks li { display: flex; gap: var(--z-3); padding: var(--z-4) var(--z-5); }
+.tasks li + li { border-top: 1px solid var(--z-rule); }
+.tasks li[data-mark="need"] { background: var(--z-need-bg); }
+.tasks li > i { flex: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%; background: var(--tone); }
+.tasks div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tasks b { font-weight: 580; overflow-wrap: anywhere; }
+.tasks span { color: var(--z-ink-2); font-size: var(--z-fs-body); overflow-wrap: anywhere; }
+
+/* One thing, and its answer at the bottom, where the thumb is. */
+.app .item { gap: var(--z-5); }
+.item__top { display: flex; flex-direction: column; gap: var(--z-1); }
+.item .hello { font-size: 26px; }
+.part { display: flex; flex-direction: column; align-items: flex-start; gap: var(--z-2); padding: var(--z-4) var(--z-5) var(--z-5); border-radius: var(--z-r-xl); background: var(--z-solid); box-shadow: var(--z-lift-1), var(--z-edge); }
+.part h2 { margin: 0; font-size: var(--z-fs-ui); font-weight: 600; color: var(--z-ink-2); }
+.part > :is(ul, ol, details, pre) { width: 100%; }
+.part pre { box-sizing: border-box; margin: 0; padding: var(--z-3) var(--z-4); border-radius: var(--z-r-m); background: var(--z-tone); font: 500 var(--z-fs-ui)/1.5 var(--z-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.long { white-space: pre-line; overflow-wrap: anywhere; }
+.plus { color: var(--z-done-ink); }
+.minus { color: var(--z-fail-ink); }
+.open li { padding-left: var(--z-4); position: relative; overflow-wrap: anywhere; }
+.open li::before { content: ""; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--z-need); }
+.part summary { min-height: 44px; display: flex; align-items: center; color: var(--z-pri); font-weight: 600; cursor: pointer; }
+.part summary::-webkit-details-marker { display: none; }
+.part summary .next { margin-left: var(--z-1); color: inherit; transform: rotate(90deg); transition: transform var(--z-t-1) var(--z-ease); }
+.part [open] > summary .next { transform: rotate(-90deg); }
+.files li { display: flex; justify-content: space-between; gap: var(--z-3); padding: var(--z-2) 0; font-size: var(--z-fs-ui); }
+.files li + li { border-top: 1px solid var(--z-rule); }
+.files code { min-width: 0; font-family: var(--z-mono); overflow-wrap: anywhere; }
+.files li > span { flex: none; max-width: 45%; color: var(--z-ink-2); }
+.story { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--z-4); }
+.story li { position: relative; display: flex; flex-direction: column; gap: 3px; padding-left: var(--z-5); overflow-wrap: anywhere; }
+.story li::before { content: ""; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--z-check); }
+.story li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 20px; bottom: -18px; width: 1px; background: var(--z-rule); }
+.story b { font-weight: 580; }
+.story span { color: var(--z-ink-2); font-size: var(--z-fs-body); }
+.story q { color: var(--z-ink-2); font-size: var(--z-fs-body); quotes: "“" "”"; white-space: pre-line; }
+.acts { position: sticky; bottom: 0; margin: auto calc(-1 * var(--z-4)) calc(-1 * (var(--z-5) + env(safe-area-inset-bottom))); padding: var(--z-4) var(--z-4) calc(var(--z-4) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--z-2); background: var(--z-ground); border-top: 1px solid var(--z-rule); }
+.acts:empty { display: none; }
+.acts p { text-align: center; color: var(--z-ink-2); padding: 0 var(--z-2) var(--z-1); overflow-wrap: anywhere; }
+.acts .good { color: var(--z-done-ink); font-weight: 600; }
+.acts .wrong { color: var(--z-fail-ink); }
+.acts .z8-btn { width: 100%; min-height: 54px; justify-content: center; font-size: var(--z-fs-sub); }
+.acts label { font-weight: 600; }
+.acts textarea { box-sizing: border-box; width: 100%; padding: var(--z-3) var(--z-4); border: 1px solid var(--z-rule); border-radius: var(--z-r-m); background: var(--z-solid); color: var(--z-ink); font: inherit; font-size: var(--z-fs-lead); resize: none; }
+
+.app footer { display: flex; flex-direction: column; align-items: center; gap: var(--z-3); padding-top: var(--z-5); text-align: center; }
+.app footer p { color: var(--z-ink-2); }
+.app footer .z8-btn { min-height: 44px; }
+.pair { display: flex; gap: var(--z-3); width: 100%; }
+.pair .z8-btn { flex: 1; min-height: 52px; justify-content: center; }
+
+/* The only button is at the bottom, where the thumb is. */
+.door { box-sizing: border-box; min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--z-5);
+  padding: calc(var(--z-6) + env(safe-area-inset-top)) var(--z-6) calc(var(--z-6) + env(safe-area-inset-bottom)); }
+.door__say { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--z-4); }
+.door h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.025em; font-weight: 640; overflow-wrap: anywhere; text-wrap: balance; }
+.door p { font-size: var(--z-fs-lead); color: var(--z-ink-2); }
+.door p.wrong { color: var(--z-fail-ink); }
+.door > .z8-btn { width: 100%; min-height: 56px; justify-content: center; font-size: var(--z-fs-lead); }
