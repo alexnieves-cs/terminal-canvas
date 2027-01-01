@@ -12,8 +12,10 @@ With the switch off nothing changes but that last part.
 - A page told it is covered, over which nothing comes, is blank. Three things give the canvas back: the window's code failing
   to load, an error in the window (`OneZoomHost`, whose words are drawn in the canvas), and five seconds without it. Without
   a workspace to show the page is not told at all.
-- What is never laid out has no size. The rule that leaves the app out named the app and each panel in it, and a panel left
-  out twice measured 0 by 0: terminals kept running through a quit or a crash came back two columns wide, for good, and every
-  program in one was told so. The rule names one or the other now.
+- What was never laid out may have no size. Chromium lays a left-out part out when it is measured, except below a
+  `display: contents` that was never drawn, and a terminal's host stands below one (`.pf__keep`). It measured 0 by 0: terminals
+  kept running through a quit or a crash came back two columns wide, and every program in one was told so. So before a
+  terminal is opened in a box without a size, the app is put back, laid out and left out again in one task (`layOut`,
+  `terminal/create-terminal.ts`). Writing the style rule another way also made it right, by luck, until the rule changed.
 
 `verify-one-speed-open.cjs` opens the app again over running terminals and reads their size, and lets the window fail.

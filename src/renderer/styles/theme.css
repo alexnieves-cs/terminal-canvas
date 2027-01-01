@@ -555,8 +555,8 @@ body {
    stops drawing by itself, because nothing in there is on the screen. Not `display: none`, which would size every
    terminal to nothing, and not `visibility: hidden`, which still lays all of it out.
    Never round a web page: a `<webview>` in there is told it is hidden, its page stops drawing, and an agent reading
-   that page gets "loading" for good. With one open, each of the other panels is left out by itself, and only then:
-   M1277. left out twice over, a panel that was never laid out measured 0 by 0 until it was seen, and a terminal taken
-   up again as the app opened told its program that it was two columns wide. */
-body[data-one-zoom] :is(.app:not(:has(webview)), .app:has(webview) .panel:not(:has(webview))) { content-visibility: hidden; }
+   that page gets "loading" for good. With one open (`data-web-page`, canvas/ancestor-mark.ts), each of the other
+   panels is left out by itself. Not `.app:has(webview)`: that is asked again on every line a terminal prints (M940).
+   What was never laid out may have no size to measure: terminal/create-terminal.ts, `layOut`. */
+body[data-one-zoom] :is(.app:not([data-web-page]), .app[data-web-page] .panel:not(:has(webview))) { content-visibility: hidden; }
 

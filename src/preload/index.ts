@@ -217,6 +217,19 @@ const bridge: CanvasBridge = {
   one: {
     onCommand: (listener) => subscribe<OneCommand>(IPC_EVENTS.ONE_COMMAND, listener)
   },
+  // M1260. The menu bar panel's asks, answered by the window that holds the rooms.
+  quick: {
+    news: (news) => ipcRenderer.invoke(IPC.QUICK_VIEW, news),
+    onAsk: (answer) => {
+      const wrapped = (_event: IpcRendererEvent, envelope: { replyChannel: string; req: Parameters<typeof answer>[0] }): void => {
+        Promise.resolve().then(() => answer(envelope.req)).then(
+          (reply) => ipcRenderer.send(envelope.replyChannel, reply),
+          (e: unknown) => ipcRenderer.send(envelope.replyChannel, { ok: false, reason: e instanceof Error ? e.message : String(e) }))
+      }
+      ipcRenderer.on(IPC_EVENTS.QUICK_ASK, wrapped)
+      return () => ipcRenderer.removeListener(IPC_EVENTS.QUICK_ASK, wrapped)
+    }
+  },
   room: {
     list: (workspaceId: string) => ipcRenderer.invoke(IPC.ROOM_LIST, workspaceId),
     save: (workspaceId: string, save) => ipcRenderer.invoke(IPC.ROOM_SAVE, workspaceId, save)

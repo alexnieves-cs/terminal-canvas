@@ -22,7 +22,8 @@ app.whenReady().then(async () => {
   const until = async (code, what) => { for (let i = 0; i < 100; i += 1) { if (await js(`return Boolean(${code})`)) return true; await sleep(30) } throw new Error(`never: ${what}`) }
   const key = async (name, code, n, modifiers = 0) => { const base = { key: name, code, windowsVirtualKeyCode: n, modifiers, ...(name === 'Enter' ? { text: '\r' } : {}) }; await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', ...base }); await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base }); await sleep(80) }
   const enter = () => key('Enter', 'Enter', 13), escape = () => key('Escape', 'Escape', 27)
-  const write = async (words) => { await key('a', 'KeyA', 65, 2); await wc.debugger.sendCommand('Input.insertText', { text: words }); await sleep(60) }
+  // Not by key: on a Mac it is another one, and the words went in after those that were there.
+  const write = async (words) => { await js(`document.activeElement.select()`); await wc.debugger.sendCommand('Input.insertText', { text: words }); await sleep(60) }
   const has = () => js(`const a = document.activeElement, s = document.querySelector('.z8-sheet'); return s === null ? (a.closest('.memory') ? 'the lines' : a.tagName) : s.contains(a) ? 'the sheet' : 'outside'`)
   const rules = () => js(`return [...document.querySelectorAll('section[aria-label="Rules"] li > p')].map((p) => p.textContent)`)
   const press = (label, within = '.z8-sheet') => js(`const b = [...document.querySelectorAll('${within} button')].find((x) => x.textContent === ${JSON.stringify(label)}); if (!b) return false; b.focus(); b.click(); return true`)

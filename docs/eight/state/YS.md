@@ -8,10 +8,10 @@
 - M1274: the 7.x app underneath hears of its agents once a second, and waits while the camera moves. 13 renders a second became 2.
 - M1275, M1277: a measure of opening the app to ten rooms, and the app opens straight to its floor: 1.85 s after the window on the Mac, now 0.91 s.
 - M1276: `verify:one-speed-cost` goes red when a part of the new window gets dearer, and names its lane.
+- M1278: the floor and the lead's line count one list of what waits for you.
 
 **Next**
-- The slowest frames of a movement: the graphics process, and most of that is the soft shadows.
-- One reviewed pull request for M1272 to M1277.
+- The slowest frames of a movement: the graphics process, and most of that is the blurred light inside the edges (YL has a gradient for it, m1285).
 
 **Blocked**
 - Nothing.

@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react'
+import { MARKS, markFrom } from '@renderer/canvas/ancestor-mark'
 import type { BrowserPanel } from '@renderer/panels/panels'
 import type { DragState } from '@renderer/canvas/panel-interaction'
 import { PanelFrame } from '@renderer/components/PanelFrame'
@@ -191,11 +192,13 @@ function BrowserNodeImpl(props: BrowserNodeProps): JSX.Element {
     el.addEventListener('did-fail-load', onFail)
     // src LAST, after every listener: setting it is the navigation.
     el.src = openingUrl.current
+    const unmark = markFrom(host, MARKS.webPage)
     host.appendChild(el)
     guestRef.current = el
     return () => {
       guestRef.current = null
       el.remove()
+      unmark()
       clearBrowser(id)
     }
   }, [id, inert])

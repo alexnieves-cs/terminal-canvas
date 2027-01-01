@@ -25,9 +25,8 @@ and holds the headline's number against what the lead's line says: work that was
 blocked work, work that came back too often, a question, requests, an answered one, and an agent that needs you on its
 screen. With the one line taken out of `useFloor` again, `one.waits.3` fails the way the live run did.
 
-**Not done.** The line says only what you have not been told of yet, so its number can be lower. An agent outside every
+**Not done.** The line leaves out an agent you have been told everything about, so its number can be lower. An agent outside every
 room is counted on the floor, which says where it is, and the line does not mention it. An agent that asks something in a room nobody has looked over is counted on the floor and not said
 by the bar: the lead says nothing about such a room.
 
-**Also here.** `OneZoom` wraps each level in `DepthRoom` (YD's, M1220), so each thing keeps its depth until you leave the room
-and not the screen you opened in it. And `bench-one` says, for the worst frames, which thread the page was waiting for.
+**Also here.** `bench-one` says, for the worst frames, which thread the page was waiting for.

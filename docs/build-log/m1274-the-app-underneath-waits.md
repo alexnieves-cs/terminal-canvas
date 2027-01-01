@@ -14,4 +14,5 @@ second and drew the whole canvas twice each time, fifteen times a second in all,
 Canvas renders in a second, in the cloud container with thirty agents: a room 15 to 4, pan 2, zoom and pinch 1, a flight 4.
 
 **What can go wrong.** A new reader across chats in the 7.x app that uses `useChatsVersion` brings the renders back, silently.
-`verify:one-speed-covered` 9 to 12 pin the pace, not who uses it: `bench-one.cjs` prints `canvas renders/s`.
+`verify:one-speed-covered` 9 to 12 pin the pace, not who uses it: `bench-one.cjs` prints `canvas renders/s`, which counts `Canvas` alone.
+A reader in `CenterPages`, as the team autopilot was, shows only in the renders of `verify:one-speed-cost`.

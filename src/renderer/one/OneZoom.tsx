@@ -21,8 +21,8 @@ import ProofPart from './proof'
 import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
-import { Extras } from './extras'
 import { DepthRoom } from './depth'
+import { Extras } from './extras'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
 const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
@@ -187,8 +187,7 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
           part={(p, shown) => {
             const props: PartProps = { engine, place: p, go: setPlace, shown }
             const part = p.level === 'room' ? <RoomPart {...props} /> : p.level === 'screen' ? <ScreenPart {...props} /> : p.level === 'proof' ? <ProofPart {...props} /> : null
-            // Each thing in a room keeps its depth until the person leaves the room, not the screen they opened in it.
-            return <DepthRoom id={p.level === 'floor' ? '' : p.roomId}>{part}</DepthRoom>
+            return p.level === 'floor' ? part : <DepthRoom id={p.roomId}>{part}</DepthRoom>
           }}
         />
       </main>

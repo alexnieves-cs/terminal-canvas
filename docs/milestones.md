@@ -668,6 +668,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1252 | Every agent has a profile, opened from its shape anywhere, where you choose what it runs on. [Log](build-log/m1252-agent-profile.md). | ✅ done |
 | M1253 | Near the end of a plan a room slows down, changes model where it may, or waits and goes on by itself. [Log](build-log/m1253-near-a-limit.md). | ✅ done |
 | M1254 | The sheet that starts a task shows the program its agent really runs on. [Log](build-log/m1254-start-sheet-engine.md). | ✅ done |
+| M1260 | The lead opens under the menu bar, and a closed window goes on working. [Log](build-log/m1260-menu-bar-panel.md). | ✅ done |
 | M1270 | Thirty busy agents in the One zoom window are timed on a Mac, movement by movement. [Log](build-log/m1270-the-measure.md). | ✅ done |
 | M1271 | The canvas under the One zoom window draws nothing, and hidden conversations are not drawn at all. [Log](build-log/m1271-the-covered-canvas.md). | ✅ done |
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
@@ -688,6 +689,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
 | M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
 | M1401 | The places that shorten a text take the keys out of it first. [Log](build-log/m1401-scrub-first.md). | ✅ done |
+| M1402 | One control sets how much you see of what an agent did, and its room remembers it. [Log](build-log/m1402-depth-everywhere.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

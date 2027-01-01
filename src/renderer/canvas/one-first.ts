@@ -8,8 +8,8 @@ const GIVE_UP_MS = 5000
  * and not by the first render.
  *
  * Not `cover()`: that one takes a key listener added from then on for the new window's, and the canvas has yet to
- * add its own. And it must never be for ever: should the new window not come (it failed, or there is no workspace
- * to show), the canvas is there again.
+ * add its own. And it must never be for ever: should the new window neither come nor say
+ * that it failed (OneZoomHost), the canvas is there again.
  */
 export function openToFloor(load: () => Promise<unknown> = () => import('../one/OneZoom')): void {
   document.body.dataset.oneZoom = ''

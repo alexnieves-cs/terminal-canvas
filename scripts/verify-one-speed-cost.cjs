@@ -139,7 +139,8 @@ runPanelsSuite('speedcost', 120000, async (ctx) => {
   const calls = ({ result }, s) => {
     const of = (chunk) => result.filter((x) => x.url.includes(`/assets/${chunk}-`)).flatMap((x) => x.functions)
     const mine = of('OneZoom').map((f) => [`${f.functionName || 'no name'}:${f.ranges[0].startOffset}`, f.ranges[0].count])
-    const renders = of('main').find((f) => f.functionName === 'renderWithHooks')?.ranges[0].count ?? 0
+    // React is in whichever file the build put it.
+    const renders = result.filter((x) => x.url.includes('/assets/')).flatMap((x) => x.functions).find((f) => f.functionName === 'renderWithHooks')?.ranges[0].count ?? 0
     return { all: Math.round(mine.reduce((a, [, n]) => a + n, 0) / s), renders: Math.round(renders / s), most: mine.sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${Math.round(n / s)} ${k}`) }
   }
   const all = {}

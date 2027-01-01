@@ -29,9 +29,11 @@ async function sizes() {
     app = launch()
     await app.attach()
     const open = await R.waitUntil(() => app.js(`document.querySelector('.one') !== null`).catch(() => false), 15000, 100)
+    // Until a terminal is taken up again it has its old size whatever the window does.
+    const again = await R.waitUntil(async () => execFileSync('tmux', ['-L', socket, 'list-clients', '-F', '#{client_session}'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).length === 2, 15000, 100)
     await R.sleep(1500)
     const after = read()
-    ok('one-speed.open.1 terminals that ran on are taken up again at the size they had, under a floor nobody has left', open === true && before.split(', ').length === 2 && !/ [0-9]x/.test(before) && after === before, say({ before, after }))
+    ok('one-speed.open.1 terminals that ran on are taken up again at the size they had, under a floor nobody has left', open === true && again === true && before.split(', ').length === 2 && !/ [0-9]x/.test(before) && after === before, say({ before, after, again }))
   } finally { await app.kill().catch(() => {}); R.killTmux?.(socket); R.cleanup(userData, socket) }
 }
 

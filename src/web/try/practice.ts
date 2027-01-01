@@ -408,7 +408,8 @@ export function createPractice(options: PracticeOptions): { doors: Real; canvas(
       },
       // Nobody else works here: the branch it goes into never moves on by itself, and nothing clashes.
       update: async () => ({ kind: 'current', into: 'main' }),
-      clashes: async () => ({ open: false, marked: [] })
+      clashes: async () => ({ open: false, marked: [] }),
+      history: async () => ({ kind: 'gone', reason: 'The practice room keeps no versions of its files.' })
     },
     rules: {
       // In short: the app also reads the lane's own check and its changes again before it merges.
