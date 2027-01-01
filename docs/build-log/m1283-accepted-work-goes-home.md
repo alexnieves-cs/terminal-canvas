@@ -25,7 +25,7 @@ in the room that says "Accepted", or on the room's card if you go out to the flo
 
 ## Checks
 
-`one.feel.page.12` to `.16`, and `one.feel.home.1` and `.2`.
+`one.feel.page.12` to `.16`, `.18` (the proof goes out by itself once accepted, M1213, and that is a way home like any other), and `one.feel.home.1` and `.2`.
 
 ## Not done
 
