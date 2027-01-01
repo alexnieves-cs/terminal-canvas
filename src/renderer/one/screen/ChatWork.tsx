@@ -6,10 +6,11 @@ import '../depth/chat.css'
 
 /**
  * M1121, M1222. One thing a chat agent did. `room` is how many lines there is space for. A full screen has space for
- * all of it, and there each thing is as deep as the person wants it. What a person wrote is never folded.
+ * all of it, and there each thing is as deep as the person wants it, kept by `panel` (two agents number their steps
+ * alike). What a person wrote is never folded.
  */
-export const MomentView = memo(function MomentView({ moment: m, room, of }: { moment: Moment; room: number; /** Whose it is: two agents may give a step the same number. */ of?: string }): JSX.Element {
-  const full = room === Infinity, id = of === undefined ? m.id : `${of}/${m.id}`
+export const MomentView = memo(function MomentView({ moment: m, room, panel = '' }: { moment: Moment; room: number; panel?: string }): JSX.Element {
+  const full = room === Infinity, id = `${panel} ${m.id}`
   switch (m.kind) {
     case 'said': {
       const verdict = m.verdict !== undefined && <b className="zv-verdict">{m.verdict}</b>
@@ -34,7 +35,7 @@ export const MomentView = memo(function MomentView({ moment: m, room, of }: { mo
         </Window>
       )
     case 'changed': {
-      if (full) return <Changed m={m} id={id} />
+      if (full) return <Changed id={id} m={m} />
       const added = m.lines.filter((l) => l.sign === '+').length
       const gone = m.lines.filter((l) => l.sign === '-').length
       return (

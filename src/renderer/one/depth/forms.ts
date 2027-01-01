@@ -78,11 +78,22 @@ const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== ''
 const headWords = (h: string): string => bare(h.replace(/\n[=-]+\s*$/, ''))
 /** The first thing it says, in whole sentences. "Done." alone says nothing yet, so what follows goes with it. */
 function firstWords(blocks: readonly string[]): string {
-  const i = blocks.findIndex(speaks), head = blocks.slice(0, Math.max(0, i)).reverse().find((b) => isHead(b) && !NAMES_NOTHING.test(headWords(b)))
+  const i = blocks.findIndex(speaks), head = headOver(blocks.slice(0, Math.max(0, i)))
   // "Not done" over "The login." is half of what was said. "Result" is not.
   return head === undefined ? wordsFrom(blocks) : `${headWords(head).replace(/[:.]$/, '').replace(/[^?!]$/, '$&:')} ${wordsFrom(blocks.slice(i))}`
 }
 const NAMES_NOTHING = /^(?:(?:the )?(?:results?|summary|overview|answer|outcome)|tl;?dr|what (?:i|we) (?:did|changed))[:.]?$/i
+const levelOf = (h: string): number => /^#+/.exec(h)?.[0].length ?? (/=\s*$/.test(h) ? 1 : 2)
+/** What it is said under. Past one that names nothing, only the one that is over that: the section before it is about something else. */
+function headOver(before: readonly string[]): string | undefined {
+  let under = Infinity
+  for (const b of [...before].reverse()) {
+    if (!isHead(b) || levelOf(b) >= under) continue
+    if (!NAMES_NOTHING.test(headWords(b))) return b
+    under = levelOf(b)
+  }
+  return undefined
+}
 const speaks = (b: string): boolean => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''
 function wordsFrom(blocks: readonly string[]): string {
   if (blocks.length === 0) return ''
@@ -150,9 +161,9 @@ const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not fou
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b(?! (?:to|by|into|as|through|via|for|from|on|is|are|was|were|must|should|have|has|in (?!\d)))|\.\.\. ok$|^\s*=== /
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b(?! (?:to|by|into|as|through|via|for|from|on|is|are|was|were|must|should|have|has|in (?!\d)))(?!.*\b(?:but|errors?|fail\w*)\b)|\.\.\. ok$|^\s*=== /
 /** Its command ended well all the same: it was piped, or another came after it. Only what no tool prints when all is well. */
-const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0(?![\w.%]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
+const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0(?![\w.%-]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
 /** And "0 errors" is none. */
 const NONE = /\b(?:0|no) (?:errors?|failed|failures?|failing)\b/gi
 

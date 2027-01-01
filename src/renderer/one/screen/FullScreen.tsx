@@ -235,7 +235,7 @@ function Feed({ agent, panelId }: { agent: ScreenAgent; panelId: string }): JSX.
       <div ref={inside}>
         {agent.moments.length === 0 && <Nothing>{agent.name} has not done anything yet.</Nothing>}
         {list.length < agent.moments.length && <Button look="quiet" onClick={earlier}>Show earlier</Button>}
-        {list.map((m) => <MomentView key={m.id} of={panelId} moment={m} room={Infinity} />)}
+        {list.map((m) => <MomentView key={m.id} panel={panelId} moment={m} room={Infinity} />)}
       </div>
     </div>
   )

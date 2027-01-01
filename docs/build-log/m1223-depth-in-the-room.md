@@ -21,7 +21,7 @@ made" is outside what folds, so it is there either way.
 - `FAILED: 0, PASSED: 12` in a run that ended well was told as its failure. `All arguments passed to merge must be
   objects` in one that did not was taken for a good end.
 - Forty lines of 900 letters were taller short than whole. With more than three long lines, each gets less room.
-- Two agents may give a step the same number, and then shared one depth. `MomentView` takes `of`, whose it is.
+- Two agents may give a step the same number, and then shared one depth. `MomentView` takes `panel`, whose it is.
 - A command an agent waits to be allowed was told as "Ran git log" and "no result". It says "Wants to run git log" and
   "Waits for you" until the answer. The line under a name tells what waits before what came last: of several calls made
   at once, the one that is asked about need not be the last.

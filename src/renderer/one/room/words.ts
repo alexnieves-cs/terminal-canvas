@@ -276,6 +276,9 @@ export const orderIn = (text: string): string | null => /\n\nHandover \S+\/\d+\.
  * is what the agent SAYS: the app has not looked yet. A form that holds more than that is shown as it is, and so is
  * one that was never finished, once the agent has stopped (`live`): nothing it said may be lost.
  */
+/** Stands in the record for a reader that said it would keep the work and not one word more. */
+export const READ_CLEAN = 'It read the change and found nothing wrong'
+
 export function reportOf(text: string, live: boolean): { text: string; verdict?: string } {
   const before = (at: number): string => beforeForm(text, at)
   const idea = suggestedIn(text)

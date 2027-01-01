@@ -8,7 +8,7 @@ import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
 import { couldHaveWritten, goingOf, inside, refusals, toldSo, type Going } from './talk'
-import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, PLAN_OPEN, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theNotes, theRules, type Task } from './words'
+import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, PLAN_OPEN, READ_CLEAN, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theNotes, theRules, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -512,7 +512,7 @@ export function createRunner(hands: Hands): Runner {
     }
     clean.add(g.ref)
     if (stage === 'reading') {
-      await report(room.id, item.id, { kind: 'read', ...from, at: hands.now(), change: was, clean: verdict.good, said: verdict.findings.join('\n') || 'It read the change and found nothing wrong', ...judged(verdict.said) })
+      await report(room.id, item.id, { kind: 'read', ...from, at: hands.now(), change: was, clean: verdict.good, said: verdict.findings.join('\n') || READ_CLEAN, ...judged(verdict.said) })
       return
     }
     if (!verdict.good) { await report(room.id, item.id, { kind: 'found', ...from, at: hands.now(), change: was, findings: verdict.findings.slice(0, 20), ...judged(verdict.said) }); return }

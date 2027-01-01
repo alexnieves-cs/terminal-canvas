@@ -114,6 +114,6 @@ export function lineOf(list: readonly Moment[]): string {
     case 'thinking': return 'Thinking'
     case 'ran': return `${asks ? 'Wants to run' : now ? 'Running' : m.state === 'error' ? 'Failed' : 'Ran'} ${oneLine(m.command)}`
     case 'changed': return `${asks ? 'Wants to change' : now ? 'Changing' : m.state === 'error' ? 'Could not change' : 'Changed'} ${fileName(m.file) || 'a file'}`
-    case 'did': return asks && /question/i.test(m.verb) ? 'Asks you something' : `${!asks ? m.verb : m.verb === 'Read' || m.verb === 'Search' ? `Wants to ${m.verb.toLowerCase()}` : `Wants to use ${m.verb}:`} ${m.what}`.trim()
+    case 'did': return asks && /^(?:AskUserQuestion|ask_user\w*)$/.test(m.verb) ? 'Asks you something' : `${!asks ? m.verb : m.verb === 'Read' || m.verb === 'Search' ? `Wants to ${m.verb.toLowerCase()}` : `Wants to use ${m.verb}:`} ${m.what}`.trim()
   }
 }

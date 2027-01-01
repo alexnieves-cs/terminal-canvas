@@ -9,7 +9,6 @@ Lane YD, one control for how much you see. Only this lane writes here.
 - M1223: they are in what a room's agents say to each other, and four short forms that could mislead do not.
 
 **Next**
-- Asked for, with their owners: `<DepthRoom>` in `OneZoom.tsx` (YS) and the control for everything in `extras.tsx` (the lead). Until both are in, what is open is forgotten when you leave.
 - The plan is YA's to put in, in its next pull request. The proof is YR's.
 
 **Blocked**
@@ -38,8 +37,8 @@ import { Depth, WordsDepth, RunDepth, ChangeDepth, PlanDepth, readPatch } from '
 - `WordsDepth`: `live` while it is still being written, `after` for something said under every form.
 - `RunDepth`: `state` is `'running'`, `'done'`, `'error'`, `'no result'` or `'waits'` (for the person's yes). `ChangeDepth`: `problem` when it was not made.
 - `PlanDepth`: `is` is `'done'`, `'waiting'` (for the person), `'under way'`, `'to come'` or `'dropped'`.
-- `<DepthRoom id={roomId}>` goes round each of a room's layers. Until it is in `OneZoom.tsx`, put your own round your part, or
-  what is open is remembered only while your cards are on the page.
+- The window puts a `<DepthRoom>` round the room, the screen and the proof (M1402). A part outside them needs its own.
+- A depth of one agent has its panel id in its `id`: two agents may number their steps alike.
 - `setEverything(roomId, 'short')` sets a whole room. The default export is the control that does it.
 
 ## By hand

@@ -8,6 +8,7 @@ import { useSyncExternalStore, type JSX } from 'react'
 import { Between } from '../src/renderer/one/room/Between'
 import type { OneEngine } from '../src/renderer/one/contract'
 import { ROOM_TEXT_MAX, type HandoverEvent, type Room } from '../src/shared/rooms'
+import { READ_CLEAN } from '../src/renderer/one/room/words'
 import { roomText } from '../src/shared/rooms/text'
 
 const LONG = `The second click starts before the first is done, so two files are written.\n\n${'I tried it by hand and with a test, in two browsers, and it is the same in both. '.repeat(4)}\n\n\`\`\`ts\nawait lock.take()\n\`\`\`\n\nTHE END OF IT.`
@@ -21,7 +22,8 @@ const events: Record<string, unknown>[] = [
   { kind: 'assigned', agent: 't:bo', by: 'lead' }, { kind: 'found', agent: 't:bo', change, findings: [LONG, 'The heading is missing.', '1. one\n2. two'], rules: [{ noteId: 'n', text: 'x', kept: false, how: 'y' }] },
   { kind: 'assigned', agent: 't:ada', by: 'lead' }, { kind: 'fixed', agent: 't:ada', change, said: LONG },
   { kind: 'assigned', agent: 't:bo', by: 'lead' }, { kind: 'held', agent: 't:bo', change, checks: [], required: [], said: 'I tried six ways. One is slow.' },
-  { kind: 'assigned', agent: 't:cy', by: 'lead' }, { kind: 'read', agent: 't:cy', change, clean: true, said: 'Short and clear.' }
+  { kind: 'assigned', agent: 't:cy', by: 'lead' }, { kind: 'read', agent: 't:cy', change, clean: true, said: 'Short and clear.' },
+  { kind: 'read', agent: 't:cy', change, clean: true, said: READ_CLEAN }
 ]
 let room = { id: 'r', name: 'R', goal: '', rule: 'ask', team: [], work: [], memory: [], handovers: [{ itemId: 'w', events: events.map((e, i) => ({ at: i + 1, ...e })) }] } as unknown as Room
 const hear = new Set<() => void>()
