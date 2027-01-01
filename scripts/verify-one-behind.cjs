@@ -125,7 +125,7 @@ async function run(v) {
   const flow = (...nodes) => v.js(`Promise.resolve(window.__m1409Workflow(${say({ id: 't-x', name: 'x', nodes, edges: [] })})).then((r) => r.kind)`)
   const before = notes()
   let answer; const waits = require('node:http').createServer((_, res) => { answer = () => res.end('ok') }); await new Promise((go) => waits.listen(0, '127.0.0.1', go))
-  const left2 = flow({ key: 'w', kind: 'http', url: `http://127.0.0.1:${waits.address().port}/`, cwd: v.repo, dx: 0, dy: 0 }, step('n', 'note-add sticky'))
+  const left2 = flow(step('no', 'workspace nowhere'), { key: 'w', kind: 'http', url: `http://127.0.0.1:${waits.address().port}/`, cwd: v.repo, dx: 0, dy: 0 }, step('n', 'note-add sticky'))
   await until(() => answer !== undefined); await v.js(`window.__m7aWorkspace().switchTo(${say(other)})`); await sleep(1000); answer(); await left2; waits.close(); await sleep(1500)
   ok('one-behind.flow.1 a workflow left for another workspace stops, and says so', say(notes()) === say(before) && (await said()).includes('the rest of the workflow was not run'), say({ before, now: notes(), said: await said() }))
   await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)

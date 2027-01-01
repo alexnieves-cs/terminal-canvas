@@ -16,7 +16,9 @@ import type { RunsApi } from './useRuns'
 import type { Viewport } from './viewport'
 
 /** The steps that open another workspace themselves: what follows one is meant for there. */
-const GOES = /(?:^|[;&|\n])\s*(?:workspace|workspace-from-template|import-canvas)(?:\s|$)/
+const GOES = /(?:^|;)\s*(?:workspace|import-canvas)(?:\s|$)/
+/** And the one that only opens its sheet: the workspace comes later, at a moment nobody here is told. */
+const GOES_LATER = /(?:^|;)\s*workspace-from-template(?:\s|$)/
 
 /**
  * A workflow template made into panels, links and a run.
@@ -164,6 +166,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
       minted.set(node.key, id)
     }
     // M1409. Drawn before the first step: one that opens another workspace saved this one without them, and their chats were lost.
+    // From inside an effect or an updater React would not draw here, so no door calls this from one.
     flushSync(() => setPanels((current) => {
       let next: Panel[] = [...current]
       let z = nextZ(current)
@@ -201,7 +204,7 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // events use, so the Runs tab says why in main's words.
     poolTargetsRef.current.set(template.id, { edges: filled.edges.map((e) => ({ ...e })), minted })
     // M1409. What is left are steps, and a step makes its note or its workers in whichever workspace is open.
-    let stopped = false, goes = false
+    let stopped = false, later = false, here = same
     for (const node of poolNodes) {
       if (!same()) { stopped = true; break }
       const joined = filled.edges.some((e) => e.from === node.key)
@@ -213,11 +216,13 @@ export function useInstantiateTemplate(deps: UseInstantiateTemplateDeps) {
     // and the `node-test` verb take — one executor, so a node cannot behave
     // one way when a person tests it and another when the workflow runs it.
     for (const node of runNodes) {
-      if (!goes && !same()) { stopped = true; break }
+      if (!later && !here()) { stopped = true; break }
       // The run's caller, never a hard-coded `undefined`: an agent-started run's
       // nodes must be refused and routed exactly as that agent's own line would be.
       const outcome = await runNodeRef.current?.(node, caller, template.reviewed !== false)
-      if (node.kind === 'action' && GOES.test(node.line)) goes = true
+      // Asked anew also when it failed: a switch that is turned down counts as one.
+      if (node.kind === 'action' && GOES.test(node.line)) here = sameWorkspace(switchesRef)
+      if (node.kind === 'action' && outcome?.kind !== 'failed' && GOES_LATER.test(node.line)) later = true
       if (outcome !== undefined && outcome.kind === 'failed') sayRef.current(`${node.key}: ${outcome.reason}`)
     }
     for (const { id, text } of messages) void deliverToComposer(id, text)

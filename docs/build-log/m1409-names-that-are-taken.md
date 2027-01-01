@@ -18,5 +18,6 @@ Both are asked for at the start with everything else (`main.tsx`), and one that 
 Held to by `one-behind.ids.1`, `.2`, `flow.1` and `.2` in the built app, and `decisions.rows.6`.
 
 **Not done:** a tournament, "open as chat" and a chat that main asks for do not ask whether the workspace is still the same, and neither do the
-workers of a pool that is already running. A step that is under way as you switch still lands where you went.
+workers of a pool that is already running. A step that is under way as you switch still lands where you went,
+and after a step that offers a new workspace from a template the rest is not held to any.
 "New workspace from template" that is refused because you left takes you back to where you began.
