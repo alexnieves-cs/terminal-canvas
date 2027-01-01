@@ -70,7 +70,8 @@ export class FeelStage {
     const proof = place.level === 'proof' && m.kind === 'accepted' && m.itemId !== undefined ? this.boxOf(layer?.querySelector(`[data-proof="${CSS.escape(m.itemId)}"]`)?.closest('.z8-sheet') ?? null) : null
     if (proof !== null) return { box: proof, round: false, clear: null }
     const task = place.level === 'room' && m.itemId !== undefined && (m.kind === 'needs-you' || m.kind === 'accepted') ? this.boxOf(layer?.querySelector(`[data-proof-of="${CSS.escape(m.itemId)}"]`) ?? null) : null
-    if (task !== null) return { box: task, round: false, clear: task }
+    // What waits for you says so on its own card, with its buttons: words over those would be in the way of the answer.
+    if (task !== null) return { box: task, round: false, clear: m.kind === 'needs-you' ? null : task }
     const agent = m.agent === undefined ? null : this.agent(place, m.roomId, m.agent)
     if (agent !== null) return { box: agent, round: true, clear: card ?? agent }
     return card === null ? null : { box: card, round: false, clear: card }
