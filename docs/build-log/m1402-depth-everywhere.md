@@ -19,4 +19,4 @@ Also here, M1401's last leftover. When the last 64 KB of a terminal's log have n
 after the first blank, so that it does not start inside a key. A colour or a title inside the key no longer counts as that
 blank. Any other code, such as a cursor move, does. A window of 64 KB with no such place in it at all is still shown as it is.
 
-Checks: `verify:one` `one.depth.1` to `.3`, `verify:scrub-places` `scrub-places.scrollback.1`.
+Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.

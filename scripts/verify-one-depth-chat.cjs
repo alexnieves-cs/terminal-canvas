@@ -37,7 +37,8 @@ app.whenReady().then(async () => {
 
   const you = await run(`const y = $('.zv-feed .zv-you'); return { whole: y.textContent.includes('Thank you.') && y.textContent.length > 1000, in: y.closest('[data-depth]') !== null || y.querySelector('[data-depth]') !== null }`)
   ok('chat.you.1 what a person wrote is there whole, with nothing that folds it', you.whole && !you.in, say(you))
-  const start = await run(`return Object.fromEntries(all('.zv-feed [data-depth]').map((c) => [c.dataset.depthOf, c.dataset.depth]))`)
+  const start = await run(`return Object.fromEntries(all('.zv-feed [data-depth]').map((c) => [c.dataset.depthOf.replace(/^c1 /, ''), c.dataset.depth]))`)
+  ok('chat.whose.1 each step is remembered with its agent, since another agent in the room may number its steps alike', await run(`return all('.zv-feed [data-depth]').every((c) => c.dataset.depthOf.startsWith('c1 '))`))
   ok('chat.start.1 an answer starts whole, what it did starts short', Object.keys(start).length === 11 && Object.values(start).filter((d) => d === 'line').length === 4 && start.two === 'short' && start.run === 'short' && Object.values(start).filter((d) => d === 'full').length === 2 && start.item_1 === 'line', say(start))
   const orders = await run(`return all('.zv-order').map((c) => ({ text: c.innerText, wide: Math.round(c.querySelector('.zd__line > div').getBoundingClientRect().width), tall: Math.round(c.getBoundingClientRect().height) }))`)
   ok('chat.order.1 an order from the room can be read in its one line, and so can that it did not arrive', orders.length === 2 && orders.every((o) => o.text.includes('The room gave it this to build') && o.wide > 150 && o.tall < 90) && orders[1].text.includes('It had stopped'), say(orders))
@@ -45,7 +46,7 @@ app.whenReady().then(async () => {
   const two = await run(`return $('[data-depth-of="two"]').innerText`)
   ok('chat.change.1 two edits of one call are told apart, and each shows what it replaced', ['csv.ts', '+2', '−2', 'Further on'].every((w) => two.includes(w)) && /-\s*b/.test(two) && /\+\s*Y/.test(two), say(two))
   await run(`await mark('bad', 'line')`)
-  const bad = await run(`const c = $('[data-depth-of="bad"]'); return { text: c.innerText, state: c.dataset.state }`)
+  const bad = await run(`const c = $('[data-depth-of="c1 bad"]'); return { text: c.innerText, state: c.dataset.state }`)
   ok('chat.change.2 a change that was not made says why, in its one line', bad.text.includes('was not found') && !bad.text.includes('+1') && bad.state === 'error', say(bad))
   const wide = await run(`const r = $('[data-depth-of="wide"]'), rows = r.querySelector('.zd-rows'), c = r.querySelector('.zd-rows code'); const short = { rest: c.textContent.slice(-20), goesOn: c.getBoundingClientRect().height > 40, still: rows.scrollWidth <= rows.clientWidth }; await mark('wide', 'full'); const l = r.querySelector('.zd-lines'), o = l.querySelector('.zd-out'); l.scrollLeft = 1e6; await sleep(80); const t = document.createRange(); t.selectNodeContents(o); return { ...short, end: Math.round(t.getBoundingClientRect().right), edge: Math.round(l.getBoundingClientRect().right), whole: o.textContent.endsWith('THE END"}') }`)
   ok('chat.wide.1 a very long line goes on under itself, says how much more of it there is, and its end can be reached in the full form', wide.rest.endsWith('more letters') && wide.goesOn && wide.still && wide.whole && wide.end <= wide.edge + 1, say(wide))
