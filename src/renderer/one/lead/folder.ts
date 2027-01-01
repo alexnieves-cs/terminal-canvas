@@ -4,7 +4,7 @@ import { insideDirectory } from '@shared/work-scope'
 type Copy = Pick<WorktreeListRow, 'path' | 'root'>
 
 /** An agent's own copy is not a repository to start in: work begun there would be built on a branch nobody has accepted. */
-function repositoryOf(dir: string, copies: readonly Copy[]): string {
+export function repositoryOf(dir: string, copies: readonly Copy[]): string {
   let at = dir
   // A copy may have been made from another copy. Never more steps than there are copies, however the list is broken.
   for (let n = 0; n < copies.length; n += 1) {

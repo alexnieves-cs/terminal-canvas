@@ -61,9 +61,9 @@ function Lead({ engine, place, go }: PartProps): JSX.Element | null {
   const roomId = place.level === 'floor' ? undefined : place.roomId
   const room = rooms?.find((r) => r.id === roomId)
   const known = room === undefined ? undefined : state.folders[room.id] ?? folderOf(room, teammates)
-  const guess = useLikelyFolder(engine, place.level !== 'screen' && known === undefined && chosen === undefined && state.folder === undefined)
+  const guess = useLikelyFolder(engine, place.level !== 'screen' && known === undefined && chosen === undefined, state.folder)
   // A room that cannot say where it works is asked about: the folder of another one is not an answer.
-  const folder = known ?? chosen ?? (room === undefined ? state.folder ?? guess : undefined)
+  const folder = known ?? chosen ?? (room === undefined ? guess ?? state.folder : undefined)
   const roomsNow = rooms ?? []
   const now = nowLine(state, roomsNow, roomId, Date.now(), (id) => teammates.find((t) => `t:${t.id}` === id)?.name || 'an agent')
   const [, redraw] = useState(0)
