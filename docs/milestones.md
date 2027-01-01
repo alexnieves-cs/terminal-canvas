@@ -712,6 +712,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1407 | The app opens to your rooms. [Log](build-log/m1407-on-for-everybody.md). | ✅ done |
 | M1408 | Your rooms go on while the canvas is in front. [Log](build-log/m1408-rooms-behind-the-canvas.md). | ✅ done |
 | M1409 | A new agent never takes a name, or a folder, that an older one left behind. [Log](build-log/m1409-names-that-are-taken.md). | ✅ done |
+| M1410 | What was added just before a switch of workspace is kept, and a scroll that leans goes on. [Log](build-log/m1410-just-before-you-go.md). | ✅ done |
 | M1490 | A room you press while the floor still coasts is opened, and stays open. [Log](build-log/m1490-a-scroll-that-coasts-on.md). | ✅ done |
 | M1491 | How long a room takes to be drawn for the first time, and why it stays as it is. [Log](build-log/m1491-a-rooms-first-drawing.md). | ✅ done |
 

@@ -106,6 +106,7 @@ Ships as: 7.0.0.
 
 - **M1491** How long a room takes to be drawn for the first time, and why it stays as it is. ([log](build-log/m1491-a-rooms-first-drawing.md))
 - **M1490** A room you press while the floor still coasts is opened, and stays open. ([log](build-log/m1490-a-scroll-that-coasts-on.md))
+- **M1410** What was added just before a switch of workspace is kept, and a scroll that leans goes on. ([log](build-log/m1410-just-before-you-go.md))
 - **M1409** A new agent never takes a name, or a folder, that an older one left behind. ([log](build-log/m1409-names-that-are-taken.md))
 - **M1408** Your rooms go on while the canvas is in front. ([log](build-log/m1408-rooms-behind-the-canvas.md))
 - **M1407** The app opens to your rooms. ([log](build-log/m1407-on-for-everybody.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1403** A notification about a terminal you keep in a room opens it there. ([log](build-log/m1403-show-yours.md))
 - **M1402** One control sets how much you see of what an agent did, and its room remembers it. ([log](build-log/m1402-depth-everywhere.md))
 - **M1401** The places that shorten a text take the keys out of it first. ([log](build-log/m1401-scrub-first.md))
-- **M1400** The scrubber can be told that a text was cut, so half a key is not shown. ([log](build-log/m1400-cut-keys.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
