@@ -4,6 +4,8 @@ import { approvalAction } from '@renderer/chat/chat-model'
 import { getChat } from '@renderer/chat/chat-store'
 import { handoverState, roomPaused, type WaitingItem } from '@shared/rooms'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
+import { Markdown } from '@renderer/chat/Markdown'
+import { Depth } from '../depth'
 import { Waits } from '../agents/Waits'
 import { takesWork, whoGoesOn, whoHad } from '@shared/lead'
 import { answerAsk, drop, giveTo, sendBack, unblock, unblockable } from './acts'
@@ -23,6 +25,18 @@ export function Between(props: Props): JSX.Element {
   const all = useRef<HTMLElement>(null), inside = useRef(false)
   // It follows the newest line, unless you have gone up to read an older one.
   useLayoutEffect(() => { const el = feed.current; if (el !== null && low.current) el.scrollTop = el.scrollHeight }, [lines, waiting.length])
+  // Opened, what somebody said can push the newest line out of sight. That is reading too: it lets go of the newest.
+  useLayoutEffect(() => {
+    const el = feed.current
+    if (el === null) return undefined
+    const grew = new ResizeObserver(() => {
+      if (!low.current) return
+      if (el.querySelector('[data-moving], [data-depth="full"]') === null) el.scrollTop = el.scrollHeight
+      else low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    })
+    for (const x of [el, el.firstElementChild]) if (x !== null) grew.observe(x)
+    return () => grew.disconnect()
+  }, [lines.length === 0])
   // The button you pressed goes with what it answered. Focus then goes to the next card, never to a button in it:
   // Enter held down on one answer would give the next one too, unread.
   useLayoutEffect(() => {
@@ -42,21 +56,26 @@ export function Between(props: Props): JSX.Element {
       {waiting.length > 0 && <div className="room__brought">{waiting.map((w) => <div key={keyOf(w)} tabIndex={-1} role="group" aria-label="This waits for you" data-proof-of={'itemId' in w && handoverState(room.handovers.find((h) => h.itemId === w.itemId)).stage === 'deciding' ? w.itemId : undefined}><Brought {...props} w={w} /></div>)}</div>}
       <h2>Between the agents</h2>
       <div className="room__feed" ref={feed} tabIndex={0} role="log" aria-label="Between the agents" onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
-        {lines.length === 0 ? <p className="room__quiet">Nothing has been handed over yet.</p> : <ol>{lines.map((l) => <Said key={l.key} l={l} name={name} />)}</ol>}
+        {lines.length === 0 ? <p className="room__quiet">Nothing has been handed over yet.</p> : <ol>{lines.map((l) => <Said key={l.key} id={`${room.id}/${l.key}`} l={l} name={name} />)}</ol>}
       </div>
     </section>
   )
 }
 
-function Said({ l, name }: { l: Line; name: InRoom['name'] }): JSX.Element {
+function Said({ id, l, name }: { id: string; l: Line; name: InRoom['name'] }): JSX.Element {
   const who = (s: Line['from']): string => (s === 'you' ? 'You' : name(s))
   return (
     <li>
       {l.from === 'you' ? <span className="room__you" aria-hidden="true" /> : <AgentShape id={l.from} name={name(l.from)} mark="idle" size={26} />}
-      <div><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p><p>{l.text}</p>{l.breaks && <small>Breaks a rule you made</small>}</div>
+      <div data-more={l.whole === undefined ? undefined : ''}><p><b>{who(l.from)}</b>{l.to !== undefined && <> to <b>{l.to === 'you' ? 'you' : name(l.to)}</b></>}</p>{l.whole === undefined ? <p>{l.text}</p> : <Depth id={id} name={`What ${who(l.from)} said`} title={false} line={<p>{l.text}</p>} full={() => <Whole all={l.whole ?? []} />} />}{l.breaks && <small>Breaks a rule you made</small>}</div>
     </li>
   )
 }
+
+/** All of what somebody said, or everything they found, in their words. */
+const Whole = ({ all }: { all: readonly string[] }): JSX.Element => (
+  <div className="zd-words">{all.length === 1 ? <Markdown text={all[0] ?? ''} /> : <ol className="room__found">{all.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ol>}</div>
+)
 
 function Brought(props: Props & { w: WaitingItem }): JSX.Element | null {
   const { engine, room, name, title, act, busy, go, onHand, w } = props

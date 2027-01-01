@@ -78,8 +78,15 @@ const wordsIn = (b: string): number => bare(b).split(' ').filter((w) => w !== ''
 const headWords = (h: string): string => bare(h.replace(/\n[=-]+\s*$/, ''))
 /** The first thing it says, in whole sentences. "Done." alone says nothing yet, so what follows goes with it. */
 function firstWords(blocks: readonly string[]): string {
+  const i = blocks.findIndex(speaks), head = blocks.slice(0, Math.max(0, i)).reverse().find(isHead)
+  // "Not done" over "The login." is half of what was said. "Result" is not.
+  return head === undefined || NAMES_NOTHING.test(headWords(head)) ? wordsFrom(blocks) : `${headWords(head).replace(/[:.]$/, '')}: ${wordsFrom(blocks.slice(i))}`
+}
+const NAMES_NOTHING = /^(?:(?:the )?(?:results?|summary|overview|answer|outcome)|tl;?dr|what (?:i|we) (?:did|changed))[:.]?$/i
+const speaks = (b: string): boolean => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''
+function wordsFrom(blocks: readonly string[]): string {
   if (blocks.length === 0) return ''
-  const i = blocks.findIndex((b) => !isCode(b) && !isHead(b) && !isMute(b) && said(b) !== ''), b = i === -1 ? undefined : said(blocks[i] ?? '')
+  const i = blocks.findIndex(speaks), b = i === -1 ? undefined : said(blocks[i] ?? '')
   if (b === undefined) { const h = blocks.find(isHead), n = blocks.filter(isCode).reduce((sum, c) => sum + codeLines(c), 0); const t = blocks.find((x) => rowsIn(x) > 0); return h !== undefined ? headWords(h) : t !== undefined ? `A table of ${some(rowsIn(t), 'row')}` : n > 0 ? some(n, 'line of code', 'lines of code') : bare(blocks.join(' ')) }
   if (ITEM.test(b)) { const all = items(b); return all.length > 1 ? `${all[0]} And ${all.length - 1} more.`.replace(/([^.!?:;,]) And/, '$1. And') : all[0] ?? bare(b) }
   const text = bare(b)
@@ -95,8 +102,7 @@ function firstWords(blocks: readonly string[]): string {
   if (line.length < 24 && parts.length === 0 && !/:$/.test(line)) {
     const rest = blocks.slice(i + 1), at = rest.findIndex((x) => !isCode(x) && !isMute(x) && (isHead(x) || said(x) !== '')), head = rest[at]
     if (head !== undefined) {
-      const after = isHead(head) ? rest.slice(at + 1).some((x) => !isCode(x) && !isHead(x) && !isMute(x) && said(x) !== '') ? `${headWords(head)}: ${firstWords(rest.slice(at + 1))}` : headWords(head) : firstWords(rest.slice(at))
-      return `${line}${/[.!?]["”’)]?$/.test(line) ? '' : '.'} ${after}`
+      return `${line}${/[.!?]["”’)]?$/.test(line) ? '' : '.'} ${firstWords(rest.slice(at))}`
     }
   }
   return line
@@ -124,6 +130,8 @@ export function wordForms(text: string): WordForms {
 
 /* ── A command that ran ──────────────────────────────────────────────────── */
 
+/** `waits`: for the person's yes. */
+export type RunState = 'running' | 'done' | 'error' | 'no result' | 'waits'
 export interface Stretch { from: number; lines: string[] }
 export interface RunForms { /** Its own words, or how much it printed. */ line: string; /** They are its own words. */ quoted: boolean; lines: string[]; short: Stretch[]; more: string }
 
@@ -142,18 +150,18 @@ const TROUBLE = /\b(?:\w*error|fatal|panic|\w*exception|cannot|could not|not fou
 /** A line that begins as one: it is taken before one that has a word like it somewhere. */
 const PLAIN = /^\s*(?:(?:uncaught )?[\w.]*(?:error|exception|fatal|panic)\b[^:]{0,40}:|✗|✖|×|(?:--- )?FAIL\b|not ok\b)/i
 /** The name of a test that passed is often the name of a trouble. */
-const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed\b|\.\.\. ok$|^\s*=== /
+const FINE = /^\s*(?:✓|√|✔|ok\b|PASS\b|--- PASS)|\bPASSED\b|^\W*(?:[Aa]ll|ALL)\b.*\bpassed(?:\W*$| in \d)|\.\.\. ok$|^\s*=== /
 /** Its command ended well all the same: it was piped, or another came after it. Only what no tool prints when all is well. */
-const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0\s*$)|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
+const BROKE = /^\s*(?:(?:--- )?FAIL(?:ED)?\b(?!\W*0\s*(?:$|[,;|)]))|not ok\b(?!.*# (?:TODO|SKIP)))|\berror TS\d+:/
 /** And "0 errors" is none. */
 const NONE = /\b(?:0|no) (?:errors?|failed|failures?|failing)\b/gi
 
 const AROUND = 2, TAIL = 6, WHOLE = 8
-export function runForms(output: string, state: 'running' | 'done' | 'error' | 'no result'): RunForms {
+export function runForms(output: string, state: RunState): RunForms {
   const lines = output.replace(ANSI, '').replace(/\r\n/g, '\n').split('\n').map((l) => l.slice(l.lastIndexOf('\r', l.length - 2) + 1).trimEnd())
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
   const n = lines.length
-  if (n === 0) return { line: state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nothing came back' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
+  if (n === 0) return { line: state === 'waits' ? 'It has not run' : state === 'running' ? 'Nothing printed yet' : state === 'no result' ? 'Nothing came back' : 'It printed nothing', quoted: false, lines, short: [], more: '' }
   const results = lines.flatMap((l, i) => (RESULT.some((r) => r.test(l.trim())) ? [i] : []))
   // Its tests passed and it failed all the same: what passed is not the news.
   const bad = results.filter((i) => isBad(lines[i] ?? '')).pop(), broke = state === 'error' ? -1 : lines.findIndex((l) => BROKE.test(l))

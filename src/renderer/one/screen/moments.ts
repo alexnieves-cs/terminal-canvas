@@ -1,5 +1,6 @@
 import type { ChatRow } from '@renderer/chat/chat-model'
 import { orderIn, reportOf } from '../room/words'
+import type { PendingPermission } from '@shared/agent-session'
 import { toolArgument, toolState, toolVerb } from '@renderer/chat/chat-model'
 
 /**
@@ -8,7 +9,8 @@ import { toolArgument, toolState, toolVerb } from '@renderer/chat/chat-model'
  * tool calls. Pure, over the rows the chat panel already makes, so the two can
  * never disagree about what was said. `verify-one-screen.cjs`.
  */
-export type MomentState = 'running' | 'done' | 'error' | 'no result'
+/** `waits`: it asked for a yes and has not had one, so nothing was run or changed. */
+export type MomentState = 'running' | 'done' | 'error' | 'no result' | 'waits'
 export type Moment =
   | { kind: 'said'; id: string; text: string; live: boolean; verdict?: string }
   /** What the room's runner told it: long, the same every time, and nothing a person wrote. */
@@ -57,8 +59,8 @@ function changeOf(input: Record<string, unknown>): { lines: DiffLine[]; cuts?: n
 
 const FILE_ARG = ['file_path', 'path', 'notebook_path'] as const
 
-export function moments(rows: readonly ChatRow[]): Moment[] {
-  const out: Moment[] = []
+export function moments(rows: readonly ChatRow[], asks: readonly PendingPermission[] = []): Moment[] {
+  const out: Moment[] = [], waits = askedFor(rows, asks)
   for (const row of rows) {
     if (row.kind === 'text') { const said = reportOf(row.text, row.live); if (said.text.trim() !== '' || said.verdict !== undefined) out.push({ kind: 'said', id: row.id, live: row.live, ...said }) }
     else if (row.kind === 'user') {
@@ -68,7 +70,7 @@ export function moments(rows: readonly ChatRow[]): Moment[] {
     // Only while it happens: what it thought is in the chat, and is not something it did.
     else if (row.kind === 'thinking') { if (row.live) out.push({ kind: 'thinking', id: row.id }) }
     else if (row.kind === 'tool') {
-      const state = toolState(row)
+      const state = waits.has(row) ? 'waits' : toolState(row)
       const verb = toolVerb(row.name)
       const command = text(row.input.command)
       if (verb === 'Run' && command !== undefined) out.push({ kind: 'ran', id: row.id, command, output: row.result?.content.trimEnd() ?? '', state })
@@ -84,21 +86,36 @@ export function moments(rows: readonly ChatRow[]): Moment[] {
   return out
 }
 
+/** The calls a yes is asked for. Not every program says which call it means: then it is the last open one that is the same. */
+function askedFor(rows: readonly ChatRow[], asks: readonly PendingPermission[]): ReadonlySet<ChatRow> {
+  const found = new Set<ChatRow>()
+  for (const a of asks) {
+    const input = JSON.stringify(a.input)
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const r = rows[i]
+      if (r?.kind !== 'tool' || r.result !== undefined || found.has(r) || !(a.toolUseId !== undefined ? r.id === a.toolUseId : r.name === a.toolName && JSON.stringify(r.input) === input)) continue
+      found.add(r)
+      break
+    }
+  }
+  return found
+}
+
 const oneLine = (s: string): string => s.split('\n').map((l) => l.replace(/^[#>*\s-]+/, '').trim()).find((l) => l !== '') ?? ''
 export const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1) || path
 
-/** The one line under an agent's name: the last thing that happened. */
+/** The one line under an agent's name: what it waits for, or else the last thing that happened. */
 export function lineOf(list: readonly Moment[]): string {
-  const m = list[list.length - 1]
+  const m = list.find((x) => 'state' in x && x.state === 'waits') ?? list[list.length - 1]
   if (m === undefined) return ''
-  const now = 'state' in m && m.state === 'running'
+  const now = 'state' in m && m.state === 'running', asks = 'state' in m && m.state === 'waits'
   switch (m.kind) {
     case 'said': return m.verdict ?? oneLine(m.text)
     case 'told': return m.undelivered === undefined ? m.what : 'The room could not reach it'
     case 'you': return m.undelivered === undefined ? `You: ${oneLine(m.text)}` : 'Your message did not reach it'
     case 'thinking': return 'Thinking'
-    case 'ran': return `${now ? 'Running' : m.state === 'error' ? 'Failed' : 'Ran'} ${oneLine(m.command)}`
-    case 'changed': return `${now ? 'Changing' : m.state === 'error' ? 'Could not change' : 'Changed'} ${fileName(m.file) || 'a file'}`
-    case 'did': return `${m.verb} ${m.what}`.trim()
+    case 'ran': return `${asks ? 'Wants to run' : now ? 'Running' : m.state === 'error' ? 'Failed' : 'Ran'} ${oneLine(m.command)}`
+    case 'changed': return `${asks ? 'Wants to change' : now ? 'Changing' : m.state === 'error' ? 'Could not change' : 'Changed'} ${fileName(m.file) || 'a file'}`
+    case 'did': return `${!asks ? m.verb : m.verb === 'Read' || m.verb === 'Search' ? `Wants to ${m.verb.toLowerCase()}` : `Wants to use ${m.verb}:`} ${m.what}`.trim()
   }
 }

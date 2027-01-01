@@ -98,7 +98,7 @@ export function useScreenAgent(engine: OneEngine, panelId: string, pace: number 
   const state = useAgentState(panelId)
   const rooms = useRooms(engine.rooms)
   const kind = panel === undefined ? 'none' : isChatPanel(panel) ? 'chat' : isTerminalPanel(panel) ? 'terminal' : 'none'
-  const list = useMemo(() => (kind === 'chat' ? moments(chatRows(recent ? chat.turns.slice(-RECENT_TURNS) : chat.turns, chat.live)) : []), [kind, chat.turns, chat.live, recent])
+  const list = useMemo(() => (kind === 'chat' ? moments(chatRows(recent ? chat.turns.slice(-RECENT_TURNS) : chat.turns, chat.live), chat.snapshot?.pending) : []), [kind, chat.turns, chat.live, chat.snapshot?.pending, recent])
   const { id, teammate } = whose(panelId, panel !== undefined && isChatPanel(panel) ? panel.chat.teammateId : undefined, engine.teammates ?? [])
   const shown = kind === 'chat'
     ? panelState({ kind: 'chat', status: undefined, dormant: false, chat: chatStateInput(chat.snapshot, chatHasRun(chat)) }, undefined)

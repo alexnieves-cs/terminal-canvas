@@ -1,5 +1,6 @@
 import { toolArgument, toolVerb } from '@renderer/chat/chat-model'
 import type { ChatState } from '@renderer/chat/chat-store'
+import { reportOf } from './words'
 import { handoverOpen, handoverState, standingEvents, type AgentId, type HandoverEvent, type HandoverStage, type Room, type WaitingItem } from '@shared/rooms'
 
 /**
@@ -10,7 +11,7 @@ import { handoverOpen, handoverState, standingEvents, type AgentId, type Handove
  */
 
 export type Speaker = AgentId | 'you'
-export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string; /** The app read this off the rules it gave: an agent that only writes the sentence does not get it. */ breaks?: true }
+export interface Line { key: string; at: number; itemId: string; from: Speaker; to?: Speaker; text: string; /** In Markdown, all that was said, where `text` is only part of it. One for each thing that was found. */ whole?: readonly string[]; /** The app read this off the rules it gave: an agent that only writes the sentence does not get it. */ breaks?: true }
 
 const LINE_MAX = 220
 
@@ -26,6 +27,12 @@ export function plainly(text: string, max = LINE_MAX): string {
   return end > max / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ') === -1 ? max : cut.lastIndexOf(' '))}…`
 }
 
+/** All of it, where the line leaves something out. What the machine reads is not something it said. */
+function wholeOf(said: readonly string[]): readonly string[] | undefined {
+  const all = said.map((s) => reportOf(s, false).text.trim()).filter((s) => s !== '')
+  return all.length > 1 || all.some((s) => s.includes('```') || plainly(s, Infinity) !== plainly(s)) ? all : undefined
+}
+
 /** Who had it before each step, so that "Bram to Ada" is who really got it. */
 function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
   const out: Line[] = []
@@ -34,13 +41,13 @@ function linesOf(itemId: string, events: readonly HandoverEvent[]): Line[] {
     const key = `${itemId}/${i}`
     const next = events.slice(i + 1).find((x) => x.kind === 'assigned')
     const to = next?.kind === 'assigned' ? next.agent : undefined
-    const line = (from: Speaker, text: string, whom?: Speaker): void => { out.push({ key, at: e.at, itemId, from, text, ...((e.kind === 'found' || e.kind === 'read') && e.rules?.some((r) => !r.kept) ? { breaks: true as const } : {}), ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
+    const line = (from: Speaker, text: string, whom?: Speaker, said: readonly string[] = []): void => { const whole = wholeOf(said); out.push({ key, at: e.at, itemId, from, text, ...(whole === undefined ? {} : { whole }), ...((e.kind === 'found' || e.kind === 'read') && e.rules?.some((r) => !r.kept) ? { breaks: true as const } : {}), ...(whom === undefined || whom === from ? {} : { to: whom }) }) }
     switch (e.kind) {
-      case 'built': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'I built it. Try to break it.', to); break
-      case 'fixed': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'Fixed. Try again.', to); break
-      case 'found': line(e.agent, plainly(e.findings[0] ?? '') + (e.findings.length > 1 ? ` And ${e.findings.length - 1} more.` : ''), to ?? builder); break
+      case 'built': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'I built it. Try to break it.', to, [e.said ?? '']); break
+      case 'fixed': builder = e.agent; line(e.agent, plainly(e.said ?? '') || 'Fixed. Try again.', to, [e.said ?? '']); break
+      case 'found': line(e.agent, plainly(e.findings[0] ?? '') + (e.findings.length > 1 ? ` And ${e.findings.length - 1} more.` : ''), to ?? builder, e.findings); break
       case 'held': line(e.agent, 'I could not break it, and its checks pass. Read it cold: I will not say how it works.', to); break
-      case 'read': line(e.agent, e.clean ? 'I read it cold and would keep it.' : plainly(e.said), e.clean ? 'you' : to ?? builder); break
+      case 'read': line(e.agent, e.clean ? 'I read it cold and would keep it.' : plainly(e.said), e.clean ? 'you' : to ?? builder, e.clean ? [] : [e.said]); break
       case 'sent-back': line('you', e.words, to ?? builder); break
       case 'changed': if (e.by === 'you') line('you', 'You changed it yourself, so it is checked again.'); else if (e.agent !== undefined) line(e.agent, 'I changed the work, so it is checked again.'); break
       case 'updated': if (builder !== undefined) line(builder, e.conflicts.length === 0 ? `${e.from} moved on, so my work now has it too and is checked again.` : `${e.from} changed ${e.conflicts.length === 1 ? 'a file' : `${e.conflicts.length} files`} I changed too, and the two do not fit together, so that is settled first.`, e.conflicts.length === 0 ? to : undefined); break

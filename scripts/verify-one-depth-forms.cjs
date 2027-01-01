@@ -7,7 +7,7 @@ const { join, resolve } = require('node:path')
 const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const out = join(ROOT, 'out/verify/one-depth-forms.cjs')
-buildSync({ stdin: { resolveDir: ROOT, loader: 'ts', contents: ['src/renderer/one/depth/forms.ts', 'src/renderer/one/depth/change.ts'].map((f) => `export * from './${f.replace('.ts', '')}'`).join('\n') }, outfile: out, bundle: true, platform: 'node', format: 'cjs' })
+buildSync({ stdin: { resolveDir: ROOT, loader: 'ts', contents: ['src/renderer/one/depth/forms.ts', 'src/renderer/one/depth/change.ts', 'src/renderer/one/screen/moments.ts'].map((f) => `export * from './${f.replace('.ts', '')}'`).join('\n') }, outfile: out, bundle: true, platform: 'node', format: 'cjs', alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') } })
 const F = require(out)
 const say = (x) => JSON.stringify(x)
 const same = (a, b) => say(a) === say(b)
@@ -29,7 +29,8 @@ table('forms.words.1', 'the line is the first thing it says, in whole sentences 
   ['- Fixed the login\n  on everything except Safari\n- Tests pass', 'Fixed the login on everything except Safari. And 1 more.'], ['- Works on:\n  - Mac only\n  - new ones\n- b', 'Works on: Mac only, new ones. And 1 more.'], ['- [ ] The login\n- [x] b', 'To do: The login. And 1 more.'], ['---', '---'],
   ['| Test | Result |\n|---|---|\n| a | b |', 'A table of 1 row'], ['| T | R |\n|---|---|\n| a | b |\nBut the login still fails.', 'But the login still fails.'], ['Here is how it went\n| T | R |\n|---|---|\n| a | b |', 'Here is how it went'],
   ['1. Fixed it\n\n   But only on Mac\n2. b', 'Fixed it But only on Mac. And 1 more.'], ['<!-- x -->\nIt holds up well.', 'It holds up well.'], ['<!-- x -->\n\n| a | b |\n|---|---|\n| a | b |\n\nAll of them hold up well.', 'All of them hold up well.'], ['', ''], ['```\na\nb', '2 lines of code'],
-  ['```\na\nb\n```', '2 lines of code'], ['# Only a heading', 'Only a heading']
+  ['```\na\nb\n```', '2 lines of code'], ['# Only a heading', 'Only a heading'],
+  ['## Not done\nThe login.', 'Not done: The login.'], ['# The export\n\n## Still broken:\n\nTwo clicks write two files.', 'Still broken: Two clicks write two files.'], ['## Summary\n\nIt works.', 'It works.'], ['## Not done\n- Safari\n- Edge', 'Not done: Safari. And 1 more.']
 ], (t) => F.wordForms(t).line)
 const LONG = Array.from({ length: 9 }, (_, i) => `Paragraph ${i} says one thing about the work and then another thing about it, in about twenty words or so.`).join('\n\n') + '\n\n```\nx\ny\nz\n```'
 const w = F.wordForms(LONG), count = (list) => list.join(' ').split(/\s+/).filter(Boolean).length
@@ -69,11 +70,13 @@ table('forms.run.7', 'and of one that went on after a failure, the failure', [[[
 const stack = Array.from({ length: 12 }, (_, i) => `    at f${i} (x.js:3)`), sixty = Array.from({ length: 60 }, (_, i) => `step ${i}`)
 const shows = (r, l) => r.short.some((x) => x.lines.includes(l))
 const passedTo = run([...sixty, 'TypeError: Invalid argument passed to render()', ...stack, 'Node.js v22.1.0'], 'error')
+const allTo = run([...sixty, 'TypeError: All arguments passed to merge must be objects', ...stack], 'error'), bareAll = run(['All arguments passed to merge must be objects'], 'error')
+ok('forms.run.10 nor is a line that begins with "all" and has "passed" in it taken for a good end', allTo.line.startsWith('TypeError: All') && bareAll.line.startsWith('All arguments') && run(['All 12 tests passed in 3s'], 'error').line === 'Printed 1 line', say([allTo.line, bareAll.line]))
 ok('forms.run.8 an error that has the word "passed" in it is still the error, at one line and short', passedTo.line === 'TypeError: Invalid argument passed to render()' && shows(passedTo, passedTo.line), passedTo.line)
 table('forms.run.9', 'a command that ended well after a failure tells the failure', [
   [['1 test failed', '12 tests passed'], '1 test failed'], [['Tests  122 passed (122)', 'Errors  1 error'], 'Errors  1 error'], [['5 passed', '3 errors', 'bye'], '3 errors'],
   [['Tests 12 passed', ...sixty, 'src/a.ts(3,1): error TS2322: no', ...sixty], 'src/a.ts(3,1): error TS2322: no'], [[...sixty, '--- FAIL: TestX (0.00s)', ...sixty], '--- FAIL: TestX (0.00s)'],
-  [['not ok 3 - later # TODO', '12 passed'], '12 passed'], [['0 errors', 'Tests  3 passed (3)'], 'Tests  3 passed (3)'], [['PASS 12', 'FAIL 0', '12 passed'], '12 passed'], [['FAILED: 0', '12 passed'], '12 passed']], (l) => run(l).line)
+  [['not ok 3 - later # TODO', '12 passed'], '12 passed'], [['0 errors', 'Tests  3 passed (3)'], 'Tests  3 passed (3)'], [['PASS 12', 'FAIL 0', '12 passed'], '12 passed'], [['FAILED: 0', '12 passed'], '12 passed'], [['FAILED: 0, PASSED: 12'], 'FAILED: 0, PASSED: 12'], [[...sixty, 'FAILED: 0, PASSED: 12', '12 passed'], '12 passed'], [[...sixty, 'FAILED: 3, PASSED: 12', '12 passed'], 'FAILED: 3, PASSED: 12']], (l) => run(l).line)
 const mixed = run([...many, '5 passed', 'FAIL b.test.ts', '2 failed', '9 passed', ...many])
 ok('forms.run.3 of several results, one that failed is told before one that passed', mixed.line === '2 failed', mixed.line)
 const adds = [run([...many, 'Error: x', ...many, ...many], 'error'), run(many), run(many.slice(0, 8)), run([...many, '2 failed', ...many], 'error')]
@@ -153,6 +156,14 @@ ok('forms.plan.1 how far it is and what needs you, first; the rest is counted by
 table('forms.plan.2', 'the plain cases', [[[], 'Nothing is planned'], [[step('a', 'done'), step('b', 'done')], 'All 2 done'], [[step('a', 'done')], 'Done'], [[step('a', 'waiting'), step('b', 'waiting')], '0 of 2 done. 2 wait for you'], [[step('a', 'dropped')], 'All of it was dropped']], (s) => F.planForms(s).line)
 const waits = F.planForms(Array.from({ length: 7 }, (_, i) => step(`n${i}`, 'waiting')))
 ok('forms.plan.3 nothing that waits for you is ever left out', waits.short.length === 7 && waits.more === '', say(waits.more))
+
+// ── What waits for a yes ──
+const call = (id, name, input, result) => ({ kind: 'tool', id, name, input, live: false, ...(result === undefined ? {} : { result: { content: result, isError: false } }) })
+const open = [call('1', 'Bash', { command: 'git log' }, 'x'), call('2', 'Bash', { command: 'git log' }), call('3', 'Edit', { file_path: '/a/b.ts' }), call('4', 'Read', { file_path: 'c.md' })]
+const told = (...asks) => { const m = F.moments(open, asks.map((a) => ({ requestId: 'r', toolName: '', input: {}, ...a }))); return [m.map((x) => x.state).join(), F.lineOf(m)] }
+ok('forms.asks.1 what waits for a yes was not done, and its line is told before what came last', same(
+  [told(), told({ toolUseId: '3' }), told({ toolName: 'Bash', input: { command: 'git log' } }), told({ toolUseId: '4' }), told({ toolUseId: '1' })],
+  [['done,no result,no result,no result', 'Read c.md'], ['done,no result,waits,no result', 'Wants to change b.ts'], ['done,waits,no result,no result', 'Wants to run git log'], ['done,no result,no result,waits', 'Wants to read c.md'], ['done,no result,no result,no result', 'Read c.md']]), say(told({ toolUseId: '4' })))
 
 const failed = results.filter((r) => !r.pass).length
 console.log(`\n${results.length - failed}/${results.length} passed`)

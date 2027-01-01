@@ -2,6 +2,8 @@
 [data-eight] .zd-words :is(p, ul, ol, h3, h4, h5) { margin: 0 0 var(--z-2); font-size: inherit; color: var(--z-ink); }
 [data-eight] .zd-words { overflow-wrap: anywhere; }
 [data-eight] .zd-words pre { margin: 0 0 var(--z-2); overflow-x: auto; padding: var(--z-2) var(--z-3); border-radius: var(--z-r-s); background: var(--z-tone); font-family: var(--z-mono); font-size: var(--z-fs-small); }
+[data-eight] .zd-words .md__fence { margin: 0 0 var(--z-2); border: 0; background: none; }
+[data-eight] .zd-words .md__fence > pre { margin: 0; }
 [data-eight] .zd-plain { display: flow-root; }
 [data-eight] .zd-words--line p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

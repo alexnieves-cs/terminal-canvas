@@ -150,6 +150,9 @@ export function differs(text: string, twin: string): [number, number] | null {
   return same * 3 < Math.max(text.trim().length, twin.trim().length) || a >= text.length - b ? null : [a, text.length - b]
 }
 
+/** How far two lines are the same. Said of a pair that is too different for its part to be marked. */
+export function sameTo(text: string, twin: string): number { let a = 0; while (a < Math.min(text.length, twin.length) && text[a] === twin[a]) a += 1; return a }
+
 export interface ChangeForms { line: string; short: Row[]; more: string }
 const SHORT_ROWS = 12
 const NAMES = 3

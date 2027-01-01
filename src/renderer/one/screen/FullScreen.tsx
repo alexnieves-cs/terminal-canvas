@@ -144,7 +144,7 @@ export function FullScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
           ? <div className="zv-nothing"><p>{agent.name} is asleep.</p><Button look="main" onClick={() => engine.paletteActions.startPanel(panelId)}>Wake it</Button></div>
           : agent.kind === 'terminal' && shown && agent.session?.spawned === true
             ? <LentTerminal registry={registry} panelId={panelId} session={agent.session} />
-            : chat ? <div className="zv-beside"><Feed agent={agent} />{shown && yours && folder !== undefined && folder !== '' && <OwnTerminal registry={registry} panelId={panelId} cwd={folder} />}</div> : <Contents engine={engine} panelId={panelId} live={false} agent={agent} />}
+            : chat ? <div className="zv-beside"><Feed agent={agent} panelId={panelId} />{shown && yours && folder !== undefined && folder !== '' && <OwnTerminal registry={registry} panelId={panelId} cwd={folder} />}</div> : <Contents engine={engine} panelId={panelId} live={false} agent={agent} />}
       </div>
 
       {agent.kind === 'chat' && <Asks engine={engine} panelId={panelId} />}
@@ -206,7 +206,7 @@ function useNext(engine: PartProps['engine'], place: AtScreen['place']): string 
 const PAGE = 60
 
 /** Everything a chat agent did, newest at the bottom, staying there unless somebody scrolled up to read. */
-function Feed({ agent }: { agent: ScreenAgent }): JSX.Element {
+function Feed({ agent, panelId }: { agent: ScreenAgent; panelId: string }): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const inside = useRef<HTMLDivElement>(null)
   const low = useRef(true)
@@ -235,7 +235,7 @@ function Feed({ agent }: { agent: ScreenAgent }): JSX.Element {
       <div ref={inside}>
         {agent.moments.length === 0 && <Nothing>{agent.name} has not done anything yet.</Nothing>}
         {list.length < agent.moments.length && <Button look="quiet" onClick={earlier}>Show earlier</Button>}
-        {list.map((m) => <MomentView key={m.id} moment={m} room={Infinity} />)}
+        {list.map((m) => <MomentView key={m.id} of={panelId} moment={m} room={Infinity} />)}
       </div>
     </div>
   )
