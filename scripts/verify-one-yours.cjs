@@ -219,21 +219,27 @@ app.whenReady().then(async () => {
     await until(`document.activeElement.closest('[data-screen-of="odd"]')`, 'the keyboard on its tile')
     ok('yours.camera.1 flown to, it takes the keyboard, when it ends and starts again too, and on the way out the keyboard is on its tile', typed)
 
-    await open({ agents: '4' }); await sleep(500)
-    const box = `[...document.querySelectorAll('.room__screen, .yours__tiles > li, .yours__add')].map((x) => x.getBoundingClientRect())`
-    eq('yours.beside.1 beside four agents everything is in sight without scrolling, and yours is smaller than theirs', await js(`const t = document.querySelector('.room__team'), b = ${box}; return [t.scrollHeight <= t.clientHeight, b.length, b[4].width < b[0].width]`), [true, 7, true])
+    // Said to the page and not asked of the window: a Mac with a small screen makes the window smaller than it was told, in silence.
+    const size = (width, height) => wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    const beside = async () => js(`const t = document.querySelector('.room__team'), b = [...document.querySelectorAll('.room__screen, .yours__tiles > li, .yours__add')].map((x) => x.getBoundingClientRect()); return [t.scrollHeight <= t.clientHeight, t.scrollWidth <= t.clientWidth, b.length, b[4].width * b[4].height < b[0].width * b[0].height]`)
+    await size(1280, 820); await open({ agents: '4' }); await sleep(500)
+    eq('yours.beside.1 beside four agents everything is in sight without scrolling, and yours is smaller than theirs', await beside(), [true, true, 7, true])
     await shot('agents')
-    win.setContentSize(560, 820)
+    await size(1024, 680); await sleep(300)
+    eq('yours.beside.2 in a small window too', await beside(), [true, true, 7, true])
+    await size(560, 820)
     await sleep(300)
     const wide = await js(`const el = document.querySelector('.yours'); return [el.scrollWidth <= el.clientWidth, [...el.querySelectorAll('button')].every((b) => b.getBoundingClientRect().right <= innerWidth)]`)
     eq('yours.narrow.1 in a narrow window nothing sticks out, and the three parts of the room stand under each other', [...wide, await js(`const b = ['.room__side', '.room__team', '.room__talk'].map((q) => document.querySelector(q).getBoundingClientRect()); return b[1].top >= b[0].bottom && b[2].top >= b[1].bottom && document.querySelector('.yours').getBoundingClientRect().bottom <= b[2].top`)], [true, true, true])
     await js(`document.querySelector('.yours').scrollIntoView({ block: 'center' })`)
     await shot('narrow')
-    win.setContentSize(1280, 820)
+    await size(1280, 820)
 
+    // The page before may still be starting a shell. Once it is gone, whatever starts is this page's.
+    await win.loadURL('about:blank'); await sleep(400)
     const was = born.length
     await open({ unread: '1', theme: 'dark' }); await sleep(600)
-    eq('yours.unread.1 in a room nobody has looked over, one that was not running is not started', [born.length - was, await js(`return tiles()`)], [0, ['Logs']])
+    eq('yours.unread.1 in a room nobody has looked over, one that was not running is not started', [born.slice(was), await js(`return tiles()`)], [[], ['Logs']])
     await shot('unread-dark')
     await open({ theme: 'dark' })
     await js(`btn('Bring one in').click()`); await until(`document.querySelector('.yours-bring')`, 'the list')

@@ -24,7 +24,10 @@
   [data-eight] .room__team:has(.room__screens > li:nth-child(3)) .yours__tiles .yours-screen { display: none; }
   [data-eight] .room__team:has(.room__screens > li:nth-child(3)):has(.yours__tiles) .room__screens { --z-room-under: 190px; }
   [data-eight] .room__team:has(.room__screens > li:nth-child(3)) .yours__who { margin-top: 0; }
+  [data-eight] .room__team:has(.room__screens > li:nth-child(3)) .yours { gap: 0; }
 }
+/* Two beside each other in a narrow team too. */
+@container team (max-width: 520px) { [data-eight] .yours__tiles { gap: var(--z-2); } [data-eight] .yours__tiles > li { width: min(232px, (100% - var(--z-2)) / 2); } }
 
 [data-eight] .yours-full > .yours-screen { flex: 1; width: 100%; min-height: 0; border-radius: var(--z-r-xl); }
 @media (max-width: 560px) { [data-eight] .yours-full > .zv-hud { flex-wrap: wrap; } [data-eight] .yours-full > .zv-hud p { flex: 1 0 100%; } }
