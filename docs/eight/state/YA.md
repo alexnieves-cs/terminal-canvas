@@ -9,6 +9,7 @@
 - M1235: the lead chooses what each agent runs on as it joins (`src/shared/lead/staffed.ts`).
 - M1237: a goal never starts in an agent's own copy of the repository (`src/renderer/one/lead/folder.ts`).
 - M1236: the answer cards at three depths (YD's `<Depth>`).
+- M1238: a room's plan at three depths, the same way.
 
 **Next**
 - Nothing of this lane's own. What the other lanes ask for.
