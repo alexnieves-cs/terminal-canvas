@@ -106,6 +106,7 @@ Ships as: 7.0.0.
 
 - **M1491** How long a room takes to be drawn for the first time, and why it stays as it is. ([log](build-log/m1491-a-rooms-first-drawing.md))
 - **M1490** A room you press while the floor still coasts is opened, and stays open. ([log](build-log/m1490-a-scroll-that-coasts-on.md))
+- **M1408** Your rooms go on while the canvas is in front. ([log](build-log/m1408-rooms-behind-the-canvas.md))
 - **M1407** The app opens to your rooms. ([log](build-log/m1407-on-for-everybody.md))
 - **M1406** Three checks that failed on the Mac. ([log](build-log/m1406-mac-checks.md))
 - **M1405** A password sent as Basic, and a key with a saved cursor in it. ([log](build-log/m1405-basic.md))
@@ -115,6 +116,5 @@ Ships as: 7.0.0.
 - **M1401** The places that shorten a text take the keys out of it first. ([log](build-log/m1401-scrub-first.md))
 - **M1400** The scrubber can be told that a text was cut, so half a key is not shown. ([log](build-log/m1400-cut-keys.md))
 - **M1312** A key is found whatever stands against it. ([log](build-log/m1312-scrubber-edges.md))
-- **M1311** The phone's page, and pairing on the Mac. ([log](build-log/m1311-phone-page.md))
 
 Every milestone since the first is in [milestones.md](milestones.md); releases are on the [releases page](https://github.com/alexnieves-cs/terminal-canvas/releases).
