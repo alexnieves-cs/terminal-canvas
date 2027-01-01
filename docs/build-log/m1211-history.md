@@ -52,6 +52,8 @@ h.holes                        // where the record does not say how a file chang
 - Show what was changed in the merge that landed it: it ends on the work, and not on the merge.
 - Tell a lane of several commits that somebody moved main onto by hand from one that was squashed. The app's own landing is a merge.
 - Read a file kept with Git LFS, or another filter, as git would commit it: until it is committed it looks changed by hand.
+- Work that was not committed when main came in under it, in a file main changed too, shows one hole at the end and ends right. The app
+  commits before it takes main in, so this only comes from doing it by hand.
 - Say who changed a file by hand. It says that the record does not have it.
 
 Check: `verify-one-replay-history.cjs` makes real changes in real repositories and ends each on exactly what git has. Five thousand
