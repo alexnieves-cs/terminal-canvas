@@ -39,13 +39,13 @@ async function inTheApp(v) {
   ok('one-voice.told.2 it is answered in the panel, starts nothing and leaves the app where it was', await until(() => p.js(`document.querySelector('.quick__answer')?.innerText.length > 10`), 15000) && await shown('panel') && v.stored().length === 0 && await p.js(`document.querySelector('.quick textarea').value === ''`), await words(p))
 
   const asWork = await p.js(`window.quick.ask({ kind: 'say', text: 'Let members export their recipes', question: true })`)
-  ok('one-voice.told.6 work that was sent with Ask starts nothing, and says what to press', asWork.ok === false && asWork.work === true && /Press Start/.test(asWork.reason) && v.stored().length === 0 && await shown('panel'), say(asWork))
+  ok('one-voice.told.6 work that was sent with Ask starts nothing, and says what to press', asWork.ok === false && asWork.work === true && /Press Continue/.test(asWork.reason) && v.stored().length === 0 && await shown('panel'), say(asWork))
   // ── The app's page loads again with an answer on its way, which then never comes ──
-  await v.inApp(`(w) => { const c = w.webContents, send = c.send.bind(c); c.send = (ch, ...a) => { if (ch === 'quick:ask' && JSON.stringify(a).includes('"say"')) { c.send = send; return } send(ch, ...a) } }`)
-  const began = Date.now(), lost = p.js(`window.quick.ask({ kind: 'say', text: 'What is going on?', question: true })`)
+  await v.inApp(`(w) => { let left = 2; const c = w.webContents, send = c.send.bind(c); c.send = (ch, ...a) => { if (ch === 'quick:ask' && JSON.stringify(a).includes('"say"')) { left -= 1; if (left === 0) c.send = send; return } send(ch, ...a) } }`)
+  const began = Date.now(), lost = p.js(`Promise.all([window.quick.ask({ kind: 'say', text: 'What is going on?', question: true }), window.quick.ask({ kind: 'say', text: 'What is going on?' })])`)
   await sleep(300); await v.app.page.send('Page.reload')
   const gone = await Promise.race([lost, sleep(20000)])
-  ok('one-voice.gone.1 an app that loads again is not waited for, and it says to look before you ask again', gone?.ok === false && /Look there/.test(gone.reason) && Date.now() - began < 15000, say([gone, Date.now() - began]))
+  ok('one-voice.gone.1 an app that loads again is not waited for, and what may have gone through is looked at before it is tried again', gone?.[0].ok === false && /Try again/.test(gone[0].reason) && /may have gone through/.test(gone[1].reason) && Date.now() - began < 15000, say([gone, Date.now() - began]))
   await sleep(1500)
 
   await v.folder()
@@ -230,7 +230,14 @@ async function byItself() {
   const before = [await allow(), (await words()).includes('Scroll to the end')]
   await shot('panel-request-long')
   await js(`(() => { const e = document.querySelector('.quick__proof'); e.scrollTop = e.scrollHeight })()`); await sleep(200)
-  ok('one-voice.request.7 a long command is allowed only once its end was on the screen', say(before) === '[true,true]' && await allow() === false && !(await words()).includes('Scroll to the end'), say([before, await allow()]))
+  const scrolled = await allow()
+  ok('one-voice.request.7 a long command is allowed only once its end was on the screen', say(before) === '[true,true]' && scrolled === false && !(await words()).includes('Scroll to the end'), say([before, await allow()]))
+  await push('Close'); await sleep(100)
+  // Short enough for its box, with the box pushed under the edge of the window.
+  await answers({ look: lookOf(request, 'ks') }); await js(`document.querySelector('.quick__where').style.marginBottom = '640px'`)
+  await open(1); await until(async () => (await at()).includes('Allow once')); await sleep(200); const under = await allow()
+  await js(`document.querySelector('.quick__where').style.marginBottom = ''`)
+  ok('one-voice.request.8 and so is a short one that is below the edge of the window', under === true && await until(async () => await allow() === false), say(under))
   await push('Close'); await sleep(100)
 
   // ── Work that was taken for a question ──
@@ -249,6 +256,19 @@ async function byItself() {
   await js(typed('What failed today?')); await sleep(100); await push('Ask'); await until(async () => (await words()).includes('failed twice'))
   ok('one-voice.told.9 an answer is not left under what was being read', (await at()).length === 0, say(await at()))
   await shot('panel-told-dark')
+  await open(1); await until(async () => (await at()).length > 0)
+  ok('one-voice.told.11 what is read next is not under the last answer, which waits', !(await words()).includes('failed twice') && (await words()).includes('answer is here when you close this'), await words())
+  await push('Close'); await sleep(100)
+  ok('one-voice.told.12 and is back when you close that', (await words()).includes('failed twice'))
+  // ── An answer that takes its time, while a sentence is written about something else ──
+  await js('t.held = []; t.hold = true'); await js(typed('Is Ann stuck?')); await sleep(100); await push('Ask'); await sleep(80); await js('t.hold = false')
+  await open(1); await until(async () => (await at()).includes('Send back')); await push('Send back'); await sleep(150); await w.webContents.insertText('Put the date '); await sleep(80)
+  await settle(0, { ok: true, said: '', told: { asked: 'Is Ann stuck?', said: 'No.', cards: [] } }); await sleep(150); await w.webContents.insertText('first'); await sleep(100)
+  ok('one-voice.two.2 an answer that took its time does not close the sentence you began meanwhile', say(await field()) === say(['quick-back', 'Put the date first']) && await js(`document.querySelector('.quick textarea').value === ''`), say([await field(), await words()]))
+  await push('Close'); await js('t.hold = true'); await open(1); await js(`document.querySelector('.quick textarea').focus()`); await js('t.hold = false'); await settle(0, lookOf(work, 'kx')); await until(async () => (await at()).includes('Send it back')); await sleep(100)
+  ok('one-voice.two.3 a look with words you left in it does not take the keyboard from the top field', (await field())[0] === 'TEXTAREA', say(await field()))
+  await push('Not now'); await push('Close'); await answers({ say: { ok: true, said: '', told: { asked: 'What failed today?', said: 'npm test failed twice on “Write it”.', cards: [{ id: 'c', title: 'Write it', line: 'x', mark: 'fail', place: { level: 'proof', roomId: 'r', itemId: 't' } }] } } })
+  await js(typed('What failed today?')); await sleep(100); await push('Ask'); await until(async () => (await words()).includes('failed twice'))
   await js(`document.querySelector('.quick__told .quick__rooms button').click()`); await sleep(100)
   ok('one-voice.told.3 each card of an answer opens the thing it is about', say((await asks()).at(-1)) === say({ kind: 'go', place: { level: 'proof', roomId: 'r', itemId: 't' } }), say((await asks()).at(-1)))
   await js('t.on.shown()'); await sleep(100); const old = (await words()).includes('failed twice')

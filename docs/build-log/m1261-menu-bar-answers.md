@@ -17,7 +17,7 @@ work or an agent's request is read and answered in it, with the app's window hid
 - **The word on the button is a guess, and it is kept to.** The panel does not know the names of your agents, so the app's window reads the sentence again. Work that was sent with Ask starts nothing: it comes back, and the button says Start.
 - **An answer that arrives never moves the keyboard.** You can be typing about the next thing by then. It used to send the keyboard to the top field, where the rest of a Send back sentence and Enter would have started work.
 - **What stops waiting closes by itself.** With a sentence begun it stays, says that it changed and cannot be sent, so the next letters do not land in the top field.
-- **A long command is allowed only once its end was on the screen.** The end can be the part that matters.
+- **A command is allowed only once its end was on the screen.** The end can be the part that matters. So the last answer steps aside while something is read.
 - **An app that loads again is not waited for.** The panel says to look there, because an accept can have gone through.
 - **A new file has no line counts until it is committed,** and the panel says that and not "0 added".
 

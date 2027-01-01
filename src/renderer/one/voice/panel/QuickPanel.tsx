@@ -36,8 +36,9 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const [told, setTold] = useState<(QuickTold & { missed?: true | undefined }) | null>(null)
   /** Words the app says are work and not a question. */
   const [work, setWork] = useState<string | null>(null)
-  const answering = useRef(deciding)
-  answering.current = deciding
+  /* As they are now: an answer can take a minute, and what it finds then is not what was there when it was asked for. */
+  const latest = useRef({ deciding, words })
+  latest.current = { deciding, words }
   const bar = useRef<PromptHandle>(null)
   const root = useRef<HTMLDivElement>(null)
 
@@ -46,7 +47,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       // What was read last time is old. What came after the panel went is not.
       setSaid((was) => (was?.missed ? { ...was, missed: undefined } : null))
       // It may have moved since, and the key it came with runs out.
-      setOpen((was) => (was?.seen !== undefined && answering.current[was.door] === undefined ? null : was))
+      setOpen((was) => (was?.seen !== undefined && latest.current.deciding[was.door] === undefined ? null : was))
       setTold((was) => (was?.missed ? { ...was, missed: undefined } : null))
       bar.current?.focus()
     }
@@ -128,7 +129,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
     setText((now) => (now === went ? '' : now))
     setTold(a.told === undefined ? null : { ...a.told, missed: document.hidden || undefined })
     // It was asked for, so it is not left under something else.
-    if (a.told !== undefined) setOpen((now) => (now !== null && words[now.door] === undefined ? null : now))
+    if (a.told !== undefined) setOpen((now) => (now !== null && latest.current.words[now.door] === undefined ? null : now))
   }
   const read = async (w: QuickWait): Promise<void> => {
     if (reading === w.id || (open !== null && open.door === w.decide)) { close(); return }
@@ -161,7 +162,7 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
   const rooms = all.filter((r) => r.working || !r.waits)
   // One thing is read at a time, and its answer has to fit under it: the rest waits below until it is closed.
   const only = open?.w, listed = only === undefined ? waits.slice(0, WAITS) : [only]
-  const lost = open !== null && !opening && deciding[open.door] === undefined && !waits.some((w) => w.decide === open.door && w.id === open.w.id)
+  const lost = open !== null && !opening && deciding[open.door] === undefined && !waits.some((w) => w.decide === open.door)
   // What stopped waiting is closed, and what comes back later is read again. With a sentence begun it stays, or the next letters would land in the prompt.
   useEffect(() => { if (lost) setOpen((now) => (now === null ? null : words[now.door] === undefined ? null : { ...now, stale: true })) }, [lost]) // eslint-disable-line react-hooks/exhaustive-deps
   const line: Said | null = said ?? (state?.stayed && only === undefined ? { words: 'The window is closed and your rooms go on working. I am up here when you want me' } : null)
@@ -182,7 +183,9 @@ export function QuickPanel({ bridge }: { bridge: QuickBridge }): JSX.Element {
       {/* There before its words are, or a screen reader does not hear them arrive. */}
       <p className="quick__said" role={line?.trouble ? 'alert' : 'status'} data-trouble={line?.trouble}>{line?.words}</p>
 
-      {told !== null && <Told told={told} onOpen={go} onClose={() => { setTold(null); bar.current?.focus() }} />}
+      {/* Both at once would not fit, and a command is read before it is allowed. */}
+      {told !== null && only !== undefined && <p className="quick__wait" role="status">The lead’s answer is here when you close this</p>}
+      {told !== null && only === undefined && <Told told={told} onOpen={go} onClose={() => { setTold(null); bar.current?.focus() }} />}
 
       {listed.length > 0 && (
         <section aria-labelledby="quick-waits">

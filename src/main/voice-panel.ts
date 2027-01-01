@@ -158,9 +158,10 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   }
 
   /** A page that is gone or loads again answers nobody, and an accept would be waited for for minutes. */
-  async function orGone(answer: Promise<QuickAnswer>): Promise<QuickAnswer> {
+  async function orGone(answer: Promise<QuickAnswer>, asked: QuickAsk): Promise<QuickAnswer> {
+    const harmless = asked.kind === 'look' || asked.kind === 'go' || (asked.kind === 'say' && asked.question === true)
     let over = (): void => undefined
-    const gone = new Promise<QuickAnswer>((done) => { over = () => done({ ok: false, reason: 'The app started again before it answered. Look there at whether that went through before you ask again' }) })
+    const gone = new Promise<QuickAnswer>((done) => { over = () => done({ ok: false, reason: `The app started again before it answered. ${harmless ? 'Try again' : 'It may have gone through, so look there before you try again'}` }) })
     waited.add(over)
     try { return await Promise.race([answer, gone]) } finally { waited.delete(over) }
   }
@@ -169,7 +170,7 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     if (late && ask.kind === 'go') { if (appWindow() === null) openHidden(); forward(); return { ok: true, said: '' } }
     const win = await ready()
     if (win === null) return { ok: false, reason: 'The app has not opened its rooms. Open Terminal Canvas and look there' }
-    const answer = await orGone(pass(win, ask))
+    const answer = await orGone(pass(win, ask), ask)
     if (answer.ok && (ask.kind === 'go' || ask.kind === 'hand' || answer.open === true)) forward()
     return answer
   }
