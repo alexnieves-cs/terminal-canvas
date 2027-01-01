@@ -11,6 +11,7 @@ import { BACKENDS, backendOf } from '@shared/agent-backends'
 import { startOn } from '@shared/agent-engine'
 import { roomWaitingOf } from '@renderer/rules/ask-room'
 import type { OneEngine } from '../contract'
+import { readyIn } from '../agents/keep-ready'
 import { handsOn } from '../screen/hands'
 import { leaveToYou, noLink, noteChecks, noteLane, roomFacts } from './facts'
 import { still } from './still'
@@ -90,7 +91,11 @@ export function handsOf(live: MutableRefObject<OneEngine>, workspaceId: string, 
   /** Only in the folder itself: the same words in a package inside it are another check. */
   const watchers = (itemId: string, l: Lane): readonly { id: string; cwd: string; command: string; args: readonly string[] }[] => (engine().taskContextFor(itemId)?.watchers ?? []).filter((w) => w.cwd.replace(/(.)\/+$/, '$1') === l.path)
 
+  const engines = readyIn(live)
+
   return {
+    ready: (id, item, s) => engines.ready(id, item, s),
+    full: (id, item, since) => engines.full(id, item, since),
     now: () => Date.now(),
     rooms,
     item: (id) => engine().workItemsRef.current.find((i) => i.id === id),

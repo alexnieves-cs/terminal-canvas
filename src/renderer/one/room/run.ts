@@ -7,8 +7,8 @@ import { takesWork } from '@shared/lead'
 import { watcherArgv } from '@shared/task-flow'
 import type { PersistedWorkItem } from '@shared/work-items'
 import type { ChatState } from '@renderer/chat/chat-store'
-import { couldHaveWritten, goingOf, inside, refusals, type Going } from './talk'
-import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theNotes, theRules, type Task } from './words'
+import { couldHaveWritten, goingOf, inside, refusals, toldSo, type Going } from './talk'
+import { askRules, askTidy, askVerdict, breakOrder, buildOrder, endOf, fixOrder, goOn, PLAN_OPEN, settleOrder, NO_RULES, NO_VERDICT, NOT_TIDY, readOrder, refOf, type Refused, saying, stoodAt, type Verdict, verdictIn, suggestedIn, theNotes, theRules, type Task } from './words'
 
 /**
  * M1110. THE RUNNER: it moves each piece of work in a room to its next agent.
@@ -47,6 +47,9 @@ export interface CheckRun extends CheckRecord { /** The end of what it printed. 
  */
 export type Ready = { kind: 'now'; rank?: number } | { kind: 'wait'; until: number; why: string } | { kind: 'no'; why: string }
 
+/** What became of the plan an agent's turn ran out of. `asking`: nobody can say yet. `open`: it was used up, and takes work again. */
+export type PlanWas = 'full' | 'asking' | 'open'
+
 export interface Hands {
   now(): number
   rooms: Pick<RoomsClient, 'get' | 'change'>
@@ -66,6 +69,8 @@ export interface Hands {
   start(itemId: string, teammateId: string, note: string): Promise<Got>
   /** Absent: everybody is, always. */
   ready?(teammateId: string, item: RunnerItem, s: HandoverState): Ready
+  /** M1253. A turn failed at `since`. Null: for another reason than its plan. */
+  full?(teammateId: string, item: RunnerItem, since: number): PlanWas | null
   /** A new conversation in a folder that exists. */
   join(lane: Lane, teammateId: string, item: RunnerItem): Promise<Got>
   /** Null when it went, or the sentence that says why not. */
@@ -366,7 +371,15 @@ export function createRunner(hands: Hands): Runner {
         return
       case 'cut-off': { const rules = inForce(room); await say(goOn(ref, rules, s.stage === 'breaking' || s.stage === 'reading'), rules); return }
       case 'stopped': await stop(going.held === undefined ? `${name} was stopped before the work was done. ${again}` : `${name} ${going.held}, and the work is not done. Raise that first. ${again}`); return
-      case 'failed': await stop(`${name} stopped with an error${going.why === '' ? '' : `: ${going.why.replace(/[.\s]+$/, '')}`}. ${again}`); return
+      case 'failed': {
+        // Once in a go: one that meets the end of its plan again has more to do than a plan holds, and that is yours to see.
+        const since = chat.lastTurn?.at
+        const plan = mate === undefined || since === undefined || toldSo(chat.turns, ref, PLAN_OPEN) ? null : hands.full?.(mate, item, since) ?? null
+        if (plan === 'full' || plan === 'asking') return
+        if (plan === 'open') { const rules = inForce(room); await say(goOn(ref, rules, s.stage === 'breaking' || s.stage === 'reading', PLAN_OPEN), rules); return }
+        await stop(`${name} stopped with an error${going.why === '' ? '' : `: ${going.why.replace(/[.\s]+$/, '')}`}. ${again}`)
+        return
+      }
       case 'ended': await ended({ room, item, s, agent, name, panelId, lane, ref, going, say, stop })
     }
   }

@@ -4,10 +4,10 @@
 - M1250 (#330): what an agent runs on is kept with it. Agents of different makers work in one room.
 
 - M1251 and M1252 (#344): model lists and plan use, only as the service reports them, and `staff`, which says who should run on what. The agent's profile, opened from its shape anywhere, and the Agents and plans part of Settings.
-- M1254: the sheet that starts a task shows the program its agent really runs on, and which sides a program may take is worked out.
+- M1254 (#357): the sheet that starts a task shows the program its agent really runs on, and which sides a program may take is worked out.
 
 **Now**
-- M1253: what a room does near a limit. Built; being joined to the runner (`ready`, and `full` for a turn that met the limit half way). YM said yes to both on 1 January, in its thread.
+- M1253: what a room does near a limit. Built and joined to the runner (`docs/build-log/m1253-near-a-limit.md`). In its pull request.
 
 **Next**
 - After M1253: look over the whole lane against its brief, then tell the lead.
