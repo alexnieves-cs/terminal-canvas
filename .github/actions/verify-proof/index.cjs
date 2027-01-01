@@ -210,7 +210,7 @@ function signInEnd(text, from) {
   return end;
 }
 function basics(text) {
-  const cuts = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, "y"), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=.:-])`, "y");
+  const cuts = [], leads = new RegExp(LEADS), token = new RegExp(TOKEN, "y"), on = new RegExp(`${BREAK}(${TOKEN})(?![\\w/+=-]|\\.\\w|:\\s)`, "y");
   for (let m = leads.exec(text); m !== null; m = leads.exec(text)) {
     const from = leads.lastIndex;
     let to = signInEnd(text, from);

@@ -36,6 +36,8 @@ export interface ToastRequest {
   detail?: string
   /** M1407. How long it stays, for one that is said nowhere else and is long enough to read twice. */
   ms?: number
+  /** M1407. A name to take it back by (`unsay`), for one that can stop being true while it is up. */
+  id?: string
 }
 
 export type ToastDecision =

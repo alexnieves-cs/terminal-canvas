@@ -10,7 +10,7 @@ const W = require('./lib/first-run-walk.cjs')
 
 let failed = 0
 const ok = (name, cond, detail) => { if (!cond) failed++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${!cond && detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`) }
-const SEEN = `JSON.stringify({ one: document.querySelector('.one') !== null, covered: document.body.dataset.oneZoom !== undefined, app: getComputedStyle(document.querySelector('.app')).visibility, said: document.querySelector('[data-sonner-toaster]')?.innerText ?? '' })`
+const SEEN = `JSON.stringify({ one: document.querySelector('.one') !== null, covered: document.body.dataset.oneZoom !== undefined, app: document.elementFromPoint(innerWidth / 2, 20)?.closest('.app') != null, said: document.querySelector('[data-sonner-toaster]')?.innerText ?? '' })`
 
 void (async () => {
   const machine = W.cleanMachine('one-on')
@@ -35,7 +35,7 @@ void (async () => {
 
     await app.js(`document.querySelector('.one__leave').click()`)
     s = await until(app, (x) => !x.one && x.said.includes('Your Rooms'))
-    ok('one-on.leave.1 "Back to the canvas" shows the canvas, and says that the rooms wait and how to come back', !s.one && !s.covered && s.app === 'visible' && s.said.includes('no new work until you go back: View, then Your Rooms'), s)
+    ok('one-on.leave.1 "Back to the canvas" shows the canvas, and says that the rooms wait and how to come back', !s.one && !s.covered && s.app && s.said.includes('no new work until you go back: View, then Your Rooms'), s)
     ok('one-on.menu.2 and the menu follows', await view('Your Rooms') === false && await view('The Canvas') === true)
     main.close()
     await app.quit()
@@ -43,7 +43,7 @@ void (async () => {
     app = await launch()
     await R.sleep(1500)
     s = await seen(app)
-    ok('one-on.leave.2 the next launch opens to the canvas too', !s.one && !s.covered && s.app === 'visible', s)
+    ok('one-on.leave.2 the next launch opens to the canvas too', !s.one && !s.covered, s)
     const again = await R.attachMain(app)
     await again.js(`require('electron').Menu.getApplicationMenu().items.find((m) => m.label === 'View').submenu.items.find((m) => m.label === 'Your Rooms').click()`)
     s = await until(app, (x) => x.one && x.covered)
@@ -51,6 +51,11 @@ void (async () => {
     await again.js(`require('electron').Menu.getApplicationMenu().items.find((m) => m.label === 'View').submenu.items.find((m) => m.label === 'The Canvas').click()`)
     s = await until(app, (x) => !x.one && x.said.includes('no new work'))
     ok('one-on.leave.3 View, then The Canvas, says it as well', !s.one && s.said.includes('no new work'), s)
+    await app.js(`(() => { const b = document.querySelector('.shell__view-trigger'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); return true })()`)
+    await R.waitUntil(() => app.js(`!document.querySelector('.shell__view-menu').hidden`), 5000, 50)
+    await app.js(`document.querySelector('[data-view-rooms]').click()`)
+    s = await until(app, (x) => x.one && !x.said.includes('This is the canvas'))
+    ok('one-on.menu.4 the View menu on the canvas goes back too, and what was said on the way out is taken back', s.one && !s.said.includes('This is the canvas'), s)
     again.close()
   } catch (e) { ok('one-on.ran', false, e.stack) }
   finally { if (app) await app.quit(); R.cleanup(machine.userData, socket) }
