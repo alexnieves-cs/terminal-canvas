@@ -61,7 +61,6 @@
 [data-eight] .lead-plan__depth .zd__line b + span { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--z-t-2) var(--z-ease), visibility var(--z-t-2); }
 [data-eight] .lead-plan__depth .zd__line b + span > span { min-height: 0; overflow: hidden; overflow-wrap: anywhere; }
 [data-eight] .lead-plan__depth[data-depth="line"]:not([data-moving]) .zd__line b + span { grid-template-rows: 1fr; visibility: visible; }
-[data-eight] .lead-plan__depth .zd__more { margin-inline: 0; }
 
 [data-eight] .lead-plan__draft { display: flex; flex-direction: column; gap: var(--z-3); }
 [data-eight] .lead-plan__goal { color: var(--z-ink); font-weight: 500; }

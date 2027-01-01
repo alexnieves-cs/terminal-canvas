@@ -12,7 +12,7 @@ const ROOT = resolve(__dirname, '..')
 const { ok, results } = require('./lib/checks.cjs').createChecks()
 const out = join(ROOT, 'out/verify/one-lead-desk.cjs')
 buildSync({
-  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport { likelyRepository, repositoryOf } from './src/renderer/one/lead/folder'\nexport { nowLine, stepOf } from './src/renderer/one/lead/words'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
+  stdin: { contents: "export * from './src/renderer/one/lead/desk'\nexport * from './src/renderer/one/lead/unsent'\nexport { likelyRepository, repositoryOf } from './src/renderer/one/lead/folder'\nexport { nowLine, planStep, stepOf } from './src/renderer/one/lead/words'\nexport * as R from './src/shared/rooms'\nexport * as L from './src/shared/lead'\nexport { createRoomsClient } from './src/renderer/rooms/rooms-client'\nexport { upsertWorkItem, removeWorkItem } from './src/shared/work-items'", resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], tsconfig: join(ROOT, 'tsconfig.web.json')
 })
 const M = require(out)
@@ -303,6 +303,12 @@ check('desk.words.2 the plan says who waits for whom: an agent that asks you, an
   const ask = (agentId) => [{ kind: 'request', requestId: 'q', agentId, why: '' }]
   const got = [line(going, []), line(going, ask('t:a')), line(going, ask('t:b')), line(read, []), line(read, [{ kind: 'decide', itemId: 'x', since: 7, why: '' }])].map((s) => [s.line, s.mark])
   return eq(got, [['a is building it', 'build'], ['a is asking you something, and waits for the answer', 'need'], ['a is building it', 'build'], ['Read and ready. Your rule is accepting it', 'check'], ['Waiting for your answer', 'need']]) || got
+})
+check('desk.words.5 a task is under way only while somebody is at it: not in a stopped room, and not while it waits for somebody', () => {
+  const change = { base: 'abc', content: '1'.repeat(32) }, a = { kind: 'assigned', at: 1, agent: 't:a', by: 'lead' }, built = { kind: 'built', at: 2, agent: 't:a', change }
+  const is = (events, stopped, on) => M.planStep(M.stepOf({ id: 'r', rule: 'go', ...(stopped ? { stopped: 9 } : {}), team: [], plan: [{ itemId: 'x' }], handovers: events.length ? [{ itemId: 'x', events }] : [] }, { itemId: 'x' }, 'X', (w) => w, () => 'X', [], on)).is
+  const got = [is([a]), is([a], true), is([a], true, () => true), is([a, built]), is([])]
+  return eq(got, ['under way', 'to come', 'under way', 'to come', 'to come']) || got
 })
 check('desk.words.4 in a stopped room nobody is said to be at work, unless that one has not stopped yet, and what waits for you still does', () => {
   const at = (kind, n, more) => ({ kind, at: n, ...more }), change = { base: 'abc', content: '1'.repeat(32) }

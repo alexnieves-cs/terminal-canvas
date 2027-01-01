@@ -119,6 +119,14 @@ app.whenReady().then(async () => {
   const few = await js(`await until(() => $('.lead-plan__steps [data-mark="done"]')); return [$('.lead-plan__depth').dataset.depth, all('.lead-plan__steps li').length]`)
   ok('lead.plan.2 a plan of a few tasks is all there from the start', few.join() === 'full,3', say(few))
 
+  await open('scene=stuck')
+  const keys = await js(`const b = await until(() => $('.lead-plan__steps .z8-btn')), wait = () => new Promise((r) => setTimeout(r, 250)), at = () => document.activeElement.tagName + ' ' + document.activeElement.textContent, n = () => all('.lead-plan__steps li').length; b.focus(); const said = [at()]
+    const more = (k) => leadPlay((now) => ({ ...now, plan: [...now.plan, ...Array.from({ length: k }, (_, i) => ({ itemId: 'late' + now.plan.length + i }))] })); await more(3); await wait(); said.push(at(), n()); await more(1); await wait(); said.push(at(), n()); await leadPlay((now) => ({ ...now, plan: now.plan.slice(0, 1) })); await wait(); said.push(at(), n()); await more(1); await wait(); said.push(at(), n()); return said`)
+  ok('lead.plan.3 a plan that grows or shrinks by itself does not fold, and the keyboard stays on its button', keys.join('|') === ['BUTTON Give it to Cleo', 'BUTTON Give it to Cleo', 6, 'BUTTON Give it to Cleo', 7, 'BUTTON Give it to Cleo', 1, 'BUTTON Give it to Cleo', 2].join('|'), say(keys))
+  await open('scene=answers&more=6')
+  const gone = await js(`await until(() => $('.lead-plan__depth .zd__more')); const wait = () => new Promise((r) => setTimeout(r, 250)); $('.lead-plan__depth .zd__more').focus(); await leadPlay((now) => ({ ...now, handovers: [...now.handovers.filter((h) => h.itemId !== now.plan[1].itemId && h.itemId !== now.plan[2].itemId), ...now.plan.slice(1).map((w) => ({ itemId: w.itemId, events: [{ kind: 'dropped', at: 1, by: 'you', why: 'x' }] }))] })); await wait(); return { rows: all('.lead-plan__steps li').length, count: $('.lead-plan__depth .zd__line b').textContent, on: document.activeElement.className }`)
+  ok('lead.plan.4 with nothing left every task is still there, and the keyboard is on the marks', gone.rows === 9 && gone.count === 'Done' && gone.on === 'zd__marks', say(gone))
+
   await open('scene=refused')
   const words = await js(`await until(() => $('.lead-plan__tasks')); return { note: $('.lead-plan').textContent, live: button('Start with 3 agents').ariaDisabled !== 'true' }`)
   ok('lead.bar.8 with no planner there is still a plan, and a sentence that says so', /Claude Code was not found/.test(words.note) && words.live, say(words))

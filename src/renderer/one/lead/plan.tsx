@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type JSX } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import type { LeadTask } from '@shared/lead'
 import { openRoom, reworded, takesWork, whoGoesOn, whoHad } from '@shared/lead'
 import { handoverOpen, handoverState, waitingFor, type Room } from '@shared/rooms'
@@ -31,6 +31,8 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
   const open = useApprovals()
   // For `going`: an agent that stops changes nothing in the room either.
   useChatsVersion()
+  // Here and not in the button: a change of depth draws the button again.
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   const room = rooms?.find((r) => r.id === roomId)
   if (rooms === null || room === undefined) return null
   const drafts = state.drafts.filter((d) => d.roomId === roomId)
@@ -50,7 +52,7 @@ export function LeadPlan({ engine, roomId }: LeadPlanProps): JSX.Element | null 
       <h2 tabIndex={-1}>Plan</h2>
       {drafts.map((d) => <DraftPlan key={d.id} draft={d} room={room} desk={desk} engine={engine} rooms={rooms} />)}
       {asks.map((a) => <p key={`${a.kind}${a.itemId}`} className="lead-plan__ask">{a.say}</p>)}
-      {steps.length > 0 && <Running roomId={roomId} steps={steps} act={(s) => <GoOn room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} takes={takes} />} />}
+      {steps.length > 0 && <Running key={roomId} roomId={roomId} steps={steps} act={(s) => <GoOn busy={sending.has(s.work.itemId)} setBusy={(is) => setSending((all) => { const next = new Set(all); if (is) next.add(s.work.itemId); else next.delete(s.work.itemId); return next })} room={room} itemId={s.work.itemId} title={s.title} desk={desk} nameOf={nameOf} takes={takes} />} />}
       {steps.length === 0 && drafts.length === 0 && (
         <div className="lead-plan__none">
           <p>{folder === undefined ? 'Nothing is planned yet. Say below what you want done.' : `Nothing is planned yet. This room works in ${folderName(folder)}.`}</p>
@@ -68,22 +70,30 @@ const WHOLE = 6
 
 /** M1238. The plan as it runs, at three depths: how far it is, what is left with what needs you first, every task. */
 function Running({ roomId, steps, act }: { roomId: string; steps: readonly Step[]; act: (s: Step) => JSX.Element }): JSX.Element {
+  // As it was when you came: a plan that grows while you read it does not fold itself.
+  const [start] = useState<'short' | 'full'>(steps.length > WHOLE ? 'short' : 'full')
+  // A task that finishes can take the list from one form to another, and the button the keyboard was on goes with it.
+  const box = useRef<HTMLDivElement>(null), on = box.current?.contains(document.activeElement) === true ? document.activeElement : null
+  const held = on?.closest<HTMLElement>('li')?.dataset.at
+  useLayoutEffect(() => {
+    if (on === null || on.isConnected || box.current === null) return
+    const row = held === undefined ? null : box.current.querySelector<HTMLElement>(`li[data-at="${CSS.escape(held)}"] .z8-btn`)
+    ;(row ?? box.current.querySelector<HTMLElement>('.zd__marks') ?? headingOf(box.current))?.focus({ preventScroll: true })
+  })
   const list = (some: readonly Step[]): JSX.Element => (
     <ol className="lead-plan__steps">
       {some.map((s) => <li key={s.work.itemId} data-at={s.work.itemId} data-mark={s.mark}><i aria-hidden="true" /><span><b>{s.title}</b><small>{s.line}</small></span>{act(s)}</li>)}
     </ol>
   )
-  // One task is one line as it is.
-  if (steps.length === 1) return list(steps)
-  const f = planForms(steps.map(planStep))
+  const f = planForms(steps.map(planStep)), left = f.short.length > 0
   // What comes after the count is about one task, and open, that task says it itself.
   const cut = f.line.indexOf('. '), count = cut < 0 ? f.line : f.line.slice(0, cut), news = cut < 0 ? '' : f.line.slice(cut + 2)
-  return <DepthRoom id={roomId}><Depth id="plan" className="lead-plan__depth" name="The plan" start={steps.length > WHOLE ? 'short' : 'full'} line={<><b>{count}</b><span><span>{news}</span></span></>} short={f.short.length === 0 ? undefined : list(f.short.map((x) => x.step))} full={f.more === '' ? undefined : list(steps)} more={f.more} /></DepthRoom>
+  // One task is one line as it is. With nothing left, what is left would be nothing: then every task is there.
+  return <div ref={box}>{steps.length === 1 ? list(steps) : <DepthRoom id={roomId}><Depth id="plan" className="lead-plan__depth" name="The plan" start={start} line={<><b>{count}</b><span><span>{news}</span></span></>} short={list(left ? f.short.map((x) => x.step) : steps)} full={!left || f.more === '' ? undefined : list(steps)} more={left ? f.more : ''} /></DepthRoom>}</div>
 }
 
 /** What waits for you, sent on by one press. It names who gets it, in the words of the room's own card. */
-function GoOn({ room, itemId, title, desk, nameOf, takes }: { takes: (agent: string) => boolean; room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
-  const [busy, setBusy] = useState(false)
+function GoOn({ busy, setBusy, room, itemId, title, desk, nameOf, takes }: { busy: boolean; setBusy: (is: boolean) => void; takes: (agent: string) => boolean; room: Room; itemId: string; title: string; desk: Desk; nameOf: (agent: string) => string }): JSX.Element | null {
   const to = whoGoesOn(room, itemId, takes), s = handoverState(room.handovers.find((h) => h.itemId === itemId))
   // Finished, and something is in the way of landing it: there is nobody to give it to.
   const again = s.stage === 'deciding' && s.blocked !== undefined && unblockable(room, itemId)

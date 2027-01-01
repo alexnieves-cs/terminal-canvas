@@ -133,7 +133,13 @@ function Page(): JSX.Element {
       // A goal given to the room later, so that its plan is longer than one goal makes it.
       const more = Array.from({ length: Number(ask.get('more') ?? 0) }, (_, i) => ({ itemId: `more-${i}` }))
       for (const [i, w] of more.entries()) latest.current.paletteActions.addWorkItem({ ...itemsRef.current[0]!, id: w.itemId, title: `Carry over the recipes of ${2018 + i}` })
-      if (more.length > 0) await rooms.change((all) => ({ ok: true, value: [{ ...all[0]!, plan: [...all[0]!.plan, ...more] }, ...all.slice(1)] }))
+      if (more.length > 0) {
+        // You come to it when it is that long already.
+        setPlace({ level: 'floor' })
+        await rooms.change((all) => ({ ok: true, value: [{ ...all[0]!, plan: [...all[0]!.plan, ...more] }, ...all.slice(1)] }))
+        await new Promise((x) => setTimeout(x, 60))
+        setPlace({ level: 'room', roomId: r.value.roomId })
+      }
       if (scene === 'answers') {
         const room = rooms.get()![0]!, [a, b, c] = room.team.map((s) => s.agentId) as [string, string, string], ids = room.plan.map((w) => w.itemId) as [string, string, string]
         const run = (n: number, at: number): object => ({ key: `l:${at}`, panelId: 'term', command: 'npm test', exitCode: 0, startedAt: at - 9000, at, tested: rev(n), change: rev(n) })
