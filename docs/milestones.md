@@ -710,6 +710,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1405 | A password sent as Basic, and a key with a saved cursor in it. [Log](build-log/m1405-basic.md). | ✅ done |
 | M1406 | Three checks that failed on the Mac. [Log](build-log/m1406-mac-checks.md). | ✅ done |
 | M1407 | The app opens to your rooms. [Log](build-log/m1407-on-for-everybody.md). | ✅ done |
+| M1490 | A room you press while the floor still coasts is opened, and stays open. [Log](build-log/m1490-a-scroll-that-coasts-on.md). | ✅ done |
+| M1491 | How long a room takes to be drawn for the first time, and why it stays as it is. [Log](build-log/m1491-a-rooms-first-drawing.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
