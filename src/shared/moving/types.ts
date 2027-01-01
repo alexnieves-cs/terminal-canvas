@@ -4,7 +4,7 @@ import type { Sort, Thing } from './things'
 
 /** M1300. The plan of a move, as data: `plan.ts` makes one, a screen shows it, and `make.ts` carries it out. */
 
-/** What to show in the current app for something that stays: its panel, its task, or wherever that app lists its kind. Which place that is belongs to whoever draws the button. */
+/** What to show in the canvas for something that stays: its panel, its task, or wherever that app lists its kind. Which place that is belongs to whoever draws the button. */
 export type Opening = { panelId: string } | { itemId: string } | { page: Sort }
 
 export type Fate =

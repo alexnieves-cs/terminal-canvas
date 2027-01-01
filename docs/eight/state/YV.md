@@ -1,7 +1,7 @@
 # YV: the lead from the menu bar, and by voice
 
 **Pick up here**
-- M1262 is the third pull request: hold to talk. With it the lane's brief is done, except for the steps by hand below.
+- M1262 (pull request 379, merged 2027-01-01) is hold to talk. With it the lane's brief is done, except for the steps by hand below.
 
 **Done**
 - M1260: the panel, by typing: `src/main/voice-panel.ts`, `src/renderer/one/voice/`, `src/quick/preload.ts`. Closing the window hides it while work goes on.

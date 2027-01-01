@@ -36,7 +36,7 @@ const look = (): void => {
     forget(id)
   }
   if (changed) tell()
-  // This window was turned off, and the current app has no way to hand back. Not over words that are
+  // This window was turned off, and the canvas has no way to hand back. Not over words that are
   // not sent yet: it goes back when they are, which the registry says.
   if (off && watched !== null) for (const id of [...held.keys()]) handBack(watched, id)
 }

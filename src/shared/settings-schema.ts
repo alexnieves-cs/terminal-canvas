@@ -56,7 +56,7 @@ export const UPDATES_CATEGORY = 'Updates'
  */
 export const KEYBOARD_CATEGORY = 'Keyboard'
 /**
- * M1281. What only the One zoom window obeys. Its own sheet shows these (one/settings/); the current app's
+ * M1281. What only the One zoom window obeys. Its own sheet shows these (one/settings/); the canvas's
  * Settings and palette leave them out, because there they would be rows that change nothing.
  */
 export const ONE_ZOOM_CATEGORY = 'Your rooms'
