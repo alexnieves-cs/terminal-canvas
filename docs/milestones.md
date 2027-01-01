@@ -641,6 +641,9 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1141 | A card opens into the proof: how it was made, who checked it, Accept and Send back. [Log](build-log/m1141-proof-surface.md). | ✅ done |
 | M1200 | An agent can have a browser of its own, and main keeps its limits. [Log](build-log/m1200-agent-browser.md). | ✅ done |
 | M1210 | Accept, send back, allow and deny from outside the window, through one door. [Log](build-log/m1210-decide.md). | ✅ done |
+| M1211 | Every file of a change, as it stood at every step it was made in. [Log](build-log/m1211-history.md). | ✅ done |
+| M1212 | Drag back through how a change was made. [Log](build-log/m1212-player.md). | ✅ done |
+| M1213 | A proof reads at a glance, and Accept leads on. [Log](build-log/m1213-glance.md). | ✅ done |
 | M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
 | M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
 | M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
@@ -652,6 +655,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1235 | The lead chooses what each agent runs on as it joins, and says why. [Log](build-log/m1235-the-lead-chooses-what-they-run-on.md). | ✅ done |
 | M1236 | Every card of an answer is at three depths: a line, what shows it, and all the record says. [Log](build-log/m1236-answer-cards-at-three-depths.md). | ✅ done |
 | M1237 | A goal never starts in an agent's own copy of the repository. [Log](build-log/m1237-a-goal-never-starts-in-an-agents-copy.md). | ✅ done |
+| M1238 | A room's plan is at three depths: how far it is, what is left, every task. [Log](build-log/m1238-the-plan-at-three-depths.md). | ✅ done |
 | M1240 | An agent works in its own copy without asking: it reads, runs the task's checks and edits there, and what you refuse is told to the next one. [Log](build-log/m1240-own-copy.md). | ✅ done |
 | M1241 | A room learns from being corrected: what you send back can become a rule, and every later order carries it. [Log](build-log/m1241-room-rules.md). | ✅ done |
 | M1242 | What a room has learned is a sheet you read in one look and change in place. [Log](build-log/m1242-memory-sheet.md). | ✅ done |
