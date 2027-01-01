@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import { checkWords, type CheckRecord } from '@shared/check-evidence'
 import { latestChecks, type Receipt } from '@shared/receipt'
-import { outwardLines } from '@shared/outward'
+import { outward, outwardLines } from '@shared/outward'
 import type { ReviewDiff, ReviewFile } from '@shared/review'
 import { CheckRunOutput } from '@renderer/checks/CheckRunOutput'
 import type { ReviewTaskContext } from '@renderer/review/ReviewNode'
@@ -44,7 +44,7 @@ export function pointWords(point: string): string {
   return said[point] ?? `${point.charAt(0).toUpperCase()}${point.slice(1)}.`
 }
 
-export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [] }: {
+export function ReceiptView({ receipt, checks, files, context, onChecksStarted, story, missing = [], told = false }: {
   receipt: Receipt
   checks: readonly CheckRecord[] | null
   files: readonly ReviewFile[] | null
@@ -54,13 +54,15 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
   story?: React.ReactNode
   /** M1141. What a room knows did not happen, as sentences. Said after an acceptance too: it stays true. */
   missing?: readonly string[]
+  /** M1213. What was asked for is said above it already, so only its criteria are drawn. */
+  told?: boolean
 }): JSX.Element {
   const points = openPoints(receipt)
   const accepted = receipt.verdict === 'accepted'
   return (
     <div className="receipt" data-receipt={receipt.itemId} data-receipt-verdict={receipt.verdict}>
-      <Section name="Asked for" id="asked">
-        <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>
+      {(!told || receipt.asked.criteria.length > 0) && <Section name={told ? 'It has to' : 'Asked for'} id="asked">
+        {!told && <p className="receipt__text">{receipt.asked.brief ?? receipt.title}</p>}
         {receipt.asked.criteria.length > 0 && (
           <ul className="receipt__criteria">
             {receipt.asked.criteria.map((c) => (
@@ -68,13 +70,13 @@ export function ReceiptView({ receipt, checks, files, context, onChecksStarted, 
                 <label>
                   <input type="checkbox" checked={c.met} data-receipt-criterion={c.met ? 'met' : 'open'} disabled={accepted || context?.onToggleCriterion === undefined}
                     onChange={(e) => context?.onToggleCriterion?.(receipt.itemId, c.text, e.target.checked)} />
-                  <span>{c.text}</span>
+                  <span>{outward(c.text, 'what was asked').text}</span>
                 </label>
               </li>
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
       {story !== undefined && <Section name="How it got here" id="story">{story}</Section>}
 
@@ -151,7 +153,7 @@ function Checks({ receipt, records, subject }: { receipt: Receipt; records: read
           <li key={c.command} data-receipt-check={c.outcome}>
             <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} title={record === undefined ? undefined : checkWords(record)} {...shellControl(() => setOpen(on ? null : c.command))}>
               <span className="receipt__mark" data-tone={o.tone} aria-hidden="true">{o.mark}</span>
-              <code className="receipt__command">{c.command}</code>
+              <code className="receipt__command">{outward(c.command, 'a check').text}</code>
               <span className="receipt__row-end">{o.word}<span className="receipt__quiet">{formatAgo(c.at)}</span></span>
             </button>
             {on && <CheckRunOutput outputId={c.outputId} subject={subject} />}
@@ -206,9 +208,9 @@ function Files({ files, base, root }: { files: readonly ReviewFile[] | null; bas
       {shown.map((f) => {
         const on = open === f.path
         return (
-          <li key={f.path} data-receipt-file={f.path}>
+          <li key={f.path} data-receipt-file={outward(f.path, 'a file name').text}>
             <button type="button" className="receipt__row receipt__row--press" aria-expanded={on} disabled={base === undefined || root === undefined} {...shellControl(() => setOpen(on ? null : f.path))}>
-              <code className="receipt__command">{f.path}</code>
+              <code className="receipt__command">{outward(f.path, 'a file name').text}</code>
               <span className="receipt__row-end">{f.binary ? 'binary' : f.untracked ? 'new' : <><b data-sign="add">+{f.added}</b> <b data-sign="del">−{f.removed}</b></>}</span>
             </button>
             {on && base !== undefined && root !== undefined && <FileDiff root={root} base={base} file={f} />}
@@ -232,7 +234,7 @@ function FileDiff({ root, base, file }: { root: string; base: string; file: Revi
   if (diff.kind !== 'diff') return <p className="receipt__none">{diff.kind === 'binary' ? 'A binary file, with no text to show.' : 'This file could not be read.'}</p>
   const shown = outwardLines(diff.lines.map((l) => l.text))
   return (
-    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${file.path}`}>
+    <pre className="orch__diff receipt__diff" tabIndex={0} aria-label={`Changes in ${outward(file.path, 'a file name').text}`}>
       {diff.lines.map((l, i) => <span key={i} className={`orch__diff-line orch__diff-line--${l.kind}`}>{shown[i]}{'\n'}</span>)}
       {diff.truncated > 0 && <span className="orch__diff-line orch__diff-line--meta">{`${diff.truncated} more lines. Open the task to read them all.`}</span>}
     </pre>

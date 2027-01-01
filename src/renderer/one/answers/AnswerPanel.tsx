@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { answer, judgedAnswer, type Answer, type AnswerFacts } from '@shared/answers'
 import { Button, IconButton, LeadOrb } from '@renderer/eight'
+import { DepthRoom } from '../depth'
 import type { OneEngine, Place } from '../contract'
 import { askLead } from './ask-lead'
 import { aloud } from './say'
@@ -46,7 +47,8 @@ export function AnswerPanel({ engine, place, go, onDone, onWork }: AnswerPanelPr
   // The button that brought it back has gone, and Escape has to reach the answer.
   const panel = useRef<HTMLElement>(null), back = useRef(false)
   useEffect(() => { if (!aside && back.current) { back.current = false; panel.current?.focus({ preventScroll: true }) } }, [aside])
-  return <>{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open !== undefined && heard !== undefined && <span key={heard.key}>{heard.text}</span>}</div></>
+  // Round all of it, so that a card is as you left it when you come back from what it opened, or ask again.
+  return <DepthRoom id="answer">{shown()}{/* There before its words are, or they are not heard. */}<div className="answer-heard" role="status">{open !== undefined && heard !== undefined && <span key={heard.key}>{heard.text}</span>}</div></DepthRoom>
 
   function shown(): JSX.Element | null {
     if (open === undefined) return null

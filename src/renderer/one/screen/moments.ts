@@ -16,7 +16,7 @@ export type Moment =
   | { kind: 'you'; id: string; text: string; undelivered?: string }
   | { kind: 'thinking'; id: string }
   | { kind: 'ran'; id: string; command: string; output: string; state: MomentState }
-  | { kind: 'changed'; id: string; file: string; lines: DiffLine[]; state: MomentState; problem?: string }
+  | { kind: 'changed'; id: string; file: string; lines: DiffLine[]; /** Which of them begin another edit of the same call: nobody said how far apart those are. */ cuts?: number[]; state: MomentState; problem?: string }
   | { kind: 'did'; id: string; verb: string; what: string; state: MomentState }
 
 export interface DiffLine { sign: '+' | '-' | ' '; text: string }
@@ -42,15 +42,17 @@ export function diffOf(before: string, after: string): DiffLine[] {
 }
 
 /** What a file-changing call says it changed. Empty when its input does not say. */
-function changeOf(input: Record<string, unknown>): DiffLine[] {
+function changeOf(input: Record<string, unknown>): { lines: DiffLine[]; cuts?: number[] } {
   const whole = text(input.content) ?? text(input.new_source)
-  if (whole !== undefined) return linesOf(whole).map((line) => ({ sign: '+', text: line }))
+  if (whole !== undefined) return { lines: linesOf(whole).map((line) => ({ sign: '+', text: line })) }
   const edits = Array.isArray(input.edits) ? input.edits as Record<string, unknown>[] : [input]
-  return edits.flatMap((e) => {
+  const parts = edits.map((e) => {
     const before = text(e?.old_string) ?? text(e?.old_str)
     const after = text(e?.new_string) ?? text(e?.new_str)
     return before === undefined && after === undefined ? [] : diffOf(before ?? '', after ?? '')
-  })
+  }).filter((p) => p.length > 0)
+  const cuts = parts.slice(1).map((_, i) => parts.slice(0, i + 1).reduce((n, p) => n + p.length, 0))
+  return { lines: parts.flat(), ...(cuts.length === 0 ? {} : { cuts }) }
 }
 
 const FILE_ARG = ['file_path', 'path', 'notebook_path'] as const
@@ -72,10 +74,13 @@ export function moments(rows: readonly ChatRow[]): Moment[] {
       if (verb === 'Run' && command !== undefined) out.push({ kind: 'ran', id: row.id, command, output: row.result?.content.trimEnd() ?? '', state })
       else if (verb === 'Edit') {
         const file = FILE_ARG.map((k) => text(row.input[k])).find((v) => v !== undefined) ?? row.file ?? ''
-        out.push({ kind: 'changed', id: row.id, file, lines: changeOf(row.input), state, ...(row.result?.isError === true ? { problem: row.result.content.trim() } : {}) })
+        out.push({ kind: 'changed', id: row.id, file, ...changeOf(row.input), state, ...(row.result?.isError === true ? { problem: row.result.content.trim() } : {}) })
       } else out.push({ kind: 'did', id: row.id, verb, what: toolArgument(row.input), state })
     }
   }
+  // Some agents number their steps anew each turn. Two things under one name would open and close together.
+  const seen = new Map<string, number>()
+  for (const m of out) { const n = seen.get(m.id) ?? 0; seen.set(m.id, n + 1); if (n > 0) m.id = `${m.id}~${n}` }
   return out
 }
 

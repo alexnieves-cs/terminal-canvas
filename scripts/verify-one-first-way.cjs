@@ -122,9 +122,9 @@ app.whenReady().then(async () => {
   ok('first-way.18 from there your own project is one press: the floor, with the keyboard in the bar, and nothing more is explained', see.places.at(-1) === 'floor' && !see.left && see.stored === 'null' && see.on, say(see))
 
   const fits = []
-  for (const [w, h] of [[1280, 800], [1024, 640], [800, 600]]) {
+  for (const [w, h] of [[1280, 800], [1280, 645], [1280, 600], [1024, 640], [800, 600]]) {
     win.setContentSize(w, h)
-    for (const have of ['ready', 'missing', 'signed-out']) { await open(`have=${have}`); fits.push(await js(`await settled(); await rest(150); const c = $('.one-first'), r = c.getBoundingClientRect(); return { at: '${w} ${have}', cut: c.scrollHeight - c.clientHeight, over: r.bottom - $('.z8-prompt').getBoundingClientRect().top, wide: c.scrollWidth - c.clientWidth, top: r.top - $('.one-bar__path').getBoundingClientRect().bottom }`)) }
+    for (const have of ['ready', 'missing', 'signed-out']) { await open(`have=${have}`); fits.push(await js(`await settled(); await rest(150); const c = $('.one-first'), r = c.getBoundingClientRect(); return { at: '${w}x' + innerHeight + ' ${have}', cut: c.scrollHeight - c.clientHeight, over: r.bottom - $('.z8-prompt').getBoundingClientRect().top, wide: c.scrollWidth - c.clientWidth, top: r.top - $('.one-bar__path').getBoundingClientRect().bottom }`)) }
   }
   ok('first-way.10 at every size nothing on the card is cut off and it stays clear of the level bar and the prompt bar', fits.every((f) => f.cut <= 1 && f.wide <= 1 && f.over < 0 && f.top > 0), say(fits))
   ok('first-way.11 no error on the page', errors.length === 0, errors.join('\n'))

@@ -64,6 +64,8 @@ export interface GitRunOptions {
    * the content identity; every other read stays utf8.
    */
   bytes?: true
+  /** M1211. Written to git's stdin, which is then closed: `cat-file --batch` takes what it is asked for there. */
+  input?: string
 }
 
 export type GitRunner = (args: string[], opts?: GitRunOptions) => Promise<GitResult>
