@@ -3,7 +3,7 @@ import { createCamera } from '@renderer/canvas/camera'
 import { panBy, zoomAt, type Point, type ScreenRect, type Size, type Viewport } from '@renderer/canvas/viewport'
 import { Ground, isStill, useStill, type GroundHandle, type GroundLight } from '@renderer/eight'
 import type { Place } from '../contract'
-import { maySlide, scrollsUnder, wheelMeans, wheelRun } from './gestures'
+import { maySlide, scrollsUnder, wheelLeans, wheelMeans, wheelRun } from './gestures'
 import {
   boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
@@ -414,7 +414,7 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       return { x: e.clientX - corner.x, y: e.clientY - corner.y }
     }
     const layerNow = (): Element | null => layers.current.get(keyOf(now.current.place)) ?? null
-    const dropped = wheelRun(REST_MS)
+    const dropped = wheelRun(REST_MS), leans = wheelLeans(REST_MS)
     const onWheel = (e: WheelEvent): void => {
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
@@ -423,7 +423,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       const scrolls = !chord && hand.current === null && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX))
       const means = wheelMeans(e, { scrolls, tall: tall && flying.current === null })
       const drop = !chord && dropped(e.timeStamp, scrolls || tall, keyOf(here))
-      if (means.do === 'leave') return
+      const held = !chord && leans(e.timeStamp, scrolls)
+      if (means.do === 'leave' || (held && means.do === 'pan' && !tall)) return
       // Before the page scrolls or Chromium zooms it, and before a terminal hears a pinch as a scroll.
       e.preventDefault(); e.stopPropagation()
       // Scrolling on as a tall floor comes back is meant to scroll it. Read as a zoom it opened a room.

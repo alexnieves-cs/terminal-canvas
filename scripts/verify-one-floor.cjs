@@ -118,6 +118,9 @@ const { roomScene } = require('./one-floor-scene.cjs')
     run([0, true, 'floor'], [16, true, 'floor'], [32, false, 'room'], [150, false, 'room'], [300, false, 'room'], [480, false, 'room']) === '--xxx-'
     && run([0, false, 'floor'], [16, false, 'room'], [32, true, 'room'], [48, false, 'room']) === '----')
   ok('one-floor.hands.run.2 in the place where the scroll began a swipe or a zoom straight after it is done, and goes on into the next place', run([0, true, 'room'], [16, false, 'room'], [32, false, 'room'], [48, false, 'next']) === '----')
+  const lean = (...events) => { const held = G.wheelLeans(170); return events.map(([at, scrolls]) => held(at, scrolls) ? 'x' : '-').join('') }
+  ok('one-floor.hands.lean in the middle of a scroll one event that leans sideways is part of it, three in a row are a swipe, and after a pause the first is',
+    lean([0, true], [16, false], [32, true], [48, false], [64, false], [80, true]) === '-x-xx-' && lean([0, true], [16, false], [32, false], [48, false], [64, false]) === '-xx--' && lean([0, true], [400, false]) === '--' && lean([0, false], [16, false]) === '--')
   const k = (key, more = {}, typing = false) => G.keyMeans({ key, metaKey: false, ctrlKey: false, altKey: false, ...more }, typing)
   ok('one-floor.hand.4 in a field + is text and ⌘+ is the camera; Escape always goes out', k('+') === 'in' && k('+', {}, true) === null && k('=', { metaKey: true }, true) === 'in' && k('Escape', {}, true) === 'out' && k('0') === null && k('0', { metaKey: true }) === 'floor' && k('+', { altKey: true }) === null)
 }

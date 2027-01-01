@@ -41,6 +41,26 @@ export function wheelRun(gap: number): (at: number, scrolls: boolean, place: str
   }
 }
 
+/**
+ * M1410. Fingers that scroll a list do not go straight down. One event of them that leans sideways was taken for a slide
+ * to the next room, and a slide once begun keeps the wheel: the rest of the scroll zoomed out to the floor. So in the
+ * middle of a scroll a lean is meant when three come in a row, and until then it is part of the scroll.
+ */
+const MEANT = 3
+export function wheelLeans(gap: number): (at: number, scrolls: boolean) => boolean {
+  let last = -Infinity, scrolling = false, leaning = 0
+  return (at, scrolls) => {
+    if (at - last > gap) scrolling = false
+    last = at
+    if (scrolls) { scrolling = true; leaning = 0; return false }
+    if (!scrolling) return false
+    leaning += 1
+    if (leaning < MEANT) return true
+    scrolling = false
+    return false
+  }
+}
+
 /** A press that may become a drag of the ground: not on a control, on text to select, or in a terminal. */
 const NOT_GROUND = 'button, a, input, textarea, select, summary, label, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="separator"], .xterm, webview, p, li, h1, h2, h3, h4, pre, code, [data-no-pan]'
 

@@ -3,7 +3,7 @@ import type { Annotation } from '@shared/annotations'
 import type { PersistedStarter } from '@shared/starter'
 import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
 import { seedAfter } from '@renderer/panels/recover'
-import { useCallback, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { Registry } from '@renderer/session/session-registry'
 import { installPointerCorrection } from '@renderer/components/xterm-pointer'
 import type { Panel } from '@renderer/panels/panels'
@@ -130,6 +130,17 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
     setMergedData, setFlipped
   } = deps
 
+  // M1410. What was set just before a switch is in the refs only once React has drawn, and the switch saves the refs: a
+  // note that a step or a plan's line had just added was in neither workspace. One more state, set behind those, says when.
+  const [draws, setDraws] = useState(0)
+  const drawnRef = useRef<{ asked: number; waits: Array<{ at: number; go: () => void }> }>({ asked: 0, waits: [] })
+  useLayoutEffect(() => {
+    const ready = drawnRef.current.waits.filter((w) => w.at <= draws)
+    drawnRef.current.waits = drawnRef.current.waits.filter((w) => w.at > draws)
+    for (const w of ready) w.go()
+  }, [draws])
+  const drawn = (): Promise<void> => new Promise((go) => { const at = ++drawnRef.current.asked; drawnRef.current.waits.push({ at, go }); setDraws(at) })
+
   /**
    * A workspace switch is a SECOND BOOT — not merely shaped like one.
    *
@@ -212,6 +223,7 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
       // chords silently dead for the rest of the run, which is a worse
       // failure than the corruption it was taken to prevent.
       try {
+        await drawn()
         const wasMerged = mergedRef.current
         const preMerge = preMergeRef.current
         if (wasMerged) {

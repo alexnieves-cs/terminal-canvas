@@ -134,6 +134,9 @@ async function run(v) {
   const went2 = await until(() => notes()[1] === before[1] + 1, 8000)
   ok('one-behind.flow.2 and one that goes there by a step of its own goes on there', went2 === true && notes()[0] === before[0] && chats().length === had + 1, say({ had, chats: chats(), before, now: notes(), said: await said() }))
   await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
+  await flow(step('n', 'note-add sticky'), step('go', `workspace ${other}`)); await sleep(1500)
+  ok('one-behind.flow.3 what was added just before a switch is saved where it was added', notes()[0] === before[0] + 1, say({ before, now: notes() }))
+  await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
   }
 
   // ── M1409. A new chat never takes a conversation that main still holds, or one a folder is kept for ──
