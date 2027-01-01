@@ -58,7 +58,9 @@ app.whenReady().then(async () => {
   ok('view.quiet.2 a still tile is hardly ever painted', still <= 1, `a second: ${still}`)
 
   // By hand.
-  await run(`s.setLive(true); s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(400)`)
+  await run(`s.setLive(true); s.go({ level: 'screen', roomId: 'r', panelId: 't1', outside: true }); await sleep(400)`)
+  ok('view.full.3 opened from outside it is shown, and a Return you were typing does not press Take over', await run(`return $('.zv-term .xterm') !== null && document.activeElement.closest('.zv-full') === null`), await run('return document.activeElement.outerHTML.slice(0, 80)'))
+  await run(`s.go({ level: 'room', roomId: 'r' }); await sleep(300); s.go({ level: 'screen', roomId: 'r', panelId: 't1' }); await sleep(400)`)
   ok('view.full.1 at full size it is the real terminal, and the keyboard is on Take over', await run(`return $('.zv-term .xterm') !== null && document.activeElement.textContent === 'Take over'`))
   await run(`$('.zv-term textarea').focus()`)
   press('x'); await sleep(150)

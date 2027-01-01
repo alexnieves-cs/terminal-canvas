@@ -21,8 +21,6 @@ after the first blank, so that it does not start inside a key. A colour, a title
 counts as that blank. Only where there is no blank at all does a code that moves the cursor or clears a line count. A window
 with neither is still shown as it is.
 
-The practice room also answers the door that M1211 added, `lane.history`, by saying that it keeps no versions.
-
 `one-memory.sheet.2` was red on the Mac only: it selected the old words with Ctrl+A. It now selects them in the page.
 
 Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth` `depth.all.3` and `.4`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.

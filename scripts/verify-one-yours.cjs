@@ -85,7 +85,13 @@ writeFileSync(join(DIR, 'one-yours.html'), '<!doctype html><html><head><meta cha
 if (process.platform === 'linux') for (const [k, v] of [['enable-unsafe-swiftshader'], ['ignore-gpu-blocklist']]) app.commandLine.appendSwitch(k, v)
 app.on('window-all-closed', () => {})
 const shells = new Map(), born = [], sizes = []
-const finish = (code) => { for (const s of shells.values()) try { s.kill() } catch { /* gone */ } app.exit(code) }
+const ends = []
+/** Waits for the shells: one that ends while the program closes takes it down after every check has passed. */
+const finish = async (code) => {
+  for (const s of shells.values()) try { s.kill() } catch { /* gone */ }
+  await Promise.race([Promise.all(ends), new Promise((done) => setTimeout(done, 3000))])
+  app.exit(code)
+}
 setTimeout(() => { console.log('FAIL  yours.watchdog did not finish in 90s'); finish(1) }, 90_000).unref()
 
 app.whenReady().then(async () => {
@@ -93,7 +99,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('create', (_e, s) => {
     born.push(s.panelId)
     const p = pty.spawn('/bin/sh', [], { cols: s.cols, rows: s.rows, cwd: s.cwd === '~' ? '/' : s.cwd, env: { PATH: process.env.PATH, PS1: '$ ', TERM: 'xterm-256color' } })
-    shells.set(s.panelId, p)
+    shells.set(s.panelId, p); ends.push(new Promise((done) => p.onExit(done)))
     p.onData((data) => { if (!win.isDestroyed()) win.webContents.send('data', { panelId: s.panelId, data }) })
     p.onExit((e) => { if (!win.isDestroyed()) win.webContents.send('exit', { panelId: s.panelId, exitCode: e.exitCode }) })
     return { panelId: s.panelId, pid: p.pid, command: 'sh', cwd: s.cwd, reattached: false }
@@ -156,6 +162,22 @@ app.whenReady().then(async () => {
     eq('yours.type.2 with ⌘ it is the way out, as the button says, and nobody else hears it', await js(`return strays`), []); await sleep(200)
     ok('yours.same.1 in and out, it is the same program with the same size', shells.get('odd').pid === pid && born.length === 2 && sizes.filter((x) => x === 'odd').length === before, JSON.stringify({ born, sizes, before }))
 
+    /* Shown by something else than a press here, while somebody types. */
+    await js(`const f = document.createElement('input'); f.id = 'typing'; document.querySelector('.room').append(f); f.focus()`)
+    key('hel'); await js(`go({ level: 'screen', roomId: 'web', panelId: 'odd', outside: true })`)
+    await until(`document.querySelector('.yours-full .xterm')`, 'the terminal, shown'); await sleep(600)
+    key('echo no-$((40+4))\r'); await sleep(400)
+    const shownOnly = await js(`return { ran: tail('odd').includes('no-44'), typed: tail('odd').includes('echo no-'), on: document.activeElement.closest('.xterm') === null }`)
+    eq('yours.outside.1 shown from outside it is seen and does not take the keyboard, so that what you were typing does not run in it', shownOnly, { ran: false, typed: false, on: true })
+    await js(`document.querySelector('.yours-full .xterm').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+    shells.get('odd').kill(); await until(`btn('Start it again') !== undefined && document.activeElement === btn('Start it again')`, 'the keyboard on Start it again, once somebody has pressed in it')
+    await js(`btn('Start it again').click()`); await until(`document.activeElement.closest('.xterm')`, 'the keyboard in it again')
+    await js(`go({ level: 'room', roomId: 'web' })`); await until(`window.place.level === 'room' && tiles().length === 2`, 'the room'); await js(`go({ level: 'screen', roomId: 'web', panelId: 'odd', outside: true })`)
+    await until(`document.querySelector('.yours-full .xterm')`, 'it, shown again'); shells.get('odd').kill(); await until(`btn('Start it again') !== undefined`, 'its end')
+    await js(`btn('Start it again').click()`); await until(`document.activeElement.closest('.xterm')`, 'the keyboard in it after a press without a pointer')
+    ok('yours.outside.2 once you press in it, it gives and takes the keyboard as any of yours does', true)
+    await js(`document.querySelector('#typing')?.remove(); go({ level: 'room', roomId: 'web' }); window.strays?.splice(0)`); await until(`window.place.level === 'room' && tiles().length === 2`, 'the room after that'); await sleep(200)
+
     /* Out, and back. */
     await js(`btn('Take Database out').click()`)
     await until(`tiles().length === 1`, 'one tile')
@@ -163,7 +185,7 @@ app.whenReady().then(async () => {
     const out = await js(`return { on: document.activeElement.getAttribute('role'), still: panelIds().includes('odd'), run: registry.get('odd').status.kind, free: btn('Bring one in') !== undefined }`)
     await js(`btn('Undo').click()`)
     await until(`tiles().length === 2`, 'it back')
-    eq('yours.out.1 taken out it is on the canvas only and goes on, and Undo brings it back', [out, born.length], [{ on: 'status', still: true, run: 'running', free: true }, 2])
+    eq('yours.out.1 taken out it is on the canvas only and goes on, and Undo brings it back', [out, born.length], [{ on: 'status', still: true, run: 'running', free: true }, 4])
 
     /* New, from the room. */
     await js(`btn('New terminal').click()`)
@@ -201,7 +223,7 @@ app.whenReady().then(async () => {
     eq('yours.end.2 what it said last is still there to read', await js(`return [tail('odd').includes('last-words'), document.querySelectorAll('.yours-full canvas.zv-picture').length]`), [true, 1])
     await js(`btn('Start it again').click()`)
     await until(`document.activeElement.closest('.xterm')`, 'it again')
-    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 3)
+    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 5)
 
     /* The same through the real camera, which puts the keyboard on the level when it lands. */
     await open({ camera: '1' })

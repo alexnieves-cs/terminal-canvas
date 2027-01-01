@@ -100,7 +100,7 @@ async function main() {
     if (marks.started !== undefined) {
       // The last press first: the yes that confirms it, then Accept on the proof, then the way to the proof.
       if (await app.js(`document.querySelector('.one [data-proof-confirm]:not(:disabled):not([aria-disabled]), .one [data-proof-accept]:not(:disabled):not([aria-disabled]), .one [data-proof-of] button') !== null`).catch(() => false)) await reading()
-      const sure = await app.js(`(() => { const b = document.querySelector('.one [data-proof-confirm]'); if (b && !b.disabled) b.click(); return b ? b.textContent.trim() : '' })()`).catch(() => '')
+      const sure = await app.js(`(() => { const b = document.querySelector('.one [data-proof-confirm]'); if (!b || b.disabled || b.ariaDisabled === 'true') return ''; b.click(); return b.textContent.trim() })()`).catch(() => '')
       const done = sure || await press('/^Accept/') || await press('/^See the proof$/')
       if (done) { mark(sure ? 'pressed-yes' : done === 'See the proof' ? 'proof' : 'pressed-accept'); say('PRESSED', done); moved = Date.now(); await R.sleep(1500); await shot(sure ? 'after-yes' : 'proof') }
     }
