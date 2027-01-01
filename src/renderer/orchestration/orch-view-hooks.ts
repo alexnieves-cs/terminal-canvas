@@ -159,7 +159,7 @@ export function useOrchOutput(panelId: string | null, kind: OrchRosterRow['kind'
       void window.canvas.scrollback.tail({ panelId, lines: 28 }).then(
         (got) => {
           if (cancelled) return
-          setLines(got.length === 0 ? got : outward(got.join('\n'), `panel ${panelId}`).text.split('\n'))
+          setLines(got.length === 0 ? got : outward(got.join('\n'), `panel ${panelId}`, { start: 'line' }).text.split('\n'))
         },
         () => { if (!cancelled) setLines([]) }
       )

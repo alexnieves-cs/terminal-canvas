@@ -1,4 +1,5 @@
 import { parseAutoCheck, type AutoCheck, type AutoModeId, AUTO_MODE_IDS } from './auto'
+import { outwardClip } from './outward'
 import type { RateLimitState } from './rate-limit'
 import type { PersistedWorkItem } from './work-items'
 
@@ -138,7 +139,7 @@ export function parseTonightBatch(raw: unknown): { kind: 'ok'; batch: TonightBat
     if (check.kind === 'refused') return { kind: 'refused', reason: `${n}: ${check.reason}` }
     ids.add(o.id)
     tasks.push({
-      id: o.id, panelId: o.panelId, title: typeof o.title === 'string' && o.title.trim() !== '' ? o.title.trim() : o.task.trim().split('\n')[0].slice(0, 80), task: o.task.trim(),
+      id: o.id, panelId: o.panelId, title: typeof o.title === 'string' && o.title.trim() !== '' ? o.title.trim() : outwardClip(o.task.trim().split('\n')[0], 80, ''), task: o.task.trim(),
       ...(o.mode === undefined ? {} : { mode: o.mode as AutoModeId }),
       ...(check.check === undefined ? {} : { check: check.check }),
       ...(o.budgetUsd === undefined || o.budgetUsd === 0 ? {} : { budgetUsd: o.budgetUsd as number }),

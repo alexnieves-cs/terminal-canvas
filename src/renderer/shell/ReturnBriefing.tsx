@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { cloudMorningItems, withCloudMorning } from '@shared/cloud-lane'
 import { useCloudLanes } from '@renderer/work/cloud-lanes-store'
-import { outward } from '@shared/outward'
+import { outward, outwardClip } from '@shared/outward'
 import type { TimelineEntry } from '@shared/run-ledger'
 import {
   buildReturnBriefing, sinceWords,
@@ -79,7 +79,7 @@ export function useReturnBriefing(deps: BriefingDeps): ReturnBriefing | null {
         panelIds: [...membersOf(t.id)],
         timeline: timelines.rows.get(t.id) ?? [],
         ...(handoff === undefined ? {} : { handoff: { actionLabel: handoff.actionLabel, detail: handoff.detail, state: handoff.state, ...(handoff.changes === undefined ? {} : { files: handoff.changes.files }) } }),
-        ...(reply === undefined || t.panelId === undefined ? {} : { lastReply: { panelId: t.panelId, at: reply.at, excerpt: text.length > EXCERPT_MAX ? `${text.slice(0, EXCERPT_MAX - 1)}…` : text } }),
+        ...(reply === undefined || t.panelId === undefined ? {} : { lastReply: { panelId: t.panelId, at: reply.at, excerpt: outwardClip(text, EXCERPT_MAX) } }),
         labelOf
       }
     }), decisions)

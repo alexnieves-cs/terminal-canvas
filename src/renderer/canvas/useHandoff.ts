@@ -222,7 +222,7 @@ export function useHandoff(deps: HandoffDeps): void {
           continue
         }
         void window.canvas.scrollback.tail({ panelId: sourceId, lines: HANDOFF_MAX_LINES }).then((rawTail) => {
-          const tail = rawTail.length === 0 ? rawTail : outward(rawTail.join('\n'), `panel ${sourceId}`).text.split('\n')
+          const tail = rawTail.length === 0 ? rawTail : outward(rawTail.join('\n'), `panel ${sourceId}`, { start: 'line' }).text.split('\n')
           if (tail.length === 0) {
             setResult(key, scrollbackEnabled()
               ? 'skipped: no output recorded'
