@@ -239,10 +239,16 @@ async function runOnce(tree, f, index) {
     for (const p of f.only) {
       at = p
       // Once through first, kept out of the numbers.
-      await go(p, 1500)
-      const r = await go(p, f.seconds * 1000)
-      // Its frames are still true, and so are the runs before it.
-      if (r.failed !== null) { console.log(`FAILED ${tree.label} ${p}: ${r.failed}`); process.exitCode = 1 }
+      let r
+      try { await go(p, 1500); r = await go(p, f.seconds * 1000) } catch (e) {
+        // It never got to where the phase begins. The phases and runs before it are still true.
+        if (stuck) throw e
+        console.log(`FAILED ${tree.label} ${p}: ${e.message}`)
+        if (tree.label !== 'before') process.exitCode = 1
+        continue
+      }
+      // Its frames are still true, and so are the runs before it. The base may fail: that is what it is compared for.
+      if (r.failed !== null) { console.log(`FAILED ${tree.label} ${p}: ${r.failed}`); if (tree.label !== 'before') process.exitCode = 1 }
       out.phases[p] = r
       say(`${p}: 95 of 100 under ${stats(r.dts).p95} ms, longest ${stats(r.dts).max}`)
       if (f.shots !== null && index === 0) { mkdirSync(f.shots, { recursive: true }); const { data } = await app.page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(f.shots, `${tree.label}-${p}.png`), Buffer.from(data, 'base64')) }
@@ -251,7 +257,7 @@ async function runOnce(tree, f, index) {
     out.busyChats = busy
     out.memoryMb = Math.round(R.processTree(app.pid).filter((x) => /electron|crashpad/i.test(x.comm)).reduce((a, x) => a + x.rssKb, 0) / 1024)
     if (f.profile && index === 0) for (const p of f.only) { at = `${p}, profiled`; say(`${p}, profiled`); await app.js(`window.__bench.start('${p}', ${JSON.stringify(idOf[p] ?? null)})`); out.profile[p] = await profiled(app, () => app.js(`window.__bench.run('${p}', 3000, ${JSON.stringify(idOf[p] ?? null)}).then(() => 0)`)) }
-    say(['bare', ...f.only].map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
+    say(['bare', ...f.only].filter((p) => out.phases[p]).map((p) => { const s = stats(out.phases[p].dts); return `${p} ${s.p95}/${s.max}` }).join(', ') + ` (p95/longest), ${busy} chats still at work`)
     return out
   } catch (e) {
     if (!stuck || out === null) throw e
@@ -280,7 +286,7 @@ async function runOnce(tree, f, index) {
   console.log(['phase', 'tree', 'frames', 'p50', 'p95', 'p95 by run', 'longest', `>${LIMIT_MS}ms %`, `>${WORST_MS}ms`, 'canvas renders/s'].map((x, i) => x.padEnd(i === 5 ? 26 : 10)).join(''))
   for (const p of ['bare', ...f.only]) for (const t of trees) {
     const mine = runs.filter((r) => r.tree === t.label && r.phases[p]).map((r) => r.phases[p])
-    if (mine.length === 0) { console.log(`${p.padEnd(10)}${t.label.padEnd(10)}nothing: the app was stuck`); continue }
+    if (mine.length === 0) { console.log(`${p.padEnd(10)}${t.label.padEnd(10)}nothing: the app was stuck, or never got there`); continue }
     const dts = mine.flatMap((r) => r.dts), s = stats(dts)
     const row = { ...s, over: round(100 * dts.filter((d) => d > LIMIT_MS).length / dts.length), worst: dts.filter((d) => d > WORST_MS).length, p95ByRun: mine.map((r) => stats(r.dts).p95), canvasPerS: round(mine.reduce((a, r) => a + (r.canvas ?? 0), 0) / mine.reduce((a, r) => a + r.took / 1000, 0)), hidden: mine.some((r) => r.hidden), levels: [...new Set(mine.flatMap((r) => r.levels))] }
     ;(summary[t.label] ??= {})[p] = row
