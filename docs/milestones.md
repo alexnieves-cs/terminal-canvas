@@ -666,6 +666,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1310 | A door for your phone on your own network, and who may use it. [Log](build-log/m1310-phone-door.md). | ✅ done |
 | M1311 | The phone's page, and pairing on the Mac. [Log](build-log/m1311-phone-page.md). | ✅ done |
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
+| M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 
