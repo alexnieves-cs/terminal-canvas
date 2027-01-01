@@ -644,6 +644,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1211 | Every file of a change, as it stood at every step it was made in. [Log](build-log/m1211-history.md). | ✅ done |
 | M1212 | Drag back through how a change was made. [Log](build-log/m1212-player.md). | ✅ done |
 | M1213 | A proof reads at a glance, and Accept leads on. [Log](build-log/m1213-glance.md). | ✅ done |
+| M1214 | The files and checks on a proof open at three depths. [Log](build-log/m1214-made.md). | ✅ done |
 | M1220 | A thing can be one line, short, or all of it, and a pinch goes between them. [Log](build-log/m1220-three-depths.md). | ✅ done |
 | M1221 | Short forms of words, runs, changes and plans, made by rule. [Log](build-log/m1221-short-forms.md). | ✅ done |
 | M1222 | What an agent said, ran and changed opens and folds in its own screen. [Log](build-log/m1222-depths-in-an-agents-screen.md). | ✅ done |
@@ -674,6 +675,8 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1280 | The new window has its settings, and names are tinted as you type them. [Log](build-log/m1280-settings-and-names.md). | ✅ done |
 | M1281 | What happens in a room is seen, and heard if you want. [Log](build-log/m1281-what-happens-is-seen.md). | ✅ done |
 | M1282 | One light falls on everything in the new design, and it goes further than the prototype. [Log](build-log/m1282-one-light.md). | ✅ done |
+| M1283 | Accepted work folds up and lands in its room. [Log](build-log/m1283-accepted-work-goes-home.md). | ✅ done |
+| M1284 | No words over the buttons of what waits for you. [Log](build-log/m1284-no-words-over-the-answer.md). | ✅ done |
 | M1290 | A practice project a first room can work on, whose change can be seen. [Log](build-log/m1290-a-first-project.md). | ✅ done |
 | M1291 | A new person sees one thing to do, and their first room starts from it. [Log](build-log/m1291-the-way-in.md). | ✅ done |
 | M1292 | With no agent installed, one press opens a practice room with scripted agents. [Log](build-log/m1292-a-practice-room-in-the-app.md). | ✅ done |
@@ -689,6 +692,7 @@ The roadmap contract: one row per milestone, pinned against `docs/build-log/` by
 | M1312 | A key is found whatever stands against it. [Log](build-log/m1312-scrubber-edges.md). | ✅ done |
 | M1400 | The scrubber can be told that a text was cut, so half a key is not shown. [Log](build-log/m1400-cut-keys.md). | ✅ done |
 | M1401 | The places that shorten a text take the keys out of it first. [Log](build-log/m1401-scrub-first.md). | ✅ done |
+| M1402 | One control sets how much you see of what an agent did, and its room remembers it. [Log](build-log/m1402-depth-everywhere.md). | ✅ done |
 
 ### What's next — the v10 run (D01–D20)
 

@@ -21,6 +21,7 @@ import ProofPart from './proof'
 import RoomRunner from './room/runner'
 import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
+import { DepthRoom } from './depth'
 import { Extras } from './extras'
 import { keptAsYours } from '@renderer/canvas/yours-guard'
 import { panelName } from '@renderer/palette/panel-name'
@@ -188,7 +189,8 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
           floor={(plan, shown, hint) => <Floor floor={floor} outside={outside} unread={unread} rooms={rooms} plan={plan} shown={shown} go={setPlace} hint={hint} />}
           part={(p, shown) => {
             const props: PartProps = { engine, place: p, go: setPlace, shown }
-            return p.level === 'room' ? <RoomPart {...props} /> : p.level === 'screen' ? <ScreenPart {...props} /> : p.level === 'proof' ? <ProofPart {...props} /> : null
+            const part = p.level === 'room' ? <RoomPart {...props} /> : p.level === 'screen' ? <ScreenPart {...props} /> : p.level === 'proof' ? <ProofPart {...props} /> : null
+            return p.level === 'floor' ? part : <DepthRoom id={p.roomId}>{part}</DepthRoom>
           }}
         />
       </main>

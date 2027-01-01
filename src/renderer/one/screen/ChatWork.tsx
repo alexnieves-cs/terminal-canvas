@@ -6,20 +6,21 @@ import '../depth/chat.css'
 
 /**
  * M1121, M1222. One thing a chat agent did. `room` is how many lines there is space for. A full screen has space for
- * all of it, and there each thing is as deep as the person wants it. What a person wrote is never folded.
+ * all of it, and there each thing is as deep as the person wants it, kept by `panel` (two agents number their steps
+ * alike). What a person wrote is never folded.
  */
-export const MomentView = memo(function MomentView({ moment: m, room }: { moment: Moment; room: number }): JSX.Element {
-  const full = room === Infinity
+export const MomentView = memo(function MomentView({ moment: m, room, panel = '' }: { moment: Moment; room: number; panel?: string }): JSX.Element {
+  const full = room === Infinity, id = `${panel} ${m.id}`
   switch (m.kind) {
     case 'said': {
       const verdict = m.verdict !== undefined && <b className="zv-verdict">{m.verdict}</b>
       return full
-        ? <WordsDepth className="zv-said" id={m.id} name="What it said" text={m.text} live={m.live} after={verdict} />
+        ? <WordsDepth className="zv-said" id={id} name="What it said" text={m.text} live={m.live} after={verdict} />
         : <div className="zv-said"><p>{plain(m.text)}</p>{verdict}</div>
     }
     case 'told':
       return full
-        ? <Depth className="zv-order" id={m.id} name={`The order: ${m.what}`} line={<>{m.what}{m.undelivered !== undefined && <small>{m.undelivered}</small>}</>} full={<p>{m.text}</p>} />
+        ? <Depth className="zv-order" id={id} name={`The order: ${m.what}`} line={<>{m.what}{m.undelivered !== undefined && <small>{m.undelivered}</small>}</>} full={<p>{m.text}</p>} />
         : <p className="zv-told">{m.what}</p>
     case 'you':
       return <div className="zv-you"><p>{m.text}</p>{m.undelivered !== undefined && <small>{m.undelivered}</small>}</div>
@@ -28,13 +29,13 @@ export const MomentView = memo(function MomentView({ moment: m, room }: { moment
     case 'did':
       return <p className="zv-did" data-state={m.state}><b>{m.verb}</b> <span>{m.what}</span>{SAYS[m.state] !== undefined && <em>{SAYS[m.state]}</em>}</p>
     case 'ran':
-      return full ? <RunDepth id={m.id} command={m.command} output={m.output} state={m.state} /> : (
+      return full ? <RunDepth id={id} command={m.command} output={m.output} state={m.state} /> : (
         <Window title={m.command} sign="$" state={m.state} says={SAYS[m.state]}>
           {m.output !== '' && room > 0 && <pre>{last(m.output.split('\n'), room).join('\n')}</pre>}
         </Window>
       )
     case 'changed': {
-      if (full) return <Changed m={m} />
+      if (full) return <Changed id={id} m={m} />
       const added = m.lines.filter((l) => l.sign === '+').length
       const gone = m.lines.filter((l) => l.sign === '-').length
       return (
@@ -47,13 +48,13 @@ export const MomentView = memo(function MomentView({ moment: m, room }: { moment
   }
 })
 
-function Changed({ m }: { m: Extract<Moment, { kind: 'changed' }> }): JSX.Element {
+function Changed({ id, m }: { id: string; m: Extract<Moment, { kind: 'changed' }> }): JSX.Element {
   const files = useMemo((): ChangeFile[] => {
     const cuts = [0, ...(m.cuts ?? []), m.lines.length]
     return [{ path: shortPath(m.file, 4), is: 'changed', hunks: cuts.slice(1).map((to, i) => ({ lines: m.lines.slice(cuts[i], to) })), ...(m.lines.length === 0 ? { note: 'It did not say what it changed' } : {}) }]
   }, [m])
   const problem = m.state === 'error' ? m.problem || 'It was not changed' : undefined
-  return <ChangeDepth id={m.id} files={files} state={m.state} problem={problem} />
+  return <ChangeDepth id={id} files={files} state={m.state} problem={problem} />
 }
 
 function Window({ title, sign, says, state, children }: { title: string; sign?: string; says?: string; state: string; children?: JSX.Element | false }): JSX.Element {
