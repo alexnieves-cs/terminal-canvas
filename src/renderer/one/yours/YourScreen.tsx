@@ -27,8 +27,12 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   const rect = panel?.rect
 
   /** Opened by something else than a press here, and nobody has touched it since. */
-  const outside = useRef(false)
-  useEffect(() => { if (shown) outside.current = place.outside === true }, [shown])
+  const outside = useRef(false), came = useRef<{ at?: typeof place; shown: boolean }>({ shown: false })
+  useEffect(() => {
+    // A pinch that springs back arrives again at the same place, and a second show of this one finds somebody here.
+    if (shown && !came.current.shown && came.current.at !== place) outside.current = place.outside === true
+    came.current = { at: shown ? place : came.current.at, shown }
+  }, [shown, place])
   const touched = (): void => { outside.current = false }
 
   const due = shown && session !== undefined && !session.spawned && !asleep
@@ -72,7 +76,7 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
   )
   const name = nameOf(panel)
   return (
-    <section className="zv-full yours-full" aria-label={`${name}, your terminal`} onPointerDownCapture={touched} onKeyDownCapture={onRepeat} onKeyDown={onKey}>
+    <section className="zv-full yours-full" aria-label={`${name}, your terminal`} onPointerDownCapture={touched} onClickCapture={touched} onKeyDownCapture={onRepeat} onKeyDown={onKey}>
       <div className="yours-screen" data-full>
         <header className="zv-head"><b>{placeOf(panel)}</b></header>
         {asleep
