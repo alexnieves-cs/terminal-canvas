@@ -402,14 +402,20 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   useEffect(() => {
     const el = host.current
     if (el === null) return undefined
-    const at = (e: MouseEvent): Point => { const b = el.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top } }
+    // M1279. Under way nothing is read from the page: a read makes the browser work out the frame that was just written, and then it does it again.
+    const underWay = (): boolean => hand.current !== null || flying.current !== null
+    let corner: Point | null = null
+    const at = (e: MouseEvent): Point => {
+      if (corner === null || !underWay()) { const b = el.getBoundingClientRect(); corner = { x: b.left, y: b.top } }
+      return { x: e.clientX - corner.x, y: e.clientY - corner.y }
+    }
     const layerNow = (): Element | null => layers.current.get(keyOf(now.current.place)) ?? null
     const onWheel = (e: WheelEvent): void => {
       const target = e.target instanceof Element ? e.target : el
       const { place: here, plan: f, size: s } = now.current
       const means = wheelMeans(e, {
-        // Not asked during a pinch: it reads styles, and that makes the browser work out the last frame twice.
-        scrolls: !e.ctrlKey && !e.metaKey && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
+        // What a push set out to do it goes on doing, whatever comes under the pointer.
+        scrolls: !e.ctrlKey && !e.metaKey && !underWay() && scrollsUnder(target, layerNow(), Math.abs(e.deltaY) >= Math.abs(e.deltaX)),
         tall: here.level === 'floor' && hand.current === null && flying.current === null && f.height > s.height + 1
       })
       if (means.do === 'leave') return
