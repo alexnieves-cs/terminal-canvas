@@ -19,6 +19,7 @@ buildSync({
     export { taskSeedFromPaste } from './src/shared/paste-task'
     export { stepTitle } from './src/shared/agent-run'
     export { parseDiffLines } from './src/main/git-args'
+    export { createScrollbackLog } from './src/main/scrollback-log'
     export * as fit from './src/shared/backend-fit'
   `, resolveDir: ROOT, loader: 'ts' },
   outfile: out, bundle: true, platform: 'node', format: 'cjs', logLevel: 'error',
@@ -134,6 +135,26 @@ for (let n = 1140; n < 1210; n++) {
 }
 ok('scrub-places.handoff.1 a conversation handed to another agent is not cut inside a key, and the count says what was taken out', handed.length === 0, say(handed))
 
-const failed = results.filter((x) => !x.pass)
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
-process.exit(failed.length === 0 ? 0 : 1)
+async function scrollback() {
+  const logs = mkdtempSync(join(tmpdir(), 'scrub-scroll-')), bad = []
+  try {
+    const half = Math.floor(key.length / 2), a = key.slice(0, half + 8), b = key.slice(half + 8)
+    // A blank after a colour inside the key; a cursor move or a cleared line right after it, with no blank to the end.
+    const ways = { colour: [`${a}\x1b[31m${b} after`, 'after'], 'long colour': [`${a}\x1b[38;2;10;20;30m${b} after`, 'after'], title: [`${a}\x1b]0;a title\x07${b} after`, 'after'], move: [`${key}\x1b[5;1Hafter`, 'after'], clear: [`${key}\x1b[2Kafter`, 'after'] }
+    for (const [name, [text, rest]] of Object.entries(ways)) {
+      for (let into = 1; into < half; into++) {
+        const log = M.createScrollbackLog({ dir: logs, tailWindowBytes: text.length - into }), id = `${name.replace(' ', '')}${into}`
+        log.append(id, `${text}`); await log.idle(id)
+        const shown = (await log.tail(id, 5)).join('\n')
+        if (shows(shown, secret) || !shown.includes(rest)) bad.push(`${name} ${into}: ${shown}`)
+      }
+    }
+  } finally { rmSync(logs, { recursive: true, force: true }) }
+  ok('scrub-places.scrollback.1 the end of a log that starts inside a key shows no part of it: a colour or a title does not end the word, a cursor move or a cleared line does', bad.length === 0, say(bad))
+}
+
+scrollback().then(() => {
+  const failed = results.filter((x) => !x.pass)
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
+  process.exit(failed.length === 0 ? 0 : 1)
+}, (e) => { console.error(e); process.exit(1) })
