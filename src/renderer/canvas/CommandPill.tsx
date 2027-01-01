@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX, type MutableRefObject } from 'react'
 import type { PaletteActions } from '@renderer/palette/commands'
 import { isChatPanel, isTerminalPanel, type Panel } from '@renderer/panels/panels'
-import { getChat, useChatsVersion } from '@renderer/chat/chat-store'
+import { getChat, useShellChatsVersion } from '@renderer/chat/chat-store'
 import { chatStateInput } from '@renderer/chat/chat-model'
 import { getAgentState, onAgentTransition } from '@renderer/session/agent-state-store'
 import { useAttentionQueue, type AttentionCensus } from '@renderer/session/useAttentionQueue'
@@ -135,7 +135,7 @@ export function CommandPill(props: CommandPillProps): JSX.Element {
   // M438. The redesign line reads F2's queue. The same census is published
   // for the dock and the Sessions host. Empty, the rest button below stays
   // the one the panels suite presses.
-  const chatsVersion = useChatsVersion()
+  const chatsVersion = useShellChatsVersion()
   const [agentTick, setAgentTick] = useState(0)
   const census = useMemo(() => attentionCensus(panels), [panels, chatsVersion, agentTick])
   useLayoutEffect(() => { publishAttentionCensus(census) }, [census])

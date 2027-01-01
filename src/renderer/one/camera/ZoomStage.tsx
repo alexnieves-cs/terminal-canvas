@@ -8,6 +8,7 @@ import {
   boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
 } from './levels'
+import { setCoverMoving } from '@renderer/covered'
 import './camera.css'
 
 /**
@@ -77,6 +78,8 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
   const [last, setLast] = useState(place)
   const [leaving, setLeaving] = useState<readonly Place[]>([])
   const [moving, setMoving] = useState(false)
+  // What the covered canvas has to catch up with waits for the camera.
+  useLayoutEffect(() => { setCoverMoving(moving); return () => { setCoverMoving(false) } }, [moving])
   // While rendering, so the level being left is never unmounted for a frame, nor told it is at rest.
   if (!samePlace(last, place)) { setLast(place); setLeaving([...leaving.filter((p) => !samePlace(p, place)), last]); setMoving(true) }
 

@@ -5,7 +5,7 @@ import type { AgentSessionEvent, AgentSessionSnapshot, CapHold } from '@shared/a
 import type { TranscriptTurn } from '@shared/transcript'
 import type { AutoStatus } from '@shared/auto'
 import { approvalAction, toolArgument, type LiveMessage } from './chat-model'
-import { isCovered, onCoverChange } from '../covered'
+import { isCovered, isCoverMoving, onCoverChange } from '../covered'
 import type { PendingApproval } from '@renderer/shell/rail-sections'
 
 /**
@@ -67,18 +67,28 @@ const states = new Map<string, ChatState>()
  *  lead do too, and a fifth of a second is not seen there), and to a 7.x reader of one chat. */
 const VERSION_MS = 200
 const CHAT_MS = 1000
+/** M1274. And while the new window's camera moves, a wait goes on for this long at most: a render of the canvas is a frame missed. */
+const MOVING_MS = 3000
+const STEP_MS = 250
 
 /**
  * M1271. `run` at once, as ever, while the canvas is seen. While the One zoom window covers it, at most once in
  * `ms`: thirty agents at work change a chat some eighty times a second, and each change rendered a canvas nobody
  * could see. Nothing is dropped: what came in between is told at the end of the wait, or when the cover goes.
  */
-function whileCovered(ms: number, run: () => void): (() => void) & { stop(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const flush = (): void => { if (timer === undefined) return; clearTimeout(timer); timer = undefined; run() }
+function whileCovered(ms: number, run: () => void, patient = false): (() => void) & { stop(): void; unseen(): void } {
+  let timer: ReturnType<typeof setTimeout> | undefined, owed = false
+  const flush = (): void => { if (!owed) return; clearTimeout(timer); timer = undefined; owed = false; run() }
+  const wait = (delay: number, left: number): void => {
+    timer = setTimeout(() => { if (patient && left > 0 && isCoverMoving()) wait(STEP_MS, left - STEP_MS); else flush() }, delay)
+  }
   const off = onCoverChange(flush)
-  const tell = (): void => { if (!isCovered()) run(); else timer ??= setTimeout(flush, ms) }
-  return Object.assign(tell, { stop: () => { off(); clearTimeout(timer); timer = undefined } })
+  const tell = (): void => { if (!isCovered()) { owed = true; flush(); return } owed = true; if (timer === undefined) wait(ms, MOVING_MS) }
+  return Object.assign(tell, {
+    stop: () => { off(); clearTimeout(timer); timer = undefined; owed = false },
+    /** Something changed that only somebody looking would want: told when the cover goes, or along with what cannot wait. */
+    unseen: () => { owed = true }
+  })
 }
 
 const listeners = new Map<string, Set<() => void>>()
@@ -112,6 +122,20 @@ export function useChatsVersion(): number {
   )
 }
 
+/**
+ * M1274. The same for the 7.x app itself. Covered, all of it hears once a second and together, because each
+ * notice renders the canvas, twice; the new window's own readers keep `useChatsVersion`.
+ */
+const shellListeners = new Set<() => void>()
+const tellShell = whileCovered(CHAT_MS, () => { for (const cb of [...shellListeners]) cb() }, true)
+export function useShellChatsVersion(): number {
+  return useSyncExternalStore(
+    (cb) => { shellListeners.add(cb); return () => { shellListeners.delete(cb) } },
+    () => chatsVersion,
+    () => chatsVersion
+  )
+}
+
 /** The same state with more of the live answer's text. Nothing that is read across chats changed. */
 function updateText(id: string, next: ChatState): void {
   states.set(id, next)
@@ -123,6 +147,7 @@ function update(id: string, next: ChatState): void {
   chatsVersion += 1
   notify(id)
   tellVersion()
+  tellShell()
   syncApprovals()
   syncHolds()
 }
@@ -281,13 +306,22 @@ export function subscribeChat(id: string, cb: () => void): () => void {
   }
 }
 
-/** For the 7.x app: a chat the One zoom window covers catches up once a second. The new window takes `subscribeChat`. */
+/** What a panel nobody can see still acts on. Its words, its turns and its cost are for somebody looking. */
+const actsAlike = (a: ChatState, b: ChatState): boolean =>
+  a.snapshot?.status === b.snapshot?.status && a.snapshot?.pending === b.snapshot?.pending && a.insert === b.insert && a.scrollTo === b.scrollTo && a.refusal === b.refusal
+
+/**
+ * For the 7.x app: a chat the One zoom window covers hears of what it must act on within a second, and of the rest
+ * when it is seen again. The new window takes `subscribeChat`.
+ */
+export function subscribeShellChat(id: string, cb: () => void): () => void {
+  let heard = getChat(id)
+  const tell = whileCovered(CHAT_MS, () => { heard = getChat(id); cb() }, true)
+  const off = subscribeChat(id, () => { if (isCovered() && actsAlike(heard, getChat(id))) tell.unseen(); else tell() })
+  return () => { off(); tell.stop() }
+}
 export function useChat(id: string): ChatState {
-  const subscribe = useCallback((cb: () => void) => {
-    const tell = whileCovered(CHAT_MS, cb)
-    const off = subscribeChat(id, tell)
-    return () => { off(); tell.stop() }
-  }, [id])
+  const subscribe = useCallback((cb: () => void) => subscribeShellChat(id, cb), [id])
   return useSyncExternalStore(subscribe, () => getChat(id), () => getChat(id))
 }
 

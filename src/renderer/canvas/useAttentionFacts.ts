@@ -3,7 +3,7 @@ import { useAttentionIds } from '@renderer/session/agent-state-store'
 import { type Tone, TONE_NEEDS_YOU, TONE_WORKING } from '@renderer/panels/panel-state'
 import { setEdgeContext } from './useEdgeActivity'
 import { enabledEdges } from './run-model'
-import { useApprovals, useChatsVersion, getChat } from '@renderer/chat/chat-store'
+import { useApprovals, useShellChatsVersion, getChat } from '@renderer/chat/chat-store'
 import { type RunLiveFact, projectSession } from '@shared/run-outcome'
 import { isChatPanel, type Panel } from '@renderer/panels/panels'
 import { useTaskHandoffs } from './useTaskHandoffs'
@@ -87,7 +87,7 @@ export function useAttentionFacts(deps: UseAttentionFactsDeps) {
   // M76. The pending requests with the panel's label, for the palette's
   // Allow/Deny rows. The label is the same one the rail row shows.
   const pendingApprovals = useApprovals()
-  const chatsVersion = useChatsVersion()
+  const chatsVersion = useShellChatsVersion()
   const liveRunFacts = useMemo<Readonly<Record<string, RunLiveFact>>>(() => {
     const out: Record<string, RunLiveFact> = {}
     for (const panel of panels) {

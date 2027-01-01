@@ -30,23 +30,38 @@ const own = ({ teammates }: NamedFrom, panel: Panel): string | undefined => {
 /** M407's rule: a number once given is kept while the app runs, so closing the first does not rename the second. */
 const NUMBERS = new Map<string, { name: string; n: number }>()
 
+/** The numbers are given for a whole canvas at once: asked panel by panel, thirty agents were nine hundred names a read. */
+const given = new WeakMap<readonly Panel[], NamedFrom['teammates']>()
+function number(from: NamedFrom): void {
+  if (given.has(from.panels) && given.get(from.panels) === from.teammates) return
+  given.set(from.panels, from.teammates)
+  const taken = new Map<string, Set<number>>(), fresh: { id: string; name: string }[] = []
+  for (const panel of from.panels) {
+    const name = own(from, panel) === undefined ? plain(panel) : undefined
+    if (name === undefined) continue
+    const id = panel.rect.id, kept = NUMBERS.get(id), used = taken.get(name) ?? new Set()
+    taken.set(name, used)
+    if (kept?.name === name && !used.has(kept.n)) used.add(kept.n)
+    else fresh.push({ id, name })
+  }
+  for (const { id, name } of fresh) {
+    const used = taken.get(name)!
+    let n = 1
+    while (used.has(n)) n++
+    used.add(n)
+    NUMBERS.set(id, { name, n })
+  }
+}
+
 /** The name of whoever works in this panel, or undefined when it is gone or holds no agent. */
 export function panelAgentName(from: NamedFrom, panelId: string): string | undefined {
   const panel = from.panels.find((p) => p.rect.id === panelId)
   if (panel === undefined) return undefined
-  const named = own(from, panel) ?? plain(panel)
-  if (named === undefined || own(from, panel) !== undefined) return named
-  const alike = from.panels.filter((p) => plain(p) === named && own(from, p) === undefined).map((p) => p.rect.id)
-  const kept = (id: string): number | undefined => { const at = NUMBERS.get(id); return at?.name === named ? at.n : undefined }
-  for (const id of alike) {
-    if (kept(id) !== undefined) continue
-    const taken = new Set(alike.map(kept))
-    let n = 1
-    while (taken.has(n)) n++
-    NUMBERS.set(id, { name: named, n })
-  }
-  const n = kept(panelId) ?? 1
-  return n === 1 ? named : `${named} ${n}`
+  const named = own(from, panel)
+  if (named !== undefined) return named
+  number(from)
+  const name = plain(panel), n = NUMBERS.get(panelId)?.n ?? 1
+  return name === undefined || n === 1 ? name : `${name} ${n}`
 }
 
 /** The same for a seat in a room: `t:` is a teammate, `p:` a panel. */

@@ -17,7 +17,8 @@
      screen   at rest on one chat's screen
      terminal at rest on one terminal's screen
      pan      a room slid sideways to the next one and back
-     zoom     a mouse wheel in from the floor to a room, and out again
+     zoom     a mouse wheel with the command key, in from the floor to a room, and out again. Without the key a
+              floor taller than the window scrolls, and the runner's window is only 677 px high
      pinch    the same with a pinch, a room further: floor, room, screen and back
      fly      a press goes in, a key goes out: floor, room, screen, room, floor
 
@@ -34,6 +35,7 @@
 
    Flags: --tree <dir> --base <dir> --terminals 15 --chats 15 --runs 3 --seconds 6
           --every 50   milliseconds between two pieces of a sentence a chat writes
+          --without shadows,ground   the same again without a part of the picture (PARTS)
           --only floor,fly --no-profile --out <file> --shots <dir> */
 'use strict'
 
@@ -49,10 +51,21 @@ const { SLOW_MS, profiled, stats, round } = require('./lib/frame-profile.cjs')
 const LIMIT_MS = 20
 const WORST_MS = 50
 const PHASES = ['floor', 'room', 'screen', 'terminal', 'pan', 'zoom', 'pinch', 'fly']
+/* `--without a,b`: the same build again with one part of the picture taken away, so its share can be read off. */
+const PARTS = {
+  ground: '.one-stage > .z8-ground { display: none !important }',
+  shadows: '.one * { box-shadow: none !important; text-shadow: none !important }',
+  masks: '.one * { mask: none !important; -webkit-mask: none !important; filter: none !important; backdrop-filter: none !important }',
+  layers: '.one-stage[data-moving] .one-layer { will-change: auto !important }',
+  tiles: '.one-stage[data-moving] .room__screen > * { visibility: hidden !important }',
+  bar: '.one .z8-prompt { display: none !important }',
+  motion: '.one *, .one *::before, .one *::after { animation: none !important; transition: none !important }',
+  fades: '.one [data-room-card] > * > * { opacity: 1 !important } .one .one-layer::before { opacity: 1 !important }'
+}
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {
-  const f = { tree: R.ROOT, base: null, terminals: 15, chats: 15, runs: 3, seconds: 6, every: 50, only: PHASES, profile: true, shots: null, out: join(R.ROOT, 'out', 'bench-one.json') }
+  const f = { tree: R.ROOT, base: null, terminals: 15, chats: 15, runs: 3, seconds: 6, every: 50, only: PHASES, profile: true, without: [], shots: null, out: join(R.ROOT, 'out', 'bench-one.json') }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const val = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${a} needs a value`); return v }
@@ -64,6 +77,7 @@ function flags(argv) {
     else if (a === '--seconds') f.seconds = Number(val())
     else if (a === '--every') f.every = Number(val())
     else if (a === '--only') f.only = val().split(',')
+    else if (a === '--without') f.without = val().split(',')
     else if (a === '--out') f.out = resolve(val())
     else if (a === '--shots') f.shots = resolve(val())
     else if (a === '--no-profile') f.profile = false
@@ -72,6 +86,7 @@ function flags(argv) {
   for (const k of ['terminals', 'chats', 'runs', 'seconds', 'every']) if (!Number.isInteger(f[k]) || f[k] < 1) throw new Error(`--${k} must be a whole number`)
   if (f.seconds > 30) throw new Error('--seconds is at most 30: a phase that takes longer than the watchdog looks stuck')
   for (const p of f.only) if (!PHASES.includes(p)) throw new Error(`no phase ${p}`)
+  for (const p of f.without) if (PARTS[p] === undefined) throw new Error(`no part ${p}: ${Object.keys(PARTS).join(', ')}`)
   return f
 }
 
@@ -119,7 +134,7 @@ const DRIVE = `window.__bench = (() => {
   const seen = {}
   const moves = {
     fly: async (id) => { card().click(); await rest('room'); await sleep(150); tile(id).querySelector('.room__screen').click(); await rest('screen'); await sleep(150); key('Escape'); await rest('room'); await sleep(150); key('Escape'); await rest('floor'); await sleep(150) },
-    zoom: async () => { await push(card(), 20, { deltaY: -60 }); await settled(); await push(q('.one-stage'), 20, { deltaY: 60 }); await settled(); if (level() !== 'floor') await toFloor() },
+    zoom: async () => { await push(card(), 20, { deltaY: -60, metaKey: true }); await settled(); await push(q('.one-stage'), 20, { deltaY: 60, metaKey: true }); await settled(); if (level() !== 'floor') await toFloor() },
     pinch: async (id) => { await push(card(), 24, { deltaY: -9, ctrlKey: true }); await settled(); if (level() === 'room') { await push(tile(id), 24, { deltaY: -9, ctrlKey: true }); await settled() } for (let i = 0; i < 4 && level() !== 'floor'; i += 1) { await push(q('.one-stage'), 24, { deltaY: 9, ctrlKey: true }); await settled() } },
     pan: async () => { for (const d of [1, -1]) { const here = q('.one-layer[data-here]'); await push(here, 24, { deltaX: d * 40 }); await settled() } if (level() !== 'room') await toRoom() }
   }
@@ -187,6 +202,7 @@ async function runOnce(tree, f, index) {
     const over = (on) => setting('labs.oneZoom', on).then(() => R.waitUntil(() => app.js(`(document.querySelector('.one') !== null) === ${on}`), 15000, 50))
     if (!(await over(true))) throw new Error('the new window never opened')
     await app.js(DRIVE)
+    if (tree.css !== undefined) await app.js(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(tree.css)} })), true`)
     await R.sleep(1500)
     const bare = await app.js(`window.__bench.run('bare', ${f.seconds * 1000})`)
     await over(false)
@@ -251,7 +267,7 @@ async function runOnce(tree, f, index) {
 
 ;(async () => {
   const f = flags(process.argv.slice(2))
-  const trees = [...(f.base ? [{ label: 'before', dir: f.base }] : []), { label: f.base ? 'after' : 'tree', dir: f.tree }]
+  const trees = [...(f.base ? [{ label: 'before', dir: f.base }] : []), { label: f.base ? 'after' : 'tree', dir: f.tree }, ...f.without.map((p) => ({ label: `-${p}`, dir: f.tree, css: PARTS[p] }))]
   for (const t of trees) if (!existsSync(join(t.dir, 'out', 'main', 'index.js'))) throw new Error(`no build in ${t.dir}: run npm run build there first`)
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { void (async () => { if (live.stop) await live.stop(); process.exit(130) })() })
   const runs = []

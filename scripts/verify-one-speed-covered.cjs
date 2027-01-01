@@ -28,7 +28,7 @@ const pass = (ms) => {
 let hook = null
 const react = { useCallback: (f) => f, useSyncExternalStore: (subscribe, read) => { hook = { subscribe, read }; return read() } }
 const { outputFiles } = buildSync({
-  stdin: { contents: `export * from './src/renderer/chat/chat-store'; export { cover } from './src/renderer/covered'`, resolveDir: ROOT, loader: 'ts' },
+  stdin: { contents: `export * from './src/renderer/chat/chat-store'; export { cover, setCoverMoving } from './src/renderer/covered'`, resolveDir: ROOT, loader: 'ts' },
   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react'], alias: { '@shared': join(ROOT, 'src/shared'), '@renderer': join(ROOT, 'src/renderer') }, loader: { '.css': 'empty' }
 })
 const mod = { exports: {} }
@@ -41,7 +41,7 @@ const word = (w) => S.applyChatEvent({ type: 'block-delta', id: 'c1', index: 0, 
 /** Told `n` times, and what it read each time. */
 const reader = (use) => { use(); const { subscribe, read } = hook, seen = []; const off = subscribe(() => seen.push(read())); return { seen, off } }
 
-S.seedChat('c1', { snapshot: null })
+S.seedChat('c1', { snapshot: { status: 'idle', pending: [] } })
 start()
 const across = reader(() => S.useChatsVersion())
 const one = reader(() => S.useChat('c1'))
@@ -52,10 +52,24 @@ ok('one-speed.covered.2 what a reader across chats asks for still reaches it at 
 
 one.seen.length = across.seen.length = 0
 const uncover = S.cover()
+const shell = reader(() => S.useShellChatsVersion())
 for (let i = 0; i < 50; i += 1) { word('b'); pass(100) }
-ok('one-speed.covered.3 covered, a panel is told once a second and not at every word, and what it reads is up to date', one.seen.length >= 4 && one.seen.length <= 6 && one.seen.at(-1).live.blocks[0].text.length >= 40, say(one.seen.length))
+ok('one-speed.covered.3 covered, a panel is told of no word, and no clock is left running for it', one.seen.length === 0 && timers.length === 0, say([one.seen.length, timers.length]))
+const status = (s) => S.applyChatEvent({ type: 'status', id: 'c1', status: s })
+status('streaming'); pass(1000); status('idle'); pass(1000)
+ok('one-speed.covered.9 but of a change it has to act on within a second', one.seen.length === 2 && one.seen.at(-1).snapshot.status === 'idle', say(one.seen.length))
+shell.seen.length = across.seen.length = 0
 for (let i = 0; i < 20; i += 1) { start(); pass(50) }
 ok('one-speed.covered.4 covered, a reader across chats is told at most five times a second', across.seen.length >= 4 && across.seen.length <= 6, say(across.seen.length))
+ok('one-speed.covered.10 and the 7.x canvas once in that second', shell.seen.length === 1, say(shell.seen.length))
+pass(2000); shell.seen.length = 0
+S.setCoverMoving(true); start(); pass(2500)
+const held = shell.seen.length
+S.setCoverMoving(false); pass(300)
+ok('one-speed.covered.11 while the camera moves the canvas waits, and hears of it when the camera is at rest', held === 0 && shell.seen.length === 1, say([held, shell.seen.length]))
+S.setCoverMoving(true); start(); pass(10000)
+ok('one-speed.covered.12 but not for ever', shell.seen.length === 2, say(shell.seen.length))
+S.setCoverMoving(false); shell.off()
 
 pass(2000); one.seen.length = across.seen.length = 0
 start(); word('last')
