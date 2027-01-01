@@ -21,10 +21,23 @@ export async function yoursRefusal(panelIds: readonly string[]): Promise<string 
   const door = window.canvas?.room
   if (door === undefined) return null // No rooms in this window at all: a page that has no main behind it.
   try {
-    const everywhere = await Promise.all((await window.canvas.workspace.list()).map((w) => door.list(w.id)))
-    const id = panelIds.find((p) => everywhere.some((rooms) => keptAsYours(rooms, p)))
+    // All together: one hired in another workspace's room is an agent, whatever the room it came from still lists.
+    const rooms = (await Promise.all((await window.canvas.workspace.list()).map((w) => door.list(w.id)))).flat()
+    const id = panelIds.find((p) => keptAsYours(rooms, p))
     return id === undefined ? null : `${id} is a terminal the person keeps for themselves in a room, so only they read it or type in it. They can take it out of the room first`
   } catch (e) {
     return `the rooms could not be read, so nobody can say whether that is the person's own: ${e instanceof Error ? e.message : String(e)}`
   }
+}
+
+/**
+ * M1303. Every panel a room names, closed ones too. A room goes on naming a
+ * closed panel, so a counter that starts below it would give that id to a new
+ * one, and the new one would stand in the room as if it had been brought in.
+ */
+export async function namedInRooms(workspaceIds: readonly string[]): Promise<string[]> {
+  const door = window.canvas?.room
+  if (door === undefined) return []
+  const rooms = (await Promise.all(workspaceIds.map((id) => door.list(id)))).flat()
+  return rooms.flatMap((r) => [...(r.yours ?? []), ...r.team.flatMap((s) => s.panelId ?? [])])
 }

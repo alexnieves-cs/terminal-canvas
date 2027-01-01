@@ -28,15 +28,15 @@ export function YourScreen({ engine, place, go, shown }: AtScreen): JSX.Element 
 
   const due = shown && session !== undefined && !session.spawned && !asleep
   useEffect(() => { if (due && rect !== undefined) registry.start(rect.id, { width: rect.w, height: rect.h }) }, [due, registry, rect])
+  /** Somebody writing elsewhere goes on writing there, whatever this terminal does meanwhile. */
+  const free = (): boolean => { const at = document.activeElement; return at === null || at === document.body || at.classList.contains('one') || at.closest('.yours-full') !== null }
   // Shown in another place than its panel it can only be watched, until somebody holds it.
   useEffect(() => {
     if (!shown || !running || !registry.hold(panelId)) return undefined
-    const at = document.activeElement
-    // It can start a while after it was asked for. Somebody writing elsewhere by then goes on writing there.
-    if (at === null || at === document.body || at.classList.contains('one') || at.closest('.yours-full') !== null) registry.get(panelId)?.handle.focus()
+    if (free()) registry.get(panelId)?.handle.focus()
     return () => { registry.release(panelId, { anyway: true }) }
   }, [registry, panelId, shown, running])
-  useEffect(() => { if (shown && (closed || asleep || over !== null)) again.current?.focus({ preventScroll: true }) }, [shown, closed, asleep, over])
+  useEffect(() => { if (shown && (closed || asleep || over !== null) && free()) again.current?.focus({ preventScroll: true }) }, [shown, closed, asleep, over])
 
   const room: Place = { level: 'room', roomId }
   const out = async (): Promise<void> => {

@@ -19,7 +19,8 @@ export { createMcpServer } from './src/cli/mcp'
 export { createControlServer } from './src/main/control-server'
 export { createControlHandler } from './src/main/control-handler'
 export { executorActions } from './src/renderer/canvas/palette-actions/executor'
-export { yoursRefusal } from './src/renderer/canvas/yours-guard'
+export { seedAfter } from './src/renderer/panels/recover'
+export { namedInRooms, yoursRefusal } from './src/renderer/canvas/yours-guard'
 export { answerWireAsk } from './src/renderer/wires/wire-answer'
 export { makeMove, newRoom } from './src/shared/rooms'
 export { makePanel } from './src/renderer/panels/panels'
@@ -106,6 +107,7 @@ const SECRET = 'the words on my screen'
   active = 'w'
   eq('yours.door.7 nor after the same plan has switched to another workspace, and it is not woken', [hop, touched], [['refused true', 'refused true', 'refused true'], []])
 
+  stored = must(M.makeMove(stored, { kind: 'bring', roomId: 'web', panelIds: ['n7'] }, { id: 'e', at: 5, by: 'you' }))
   // A wire is the other way in: out of a terminal its lines, into one its keys.
   const made = []
   const wireCtx = () => ({ panels, portsOf: () => null, titleOf: (id) => id, by: () => 'Claude', takes: () => true, remove: () => true, tryAdd: (from, to) => { made.push(`${from.panel}>${to.panel}`); return { ok: true, wire: { id: 'x1', from, to } } } })
@@ -113,6 +115,7 @@ const SECRET = 'the words on my screen'
   eq('yours.door.8 a wire an agent asks for is refused at either end, and made between two others', [await wire('mine', 'loose'), await wire('loose', 'mine'), await wire('loose', 'late'), made], ['refused', 'refused', 'ok', ['loose>late']])
   ok('yours.door.9 the canvas answers every such wire through that', /onAsk\(\(req\) => answerWireAsk\(req, [\s\S]{0,400}yoursRefusal\)\)/.test(readFileSync(join(ROOT, 'src/renderer/wires/useWires.ts'), 'utf8')))
 
+  eq('yours.door.10 a new panel never gets the id of one a room still names, closed or not', M.seedAfter(['n1', ...await M.namedInRooms(['other', 'w'])], 1), 8)
   await client.close(); await server.close?.(); rmSync(dir, { recursive: true, force: true })
   const bad = results.filter((r) => !r.pass).length
   console.log(`\n${results.length - bad}/${results.length} passed`)

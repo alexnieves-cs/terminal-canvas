@@ -186,11 +186,17 @@ app.whenReady().then(async () => {
     shells.get('odd').write('\x03'); await sleep(200); shells.get('odd').write('echo last-words; exit\r')
     await js(`go({ level: 'screen', roomId: 'web', panelId: 'odd' })`)
     await until(`btn('Start it again')`, 'the way back')
+    /* The same while somebody writes outside it. */
+    await js(`btn('Start it again').click()`); await until(`document.activeElement.closest('.xterm')`, 'it again')
+    await js(`const i = document.createElement('input'); i.id = 'elsewhere'; document.body.append(i); i.focus()`)
+    shells.get('odd').write('echo last-words; exit\r'); await until(`btn('Start it again')`, 'its end'); await sleep(100)
+    eq('yours.end.3 one that ends while you write elsewhere leaves the keyboard there', await js(`return document.activeElement.id`), 'elsewhere')
+    await js(`document.getElementById('elsewhere').remove()`)
     await shot('ended')
     eq('yours.end.2 what it said last is still there to read', await js(`return [tail('odd').includes('last-words'), document.querySelectorAll('.yours-full canvas.zv-picture').length]`), [true, 1])
     await js(`btn('Start it again').click()`)
     await until(`document.activeElement.closest('.xterm')`, 'it again')
-    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 2)
+    ok('yours.end.1 one that ended says so and starts again where it is, with the keyboard in it', born.filter((x) => x === 'odd').length === 3)
 
     await open({ agents: '4' }); await sleep(500)
     const box = `[...document.querySelectorAll('.room__screen, .yours__tiles > li, .yours__add')].map((x) => x.getBoundingClientRect())`
