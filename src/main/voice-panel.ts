@@ -170,7 +170,8 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
   function mind(window: BrowserWindow): void {
     const wc = window.webContents
     const forget = (): void => { if (appWindow() === window || appWindow() === null) heard(null) }
-    wc.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) forget() })
+    // Once it has happened: a dropped file or a link starts one too, and the app stops those.
+    wc.on('did-navigate', forget)
     wc.on('render-process-gone', forget)
     window.on('close', (event) => {
       // A dead page is doing nothing, and closing it is how a person gets a new one.
@@ -192,10 +193,10 @@ export function installVoicePanel(deps: VoicePanelDeps): VoicePanel {
     window.on('show', back)
     window.on('focus', back)
     window.on('restore', back)
-    // By ⌘H and by the yellow button too.
-    const gone = (): void => { if (oneZoomOpen(deps.settings) && (!window.isVisible() || window.isMinimized())) unseen(window, true) }
+    // By ⌘H and by the yellow button too. On a Mac also when another window covers all of it, and then it is still `isVisible`.
+    const gone = (): void => { if (oneZoomOpen(deps.settings)) unseen(window, true) }
     window.on('hide', gone)
-    window.on('minimize', gone)
+    window.on('minimize', () => { if (window.isMinimized()) gone() })
   }
   function away(window: BrowserWindow): void {
     unseen(window, true)

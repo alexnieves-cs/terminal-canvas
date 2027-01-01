@@ -57,20 +57,28 @@ function Watched({ engine, onView }: { engine: OneEngine; onView: (view: QuickVi
   return null
 }
 
+/** A Mac has two names for its temporary folders. */
+const place = (path: string): string => path.replace(/^\/private\//, '/')
+const repositories = new Map<string, string>()
+
 /**
- * Where work was last begun, else where most of the canvas is. In that order: once agents are at work most of the canvas
- * is in their own copies, and a sentence sent into one of those would build on what another agent has not finished.
+ * Where work was last begun, else where most of the canvas is, and never an agent's own copy of it: a sentence sent
+ * into one of those would build on what that agent has not finished. Where the copies cannot be read it is not known, and the app asks.
  */
 function useRepository(engine: OneEngine, known: string | undefined): string | undefined {
   const guess = useLikelyFolder(engine, known === undefined)
-  const [of, setOf] = useState<{ guess: string; root: string }>()
+  const at = known ?? guess
+  const [, read] = useState(0)
   useEffect(() => {
-    if (guess === undefined) return undefined
+    if (at === undefined || repositories.has(at)) return undefined
     let gone = false
-    void window.canvas.worktree.list().catch(() => []).then((all) => { if (!gone) setOf({ guess, root: all.find((w) => w.path === guess)?.root ?? guess }) })
+    void window.canvas.worktree.list().then((all) => {
+      repositories.set(at, all.find((w) => place(w.path) === place(at))?.root ?? at)
+      if (!gone) read((n) => n + 1)
+    }, () => undefined)
     return () => { gone = true }
-  }, [guess])
-  return known ?? (of?.guess === guess ? of?.root : undefined)
+  }, [at])
+  return at === undefined ? undefined : repositories.get(at)
 }
 
 function useLook(): { theme: 'light' | 'dark'; contrast: boolean } {

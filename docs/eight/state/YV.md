@@ -19,7 +19,7 @@
 1. Settings, turn on the One zoom window. Write in another app, press ⌃⌥Space. The panel is under the menu bar item, you can type at once, and the other app's menu bar stays.
 2. Press Escape and type: the letters land in the other app.
 3. The same over an app in full screen, and with a second display.
-4. Start something, close the window. The panel says once that the rooms go on. Leave it ten minutes: the room has moved on.
+4. Start something, close the window. The panel says once that the rooms go on. Leave it ten minutes: the room has moved on. The same with the window left open behind an app in full screen.
 5. Click the menu bar item twice: the panel opens and goes. Open it and click in another app: it goes.
 6. Click the Dock icon: the window is back. ⌘Q quits with the window hidden.
 7. The mark in the menu bar reads well in light, dark and over a busy wallpaper. The other mouse button opens the menu.

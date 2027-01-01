@@ -107,8 +107,23 @@ async function run(v) {
   ok('one-voice.stay.5 the second time it says nothing', !(await shown('app')) && !(await shown('panel')), say(await v.windows()))
   await v.main.js(`require('electron').app.emit('activate')`)
   ok('one-voice.stay.6 the Dock brings it back', await until(() => shown('app')) && await until(() => v.js('!document.hidden')), say(await v.windows()))
-  await v.inApp("(w) => { w.emit('hide'); w.emit('minimize') }"); await sleep(400)
-  ok('one-voice.stay.12 late word that it was hidden does not stop the window you are looking at', (await v.js('!document.hidden')) && await v.inApp('(w) => w.webContents.getBackgroundThrottling()'), say(await v.windows()))
+  await v.inApp("(w) => { w.emit('minimize') }"); await sleep(400)
+  const unmoved = await v.js('!document.hidden')
+  // What a Mac says of a window that another one covers, and when it can be seen again.
+  await v.inApp("(w) => { w.emit('hide') }"); await sleep(400)
+  const covered = (await v.js('document.hidden')) && !(await v.inApp('(w) => w.webContents.getBackgroundThrottling()'))
+  await v.inApp("(w) => { w.emit('show') }"); await sleep(400)
+  ok('one-voice.stay.12 a window that is covered counts as one nobody sees until it is seen again, and one that is not minimised is not taken for it', unmoved && covered && await v.js('!document.hidden') && await v.inApp('(w) => w.webContents.getBackgroundThrottling()'), say({ unmoved, covered }))
+  if (mac) {
+    // Covered for real, by a window of somebody else's: this one.
+    const box = (await v.windows()).app.box, { BrowserWindow } = require('electron')
+    const over = new BrowserWindow({ x: box.x, y: box.y, width: box.width, height: box.height, frame: false, alwaysOnTop: true, backgroundColor: '#000' })
+    await over.loadURL('about:blank'); over.setBounds({ x: box.x - 10, y: box.y, width: box.width + 20, height: box.height + 20 }); await sleep(4000)
+    const pace = await Promise.race([v.js(page), sleep(8000).then(() => null)]), told = !(await v.inApp('(w) => w.webContents.getBackgroundThrottling()'))
+    ok('one-voice.hid.3 covered by another window it goes on without being slowed down', pace !== null && pace.took < 6000, say({ pace, told, over: over.getBounds(), box }))
+    over.destroy(); await sleep(800)
+    ok('one-voice.hid.4 and draws again once it is seen', await v.js('!document.hidden'), say(await v.windows()))
+  }
 
   if (mac) {
     // Elsewhere the app ends with its window.
@@ -146,6 +161,21 @@ async function run(v) {
     await v.main.js(`require('electron').app.emit('activate')`)
     ok('one-voice.dead.4 and the Dock makes a new one that works', await until(async () => (await shown('app')) && await v.inApp(`(w) => w.webContents.executeJavaScript("document.querySelector('.one') !== null")`).catch(() => false), 20000), say(await v.windows().catch(() => null)))
   }
+
+  if (!await shown('panel')) await v.tray()
+  await has(p, 'Works in')
+  await v.inApp(`(w) => w.webContents.executeJavaScript("location.href = 'https://example.invalid/'; true")`); await sleep(1500)
+  ok('one-voice.stay.13 a link the app stops does not make the panel think the app is starting', await p.js(`window.quick.hello().then((s) => s.app === 'here' && s.view !== null)`), await words(p))
+  await p.js(`window.quick.close()`)
+
+  // ── Work last begun in an agent's copy, which the prompt bar can do ──
+  const inPage = (x) => v.inApp(`(w) => w.webContents.executeJavaScript(${say(x)})`)
+  const copy = await inPage(`Promise.all([window.canvas.worktree.list(), window.canvas.workspace.list()]).then(([all, l]) => { const k = 'tc-lead:' + l.find((x) => x.active).id; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), folder: all[0].path })); return all[0].path })`)
+  await v.inApp('(w) => { w.webContents.reload() }'); await sleep(3000); if (!await shown('panel')) await v.tray()
+  await until(async () => (await p.js(`window.quick.hello().then((s) => s.view?.folder?.path ?? null)`)) !== null, 15000)
+  const from = await p.js(`window.quick.hello().then((s) => s.view?.folder)`)
+  ok('one-voice.say.5 an agent’s copy is never offered, also where work was last begun in one', from?.name === 'recipes', say({ copy, from, state: await p.js(`window.quick.hello()`), kept: await inPage(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('tc-lead')))`), w: await v.windows() }))
+  await p.js(`window.quick.close()`)
 
   // ── With the switch off, all of this is as it was ──
   // By main: on a Mac the page this file first held is gone with its window.
