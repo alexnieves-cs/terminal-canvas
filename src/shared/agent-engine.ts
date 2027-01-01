@@ -18,6 +18,9 @@ type Mate = Pick<PersistedTeammate, 'engine'> | undefined
 
 const chosen = (e: EngineChoice | undefined): e is EngineChoice => e !== undefined && (e.backend !== undefined || e.model !== undefined)
 
+/** What was chosen for the agent itself, which comes before its task's. Undefined where nothing was. */
+export const ownEngine = (mate: Mate): EngineChoice | undefined => (chosen(mate?.engine) ? mate.engine : undefined)
+
 /**
  * What a new conversation is started with: the agent's own choice, or the task's, or the app's default.
  * `laneOptions` is the registry's: codex starts in a sandbox where it can change nothing, and an agent that was to
@@ -25,7 +28,7 @@ const chosen = (e: EngineChoice | undefined): e is EngineChoice => e !== undefin
  * right to change the person's own files without asking.
  */
 export function startOn(mate: Mate, item: Tasked, inLane: boolean): { backend?: AgentBackend; agentOptions?: AgentOptions } {
-  const own = chosen(mate?.engine) ? mate.engine : undefined
+  const own = ownEngine(mate)
   const backend = backendOf(own ?? item), row = BACKENDS[backend], model = own?.model
   const agentOptions: AgentOptions = { ...(inLane ? row.laneOptions : {}), ...(model === undefined || !row.takesModel ? {} : { model }) }
   return { ...carryBackend({ backend }), ...(Object.keys(agentOptions).length === 0 ? {} : { agentOptions }) }
