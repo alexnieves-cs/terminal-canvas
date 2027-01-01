@@ -189,6 +189,13 @@ function PlannedCard({ room, rooms, given, onName, onSend, onLeave }: {
             <Where of={`task:${t.itemId}`} name={t.title} at={room} rooms={rooms} onSend={(to) => { onSend(`task:${t.itemId}`, to) }} />
           </li>
         ))}
+        {room.yours.map((y) => (
+          <li key={y.panelId}>
+            <svg className="one-move__yours" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12H13" /></svg>
+            <span className="one-move__name" dir="auto">{y.name}<small>your terminal</small></span>
+            <Where of={`panel:${y.panelId}`} name={y.name} at={room} rooms={rooms} onSend={(to) => { onSend(`panel:${y.panelId}`, to) }} />
+          </li>
+        ))}
       </ul>
       {more > 0 && <Button look="quiet" onClick={() => { setAll(true) }}>{`Show ${more} more`}</Button>}
     </li>

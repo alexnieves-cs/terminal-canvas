@@ -3,7 +3,7 @@
  * `npm run dev:web`, then /one-proof/. Not in the published site. The proof is
  * the app's own; what the agents typed and what git has of it are written here.
  *
- *   ?scene=ready|next|hook|accepted|gone|long|format   &theme=light|dark
+ *   ?scene=ready|next|hook|accepted|gone|long|format|browser   &theme=light|dark
  */
 import shapes from 'virtual:tc-door-shapes'
 import cast from '../../../scripts/fixtures/rd-sample/workspace.json'
@@ -118,6 +118,23 @@ files['src/ui/download.ts'] = "/** Written by `npm run gen:ui`. */\nexport funct
 commit()
 say({ kind: 'built', ...who(0), change: change(1), said: 'Members can export what they see in the list. A name with a comma stays in one cell.' })
 say({ kind: 'assigned', ...who(1), by: 'lead' })
+/* What it did in its own browser: main's rows, and in the conversation what it got back. */
+const browsed: Array<Record<string, unknown>> = []
+const browse = (n: number, ask: string, title: string, back: string, picture?: string, refused?: string): void => {
+  const use = `b${browsed.length}-${clock}`
+  ;(turns[n] ??= []).push({ id: `a${use}`, role: 'assistant', at: tick(1), blocks: [{ type: 'tool_use', id: use, name: 'Bash', input: { command: `tc browser ${ask}` } }] } as TranscriptTurn)
+  if (title !== '') browsed.push({ kind: 'event', runId: `browser:p${n}`, panelId: `p${n}`, at: tick(1), event: 'tool', source: 'agent', key: 'browser:web', itemId: 'w0', title, detail: `http://localhost:5173/recipes${refused === undefined ? '' : `\n${refused}`}`, ...(picture === undefined ? {} : { paths: [picture] }) })
+  turns[n]!.push({ id: `r${use}`, role: 'user', at: tick(1), blocks: [{ type: 'tool_result', toolUseId: use, content: back, isError: refused !== undefined }] } as TranscriptTurn)
+}
+const SHOT = (note: string): string => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" font-family="sans-serif"><rect width="1280" height="800" fill="#fff"/><rect width="1280" height="88" fill="#23533b"/><text x="48" y="56" font-size="30" fill="#fff">Recipes</text><rect x="1060" y="22" width="172" height="46" rx="23" fill="#fff"/><text x="1146" y="53" font-size="22" fill="#23533b" text-anchor="middle">Export</text>${['Leek and potato soup', 'Lemon cake', 'Green curry', 'Plum tart'].map((r, i) => `<rect x="48" y="${128 + i * 130}" width="1184" height="110" rx="14" fill="#eef3ee"/><text x="80" y="${192 + i * 130}" font-size="26" fill="#1c2b22">${r}</text>`).join('')}<rect x="760" y="690" width="472" height="74" rx="12" fill="#1c2b22"/><text x="790" y="736" font-size="24" fill="#fff">${note}</text></svg>`)}`
+if (scene === 'browser') {
+  browse(1, 'open localhost:5173/recipes', 'Opened localhost:5173', 'Opened localhost:5173', '4 recipes')
+  browse(1, 'read', '', 'Recipes\n[e1 button] Export\n[e2 link] Leek and potato soup\n[e3 link] Lemon cake\n[e4 link] Green curry\n[e5 link] Plum tart')
+  browse(1, 'click e1', 'Clicked "Export"', 'Clicked "Export"\nIt saved recipes.csv.', 'Saved recipes.csv')
+  browse(1, 'click e1', 'Clicked "Export"', 'Clicked "Export"\nIt saved recipes (1).csv.', 'Saved recipes (1).csv')
+  browse(1, 'open https://example.com', 'Tried to open', 'tc: example.com is not on this room\'s list, and the person said no\n1 picture was not loaded.', undefined, 'example.com is not on this room\'s list, and the person said no')
+  browse(1, 'click e2', 'Clicked "Leek and potato soup"', 'Clicked "Leek and potato soup"', 'gone')
+}
 did(1, 'Bash', { command: 'node scripts/click-twice.mjs' }, 'two files were saved: recipes.csv, recipes (1).csv')
 say({ kind: 'found', ...who(1), change: change(1), findings: ['Two quick clicks save the file twice, and with 4,000 recipes the page stands still for three seconds in between.'], check: ran(1, 1) })
 say({ kind: 'assigned', ...who(0), by: 'lead' })
@@ -149,13 +166,26 @@ if (scene === 'format') commits[0]!.files['src/export/to-csv.ts'] = blob(`// for
 const git: ReplayGitResult = { kind: 'read', base: BASE, tip: 'c1', squashed: false, folders: [LANE], apart: [], files: Object.fromEntries(Object.keys(files).map((p) => [p, p in first ? blob(first[p]!) : null])), commits, blobs }
 delete git.files['README.md']
 for (const c of commits) delete c.files['README.md']
-const seen = Object.keys(git.files).sort().map((path) => ({ path, added: 20, removed: 1, status: ' M' }))
+const seen = Object.keys(git.files).sort().map((path) => ({ path, added: diffOf(path).filter((l) => l.kind === 'add').length, removed: diffOf(path).filter((l) => l.kind === 'del').length, status: ' M' }))
+/** From its first line that is not the same to its last: close enough to git's to look at. */
+function diffOf(path: string): Array<{ kind: string; text: string }> {
+  const text = (b: string | null | undefined): string[] => { const t = b == null ? undefined : blobs[b]; return t !== undefined && 'text' in t ? t.text.replace(/\n$/, '').split('\n') : [] }
+  const was = text(git.kind === 'read' ? git.files[path] : null), now = text(commits.map((c) => c.files[path]).filter((b) => b !== undefined).at(-1))
+  let a = 0, z = 0
+  while (a < Math.min(was.length, now.length) && was[a] === now[a]) a++
+  while (z < Math.min(was.length, now.length) - a && was[was.length - 1 - z] === now[now.length - 1 - z]) z++
+  const from = Math.max(0, a - 3), to = Math.min(3, z), lines = (s: string, l: string[], kind: string): Array<{ kind: string; text: string }> => l.map((t) => ({ kind, text: s + t }))
+  return [...(was.length === 0 ? [{ kind: 'meta', text: 'new file mode 100644' }] : []), { kind: 'meta', text: was.length === 0 ? '--- /dev/null' : `--- a/${path}` }, { kind: 'meta', text: `+++ b/${path}` },
+    { kind: 'hunk', text: `@@ -${was.length === 0 ? 0 : from + 1},${was.length - z + to - from} +${from + 1},${now.length - z + to - from} @@` },
+    ...lines(' ', was.slice(from, a), 'context'), ...lines('-', was.slice(a, was.length - z), 'del'), ...lines('+', now.slice(a, now.length - z), 'add'), ...lines(' ', was.slice(was.length - z, was.length - z + to), 'context')]
+}
 window.canvas = createDemoBridge({ cast: cast as Cast, shapes, notice: () => {}, over: {
   lane: { history: async () => (scene === 'gone' ? { kind: 'gone', reason: 'The repository has moved, or it is not open in this workspace.' } : structuredClone(git)), merge: async (req: { dryRun?: boolean }) => req.dryRun === true ? { kind: 'ready', branch: 'export', into: 'main', commits: 2, head: 'c1', root: '/work/recipes', intoHead: BASE }
     : { kind: 'merged', branch: 'export', into: 'main', commits: 2, sha: merged.sha, ...(scene === 'hook' ? { hooked: ['src/ui/generated.ts'] } : {}) } },
   agentSession: { transcript: async (id: string) => ({ turns: scene === 'gone' ? [] : turns[Number(id.slice(1))] ?? [], snapshot: null }), list: async () => [], grants: async () => [] },
-  review: { identity: async () => change(2), at: async () => ({ kind: 'changes', files: seen, identity: change(2) }), across: async () => ({ kind: 'ready', files: seen }) },
-  ledger: { list: async () => [{ panelId: 'check', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, tested: change(2) }], output: async () => ({ kind: 'missing' }), event: async () => true }
+  image: { read: async (path: string) => (path === 'gone' ? { kind: 'missing' } : { kind: 'data', dataUrl: SHOT(path), bytes: 1, mediaType: 'image/png' }) },
+  review: { identity: async () => change(2), at: async () => ({ kind: 'changes', files: seen, identity: change(2) }), across: async () => ({ kind: 'ready', files: seen }), diff: async (q: { path: string }) => ({ kind: 'diff', lines: diffOf(q.path), truncated: 0 }) },
+  ledger: { list: async () => [{ panelId: 'check', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, outputId: 'r1', tested: change(2) }], timeline: async (f: { runId?: string }) => ({ entries: browsed.filter((r) => r['runId'] === f.runId).reverse().map((row) => ({ kind: 'event', row })), reachedStart: true }), output: async () => ({ kind: 'ok', record: { v: 1, runId: 'r1', panelId: 'check', source: 'watcher', command: 'npm test', cwd: LANE, startedAt: clock - 9000, endedAt: clock, exitCode: 0, signal: null, tested: change(2), elided: 0, chars: 400, tail: '', head: `> recipes@1.0.0 test\n> vitest run\n\n${['to-csv', 'download', 'RecipeList', 'search', 'login', 'api'].map((f) => ` ✓ ${f}.test.ts (3 tests)`).join('\n')}\n\n Test Files  6 passed (6)\n      Tests  18 passed (18)\n   Duration  1.94s\n` } }), event: async () => true }
 } as never }).bridge
 
 let stored = rooms

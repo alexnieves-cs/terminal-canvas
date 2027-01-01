@@ -144,8 +144,11 @@ app.whenReady().then(async () => {
   const loud = await js(`return { kept: (await window.canvas.settings.list()).find((r) => r.id === 'one.sound').value, played }`)
   ok('one.settings.9 sound is off until it is turned on, and turning it on lets you hear one', quiet.on === 'true' && quiet.played === 0 && loud.kept === 'behind' && loud.played === 1, say({ quiet, loud }))
   await key('Escape')
+  // The practice page has no current app to go back to and hides the way back. In the app it is there, so here it is shown;
+  // hidden, it is 0 wide and nothing can lie on it.
+  await js(`document.head.insertAdjacentHTML('beforeend', '<style>body .one .one__leave { display: inline-flex !important; }</style>')`)
   const box = await js(`const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }; return { gear: b('.one-set__open'), leave: b('.one__leave'), path: b('.one-bar__path') }`)
-  ok('one.settings.4 its button stands clear of the way back and of the level bar', box.gear.r <= box.leave.l + 1 && box.gear.l > box.path.r && box.gear.t >= 0, say(box))
+  ok('one.settings.4 its button stands clear of the way back and of the level bar', box.leave.r > box.leave.l && box.gear.r <= box.leave.l + 1 && box.gear.l > box.path.r && box.gear.t >= 0, say(box))
   // A long name, and a narrow window: the button, the way back and the levels each keep their own place.
   const places = []
   await js(`document.querySelector('.one').focus()`)
@@ -157,7 +160,7 @@ app.whenReady().then(async () => {
     places.push(await js(`const names = [...document.querySelectorAll('.one-bar__path button')]; names[1].textContent = 'A room whose name is as long as names of rooms get'; const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] }; return { width: innerWidth, gear: b('.one-set__open'), path: b('.one-bar__path'), leave: b('.one__leave') }`))
   }
   const apart = (a, b) => a[1] <= b[0] + 1 || b[1] <= a[0] + 1
-  ok('one.settings.7 nothing in the top bar lies on anything else, with a long room name and down to 640 across', places.every((p) => apart(p.gear, p.path) && apart(p.gear, p.leave) && apart(p.path, p.leave)), say(places))
+  ok('one.settings.7 nothing in the top bar lies on anything else, with a long room name and down to 640 across', places.every((p) => p.leave[1] > p.leave[0] && apart(p.gear, p.path) && apart(p.gear, p.leave) && apart(p.path, p.leave)), say(places))
   const { fillSection, filledSections } = sections()
   const none = filledSections().length
   fillSection('phone', () => null); fillSection('agents', () => null)

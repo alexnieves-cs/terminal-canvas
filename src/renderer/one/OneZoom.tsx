@@ -23,6 +23,8 @@ import LeadKeeper from './lead/keeper'
 import RuleAccept from './proof/rule-accept'
 import { DepthRoom } from './depth'
 import { Extras } from './extras'
+import { keptAsYours } from '@renderer/canvas/yours-guard'
+import { panelName } from '@renderer/palette/panel-name'
 
 /** Kept free of cards on the floor: the headline, and the lead's prompt bar. */
 const CLEAR = { top: 186, bottom: 132, /** What camera.css leaves under a screen. */ screen: 128 }
@@ -160,7 +162,8 @@ export default function OneZoom({ engine: lent }: { engine: Omit<OneEngine, 'roo
     const room = floor?.find((r) => r.id === p.roomId)
     if (p.level === 'room') return room?.name ?? 'A room that is gone'
     if (p.level === 'proof') return `The proof for ${lent.workItems.find((w) => w.id === p.itemId)?.title ?? 'work that is gone'}`
-    return room?.agents.find((a) => a.panelId === p.panelId)?.name ?? 'An agent’s screen'
+    const own = keptAsYours(rooms ?? [], p.panelId) ? lent.panels.find((x) => x.rect.id === p.panelId) : undefined
+    return own !== undefined ? panelName(own) : room?.agents.find((a) => a.panelId === p.panelId)?.name ?? 'An agent’s screen'
   }
   const onKey = (e: KeyboardEvent): void => {
     // Escape that puts away a half-written character is the keyboard's own.

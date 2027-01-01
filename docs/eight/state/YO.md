@@ -9,8 +9,10 @@ Lane YO, moving old work over. Only this lane writes here.
 
 - M1302: the screen, and the look over of any room nobody has read. `docs/build-log/m1302-bringing-your-work-along.md`.
 
+- M1303: your own terminals in a room, moved in and opened there. `docs/build-log/m1303-your-own-terminals-in-a-room.md`.
+
 **Next**
-- M1303: things you opened yourself, in a room beside its agents (`src/renderer/one/yours/`). It needs `yours` on a room (lane YM).
+- Nothing planned.
 
 **Blocked**
 - Nothing.

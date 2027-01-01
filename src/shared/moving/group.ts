@@ -21,6 +21,8 @@ export interface Movable {
   tasks: ReadonlyMap<string, PersistedWorkItem>
   agents: ReadonlyMap<AgentId, Agent>
   agentOfPanel: ReadonlyMap<string, AgentId>
+  /** M1303. Terminals nobody started as an agent: the person's own. */
+  own: ReadonlyMap<string, PersistedPanel>
 }
 
 /** Which agents worked on a task: `sure` by a record of the work itself, `near` by a link or a run beside it. */
@@ -58,6 +60,13 @@ export function tiesOf(m: Movable, item: PersistedWorkItem): Ties {
   return { sure, near: [...new Set(known([...linked, ...ran]))].filter((id) => !sure.includes(id)) }
 }
 
+/** Each panel's named frame, as the key of the room it would be. */
+export function groupsOf(ws: Workspace): Map<string, string> {
+  const of = new Map<string, string>()
+  for (const g of ws.groups) if (g.label.trim() !== '') for (const id of g.panelIds) if (!of.has(id)) of.set(id, `by-group:${g.id}`)
+  return of
+}
+
 export interface Keys { task: Map<string, string>; agent: Map<AgentId, string> }
 
 /** Which room each task and each agent goes to, before anybody changes it. */
@@ -73,8 +82,7 @@ export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>): Keys {
   const homeOf = (mate: PersistedTeammate | undefined): string | undefined =>
     mate === undefined ? undefined : only(mate.places) ?? only((m.agents.get(`t:${mate.id}`)?.panels ?? []).map(cwdOf))
   const panels = new Map(ws.panels.map((p) => [p.id, p]))
-  const groupOf = new Map<string, string>()
-  for (const g of ws.groups) if (g.label.trim() !== '') for (const id of g.panelIds) if (!groupOf.has(id)) groupOf.set(id, `by-group:${g.id}`)
+  const groupOf = groupsOf(ws)
   const runOf = new Map<string, string>()
   for (const r of [...ws.runs].sort((a, b) => b.startedAt - a.startedAt)) {
     // One agent on its own did not run together with anybody.
@@ -114,7 +122,7 @@ export function keysOf(m: Movable, ties: ReadonlyMap<string, Ties>): Keys {
 }
 
 /** A room as it is being put together. `added`: what the person put in it. */
-export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[]; added?: Set<string> }
+export interface Draft { key: string; base: string; part: number; tasks: string[]; agents: AgentId[]; yours: string[]; added?: Set<string> }
 
 /**
  * A room seats so many agents. Past that there is a second one, and a task keeps
@@ -123,7 +131,7 @@ export interface Draft { key: string; base: string; part: number; tasks: string[
  */
 export function split(base: string, tasks: readonly string[], agents: readonly AgentId[], ties: ReadonlyMap<string, Ties>): Draft[] {
   const drafts: Draft[] = []
-  const open = (): Draft => { const part = drafts.length + 1; const d: Draft = { key: part === 1 ? base : `${part}|${base}`, base, part, tasks: [], agents: [] }; drafts.push(d); return d }
+  const open = (): Draft => { const part = drafts.length + 1; const d: Draft = { key: part === 1 ? base : `${part}|${base}`, base, part, tasks: [], agents: [], yours: [] }; drafts.push(d); return d }
   const free = new Set(agents)
   const where = new Map<AgentId, Draft>()
   let now = open()

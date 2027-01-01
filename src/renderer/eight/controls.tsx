@@ -65,6 +65,8 @@ export interface ChoiceProps<T extends string> {
 export function Choice<T extends string>({ label, value, options, onChange, look = 'plain' }: ChoiceProps<T>): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const name = useId()
+  // By its words and not by the array: callers build that at every render, and every render of a room then measured the page.
+  const words = options.map((o) => `${o.id} ${o.label}`).join('\n')
   // The lit one slides. Measured, because the words are of different lengths; offset boxes, so a zoomed parent does not matter.
   useLayoutEffect(() => {
     const box = host.current
@@ -82,7 +84,7 @@ export function Choice<T extends string>({ label, value, options, onChange, look
     seen.observe(box)
     for (const child of box.children) seen.observe(child)
     return () => seen.disconnect()
-  }, [value, options])
+  }, [value, words])
   const onKey = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
     const at = options.findIndex((o) => o.id === value)

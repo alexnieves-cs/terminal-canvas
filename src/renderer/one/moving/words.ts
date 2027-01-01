@@ -1,5 +1,5 @@
 import type { MoveChanges, MovePlan, Placement, PlannedRoom } from '@shared/moving'
-import { ROOM_TEAM_MAX } from '@shared/rooms'
+import { ROOM_TEAM_MAX, ROOM_YOURS_MAX } from '@shared/rooms'
 
 /** M1302. What the moving screens say that is worked out and not only written. */
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
@@ -8,7 +8,7 @@ const and = (parts: readonly string[]): string => (parts.length < 2 ? parts.join
 /** A name in the middle of a sentence. */
 export const short = (name: string): string => { const c = [...name]; return c.length > 32 ? `${c.slice(0, 31).join('').trimEnd()}…` : name }
 
-export const inRoom = (r: PlannedRoom): string => and([...(r.agents.length === 0 ? [] : [count(r.agents.length, 'agent')]), ...(r.tasks.length === 0 ? [] : [count(r.tasks.length, 'task')])])
+export const inRoom = (r: PlannedRoom): string => and([...(r.agents.length === 0 ? [] : [count(r.agents.length, 'agent')]), ...(r.tasks.length === 0 ? [] : [count(r.tasks.length, 'task')]), ...(r.yours.length === 0 ? [] : [count(r.yours.length, 'terminal of yours', 'terminals of yours')])])
 
 export function sumOf(plan: MovePlan): string {
   const tasks = plan.rooms.reduce((n, r) => n + r.tasks.length, 0), agents = plan.rooms.reduce((n, r) => n + r.agents.length, 0)
@@ -45,9 +45,9 @@ export function askedOf(c: MoveChanges): MoveChanges {
 export function trouble(plan: MovePlan, asked: MoveChanges): string | null {
   const things = plan.unmet.flatMap((ref) => {
     const to = asked.put?.[ref], thing = plan.fates.find((f) => f.thing.ref === ref)?.thing
-    return to === undefined || thing === undefined ? [] : [{ name: `“${thing.name}”`, here: plan.rooms.some((r) => r.key === to) }]
+    return to === undefined || thing === undefined ? [] : [{ name: `“${thing.name}”`, here: plan.rooms.some((r) => r.key === to), own: thing.kind === 'terminal' && (plan.rooms.find((r) => r.key === to)?.yours.length ?? 0) >= ROOM_YOURS_MAX }]
   })
   if (things.length === 0) return null
-  const why = [...(things.some((t) => t.here) ? [`A room holds at most ${ROOM_TEAM_MAX} agents, and an agent is in one room.`] : []), ...(things.some((t) => !t.here) ? ['The room it was for is not here now.'] : [])]
+  const why = [...(things.some((t) => t.here && !t.own) ? [`A room holds at most ${ROOM_TEAM_MAX} agents, and an agent is in one room.`] : []), ...(things.some((t) => t.own) ? [`A room holds at most ${ROOM_YOURS_MAX} terminals of yours.`] : []), ...(things.some((t) => !t.here) ? ['The room it was for is not here now.'] : [])]
   return `This could not be done: ${and(things.map((t) => t.name))}. ${why.join(' ')}`
 }
