@@ -3,7 +3,7 @@ import type { Annotation } from '@shared/annotations'
 import type { PersistedStarter } from '@shared/starter'
 import type { PersistedOrchestrate } from '@shared/orchestrate-prefs'
 import { seedAfter } from '@renderer/panels/recover'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { Registry } from '@renderer/session/session-registry'
 import { installPointerCorrection } from '@renderer/components/xterm-pointer'
 import type { Panel } from '@renderer/panels/panels'
@@ -132,9 +132,10 @@ export function useWorkspaceVerbs(deps: WorkspaceVerbsDeps): WorkspaceVerbs {
 
   // M1410. What was set just before a switch is in the refs only once React has drawn, and the switch saves the refs: a
   // note that a step or a plan's line had just added was in neither workspace. One more state, set behind those, says when.
+  // In useEffect, where the canvas's own save is: sooner, that save went out behind the switch, and into the other workspace.
   const [draws, setDraws] = useState(0)
   const drawnRef = useRef<{ asked: number; waits: Array<{ at: number; go: () => void }> }>({ asked: 0, waits: [] })
-  useLayoutEffect(() => {
+  useEffect(() => {
     const ready = drawnRef.current.waits.filter((w) => w.at <= draws)
     drawnRef.current.waits = drawnRef.current.waits.filter((w) => w.at > draws)
     for (const w of ready) w.go()

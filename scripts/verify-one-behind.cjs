@@ -134,8 +134,12 @@ async function run(v) {
   const went2 = await until(() => notes()[1] === before[1] + 1, 8000)
   ok('one-behind.flow.2 and one that goes there by a step of its own goes on there', went2 === true && notes()[0] === before[0] && chats().length === had + 1, say({ had, chats: chats(), before, now: notes(), said: await said() }))
   await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
+  // What main was asked, in order: how many notes each save held, and the switch.
+  await v.main.js(`(() => { const h = require('electron').ipcMain._invokeHandlers; globalThis.__asked = []; for (const k of ['layout:save', 'workspace:activate']) { const was = h.get(k); h.set(k, (e, ...a) => { const s = k === 'layout:save' ? a[0] : null; globalThis.__asked.push(s === null ? 'switch' : s.panels.filter((p) => p.kind === 'note').length); return was(e, ...a) }) } })()`)
   await flow(step('n', 'note-add sticky'), step('go', `workspace ${other}`)); await sleep(1500)
   ok('one-behind.flow.3 what was added just before a switch is saved where it was added', notes()[0] === before[0] + 1, say({ before, now: notes() }))
+  const asked = await v.main.js('globalThis.__asked'), at = asked.indexOf('switch')
+  ok('one-behind.flow.4 and its own save goes to main before the switch does', at > 0 && asked[at - 1] === before[0] + 1, say(asked))
   await v.js(`window.__m7aWorkspace().switchTo(${say(home)})`); await sleep(1500)
   }
 
