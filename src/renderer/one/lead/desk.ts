@@ -1,4 +1,4 @@
-import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, staffed, tasksOf, withTypedCheck, type Engines, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, takesWork, whoGoesOn } from '@shared/lead'
+import { freshName, LEAD_GOAL_MAX, look, makeLeadMoves, openRoom, staffed, tasksOf, withTypedCheck, type Engines, type LeadAsk, type LeadFacts, type LeadHand, type LeadPlan, type LeadPlanRequest, type LeadPlanResult, type NewTask, type Staffed, takesWork, whoGoesOn } from '@shared/lead'
 import { type AgentId, handoverState, makeMove, newRoom, ROOM_NAME_MAX, ROOM_RULE_WORDS, undoMove, type Room, type RoomRule } from '@shared/rooms'
 import type { PersistedTeammate } from '@shared/teammates'
 import type { RoomsClient } from '@renderer/rooms/rooms-client'
@@ -258,6 +258,27 @@ export function createDesk(doors: DeskDoors): Desk {
     return Promise.race([doors.engines().catch(() => NOTHING_KNOWN), late]).finally(() => clearTimeout(timer))
   }
 
+  /** One that had a profile is read again first, so what you changed a moment ago stays, and your choice comes before the lead's. */
+  async function saveMates(join: Staffed): Promise<void> {
+    for (const t of join.made) await doors.teammates.save(t)
+    for (const t of join.known) {
+      const now = (await doors.teammates.list()).find((x) => x.id === t.id)
+      if (now !== undefined && now.engine === undefined) await doors.teammates.save({ ...now, engine: t.engine })
+    }
+    if (join.made.length + join.known.length > 0) await doors.rosterChanged?.()
+  }
+  /** They did not join after all, so what was chosen for that goes too. */
+  async function unchoose(join: Staffed): Promise<void> {
+    if (join.known.length === 0) return
+    try {
+      for (const t of join.known) {
+        const now = (await doors.teammates.list()).find((x) => x.id === t.id)
+        if (now?.engine?.by === 'lead' && now.engine.at === t.engine?.at) await doors.teammates.save({ ...now, engine: undefined })
+      }
+      await doors.rosterChanged?.()
+    } catch { /* Its own page says what it runs on and why, and can put it back. */ }
+  }
+
   async function think(draftId: string): Promise<void> {
     const d = draftOf(draftId)
     if (d === undefined) return
@@ -296,12 +317,13 @@ export function createDesk(doors: DeskDoors): Desk {
   async function carryOut(draftId: string, alone: boolean): Promise<Said> {
     const d = draftOf(draftId)
     if (d?.plan === undefined) return no('There is no plan to start')
+    // First: nothing that is read below may be as old as this wait.
+    const on = await engines()
     const away = (): Said => { if (alone) patch(draftId, { held: true }); return no(AWAY) }
     if (!await doors.here()) return away()
     const plan = d.plan
     const stop = (reason: string): Said => { patch(draftId, { problem: reason, held: undefined }); return no(reason) }
     if (started(draftId)) { putBack(d); return finish(d) }
-    const on = await engines()
     let teammates: PersistedTeammate[]
     try { teammates = await doors.teammates.list() } catch (e) { return stop(`The agent profiles could not be read: ${e instanceof Error ? e.message : String(e)}`) }
     const opening = openRoom(doors.rooms.get() ?? [], plan, {
@@ -310,10 +332,9 @@ export function createDesk(doors: DeskDoors): Desk {
     if (!opening.ok) return stop(opening.reason)
     const join = staffed(doors.rooms.get() ?? [], teammates, opening.value, plan.tasks, on, doors.now())
     try {
-      for (const t of join.teammates) await doors.teammates.save(t)
-      if (join.teammates.length > 0) await doors.rosterChanged?.()
+      await saveMates(join)
     } catch (e) { return stop(`An agent could not be saved: ${e instanceof Error ? e.message : String(e)}`) }
-    if (!await doors.here()) return away()
+    if (!await doors.here()) { await unchoose(join); return away() }
     for (const t of opening.value.tasks) doors.addTask(t)
     const changed = await doors.rooms.change((rooms) => makeLeadMoves(rooms, join.moves, doors.now()))
     if (!changed.ok) {
@@ -322,6 +343,7 @@ export function createDesk(doors: DeskDoors): Desk {
       if (started(draftId)) return finish(d)
       // Nothing in the room names them, so nobody would ever do them.
       if (await doors.here()) for (const t of opening.value.tasks) doors.removeTask(t.id)
+      await unchoose(join)
       return stop(changed.reason)
     }
     // Put on the board by a start that failed, and taken out of the plan since.
@@ -396,6 +418,7 @@ export function createDesk(doors: DeskDoors): Desk {
       const held = state.drafts.filter((d) => d.plan !== undefined && (d.held || started(d.id)))
       // Not waited for: it takes its own turn, after this one.
       for (const d of held) { patch(d.id, { held: undefined }); void start(d.id, true) }
+      let on: Engines | undefined
       for (let i = 0; i < LOOKS_MAX; i += 1) {
         const teammates = await doors.teammates.list()
         if (!await doors.here()) return
@@ -406,21 +429,14 @@ export function createDesk(doors: DeskDoors): Desk {
         if (state.problem?.startsWith(LOOK_FAILED)) set({ problem: undefined })
         const { move, teammate } = seen
         if (move === undefined) return
-        let does = [move]
-        if (move.act.kind === 'hire') {
-          // Asked first, then read again: a profile somebody changed meanwhile is not put back.
-          const on = await engines(), roster = await doors.teammates.list(), { roomId } = move.act
-          if (!await doors.here()) return
-          const named = teammate === undefined ? [] : [{ ...teammate, name: roster.some((t) => t.name === teammate.name) ? freshName(roster.map((t) => t.name)) : teammate.name }]
-          const open = rooms.find((r) => r.id === roomId)?.plan.flatMap((w) => doors.titleOf(w.itemId) ?? []).map((title) => ({ title })) ?? []
-          const join = staffed(rooms, roster, { teammates: named, moves: [move] }, open, on, doors.now())
-          for (const t of join.teammates) await doors.teammates.save(t)
-          if (join.teammates.length > 0) await doors.rosterChanged?.()
-          does = join.moves
-        }
-        const made = await doors.rooms.change((now) => makeLeadMoves(now, does, doors.now()))
+        // Asked once, and then it looks again: you may have stopped the room, or brought somebody in, while the programs answered.
+        if (move.act.kind === 'hire' && on === undefined) { on = await engines(); continue }
+        const named = teammate === undefined ? [] : [{ ...teammate, name: teammates.some((t) => t.name === teammate.name) ? freshName(teammates.map((t) => t.name)) : teammate.name }]
+        const join = staffed(rooms, teammates, { teammates: named, moves: [move] }, [], on ?? NOTHING_KNOWN, doors.now())
+        await saveMates(join)
+        const made = await doors.rooms.change((now) => makeLeadMoves(now, join.moves, doors.now()))
         // The rooms moved on under it. Whatever changed them brings the next look.
-        if (!made.ok) return
+        if (!made.ok) { await unchoose(join); return }
       }
       set({ problem: 'The lead stopped, because it kept changing the same rooms' })
     }).catch((e: unknown) => set({ problem: `${LOOK_FAILED}: ${e instanceof Error ? e.message : String(e)}` })),
