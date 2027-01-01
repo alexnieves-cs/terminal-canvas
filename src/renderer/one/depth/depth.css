@@ -32,3 +32,5 @@
 
 /* Everything at once: beside the way to each level, and only where there is something to set. */
 [data-eight] .zd-all { position: absolute; top: var(--z-2); left: 88px; z-index: 20; -webkit-app-region: no-drag; }
+/* It ends at 306, and the level bar keeps clear of 246 (settings.css): long names took the bar's first word, the way back out, under it. */
+[data-eight]:has(.zd-all) .one-bar { padding-inline: 318px; }
