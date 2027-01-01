@@ -90,7 +90,7 @@ function Page(): JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div className="one" data-eight data-level={place.level}>
+    <div className="one" tabIndex={-1} data-eight data-level={place.level}>
       <main className="one__stage">
         <ZoomStage ref={zoom} place={place} go={setPlace} roomIds={['web', 'pay']} clear={{ top: 186, bottom: 132 }} lightsOf={() => []} nameOf={(p) => p.level}
           floor={() => <button data-room-card="web" onClick={() => setPlace({ level: 'room', roomId: 'web' })}>Web app</button>}

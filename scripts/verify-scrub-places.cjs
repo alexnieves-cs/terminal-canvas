@@ -140,7 +140,7 @@ async function scrollback() {
   try {
     const half = Math.floor(key.length / 2), a = key.slice(0, half + 8), b = key.slice(half + 8)
     // A blank after a colour inside the key; a cursor move or a cleared line right after it, with no blank to the end.
-    const ways = { colour: [`${a}\x1b[31m${b} after`, 'after'], 'long colour': [`${a}\x1b[38;2;10;20;30m${b} after`, 'after'], title: [`${a}\x1b]0;a title\x07${b} after`, 'after'], move: [`${key}\x1b[5;1Hafter`, 'after'], clear: [`${key}\x1b[2Kafter`, 'after'] }
+    const ways = { colour: [`${a}\x1b[31m${b} after`, 'after'], 'long colour': [`${a}\x1b[38;2;10;20;30m${b} after`, 'after'], title: [`${a}\x1b]0;a title\x07${b} after`, 'after'], grep: [`${a}\x1b[01;31m\x1b[K${b} after`, 'after'], 'grep end': [`${a}\x1b[m\x1b[K${b} after`, 'after'], tput: [`${a}\x1b(B\x1b[m${b} after`, 'after'], hide: [`${a}\x1b[?25l${b} after`, 'after'], move: [`${key}\x1b[5;1Hafter`, 'after'], clear: [`${key}\x1b[2Kafter`, 'after'] }
     for (const [name, [text, rest]] of Object.entries(ways)) {
       for (let into = 1; into < half; into++) {
         const log = M.createScrollbackLog({ dir: logs, tailWindowBytes: text.length - into }), id = `${name.replace(' ', '')}${into}`
@@ -150,7 +150,7 @@ async function scrollback() {
       }
     }
   } finally { rmSync(logs, { recursive: true, force: true }) }
-  ok('scrub-places.scrollback.1 the end of a log that starts inside a key shows no part of it: a colour or a title does not end the word, a cursor move or a cleared line does', bad.length === 0, say(bad))
+  ok('scrub-places.scrollback.1 the end of a log that starts inside a key shows no part of it: a code does not end the word, unless there is no blank and it moves the cursor or clears a line', bad.length === 0, say(bad))
 }
 
 scrollback().then(() => {

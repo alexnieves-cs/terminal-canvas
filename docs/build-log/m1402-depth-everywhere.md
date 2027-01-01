@@ -8,7 +8,7 @@ It shows only where there is something to set. Today that is an agent's own scre
 and its proof get depths from their own lanes, and need nothing more here.
 
 - It stands beside the level bar, and a long room or agent name took "Everything", the way back out, under it. The bar now
-  keeps clear of it on both sides.
+  keeps clear of it on both sides, and its first word is never cut.
 - In a window up to 1,000 wide it is not there: Settings moves to that corner. Each thing still has its own three marks.
 - It goes when the last thing with depths does, for one on the way out of a screen just after a press on it. The keyboard
   went with it, and Escape did nothing until a click. It now hands the keyboard back to the window.
@@ -16,7 +16,8 @@ and its proof get depths from their own lanes, and need nothing more here.
   its agent too.
 
 Also here, M1401's last leftover. When the last 64 KB of a terminal's log have no line end, the end that is shown starts
-after the first blank, so that it does not start inside a key. A colour or a title inside the key no longer counts as that
-blank. Any other code, such as a cursor move, does. A window of 64 KB with no such place in it at all is still shown as it is.
+after the first blank, so that it does not start inside a key. A colour, a title or any other code inside the key no longer
+counts as that blank. Only where there is no blank at all does a code that moves the cursor or clears a line count. A window
+with neither is still shown as it is.
 
-Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.
+Checks: `verify:one` `one.depth.1` to `.3`, `verify:one-depth` `depth.all.3`, `verify:one-depth-chat` `chat.whose.1`, `verify:scrub-places` `scrub-places.scrollback.1`.
