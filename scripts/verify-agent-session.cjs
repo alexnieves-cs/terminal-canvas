@@ -1641,10 +1641,10 @@ const isResult = (l) => l.includes('"type":"result"')
 
   const first = C.codexArgs({ cwd: '/w', text: 'hello there', resume: false, sessionId: '', agentOptions: { sandbox: 'workspace-write', model: 'o4' } })
   const later = C.codexArgs({ cwd: '/w', text: 'again', resume: true, sessionId: 'thread-1' })
-  ok('codex.1.e the first turn is `exec --json -C <cwd> --skip-git-repo-check` with the knobs and the prompt as the LAST argument; a later turn is `exec -C <cwd> resume <id> <prompt> --json`; the prompt is never on stdin',
+  ok('codex.1.e the first turn is `exec --json -C <cwd> --skip-git-repo-check` with the knobs and the prompt as the LAST argument; a later turn is `exec -C <cwd> resume … -- <id> <prompt>`; the prompt is never on stdin',
     first[0] === 'exec' && first.includes('--json') && first[first.indexOf('-C') + 1] === '/w' && first.includes('--skip-git-repo-check') &&
-      first[first.indexOf('--sandbox') + 1] === 'workspace-write' && first[first.indexOf('--model') + 1] === 'o4' && first[first.length - 1] === 'hello there' &&
-      later[0] === 'exec' && later[1] === '-C' && later[2] === '/w' && later[3] === 'resume' && later[4] === 'thread-1' && later[5] === 'again' && later.includes('--json'),
+      first[first.indexOf('--sandbox') + 1] === 'workspace-write' && first[first.indexOf('--model') + 1] === 'o4' && first.at(-2) === '--' && first.at(-1) === 'hello there' && later.at(-3) === '--' &&
+      later[0] === 'exec' && later[1] === '-C' && later[2] === '/w' && later[3] === 'resume' && later.at(-2) === 'thread-1' && later.at(-1) === 'again' && later.includes('--json'),
     JSON.stringify({ first, later }))
 
   // codex.1.f. `--ask-for-approval` is refused after `exec` (M723, 0.174.0), and in front of it codex-cli 0.180.0
@@ -1654,7 +1654,7 @@ const isResult = (l) => l.includes('"type":"result"')
   ok('codex.1.f an approval policy goes in as the setting, on the first turn and on a resume, and never as the flag codex ignores; the prompt stays last, and a resume in a folder with no repository is not refused',
     ruled[0] === 'exec' && ruled[ruled.indexOf('-c') + 1] === 'approval_policy="never"' && !ruled.concat(ruledLater).includes('--ask-for-approval') &&
       ruled[ruled.indexOf('--sandbox') + 1] === 'read-only' && ruled.indexOf('--sandbox') > ruled.indexOf('exec') && ruled[ruled.length - 1] === 'go' &&
-      JSON.stringify(ruledLater) === JSON.stringify(['exec', '-C', '/w', 'resume', 'thread-1', 'go on', '--json', '--skip-git-repo-check', '-c', 'approval_policy="on-request"']),
+      JSON.stringify(ruledLater) === JSON.stringify(['exec', '-C', '/w', 'resume', '--json', '--skip-git-repo-check', '-c', 'approval_policy="on-request"', '--', 'thread-1', 'go on']),
     JSON.stringify({ ruled, ruledLater }))
 }
 
@@ -1686,8 +1686,8 @@ const isResult = (l) => l.includes('"type":"result"')
 
   const r2 = manager.send('cx', 'again')
   const s2 = spawns[1]
-  ok('codex.2.c the second send spawns a NEW process with `exec resume <thread id> <prompt>`',
-    r2 === 'sent' && spawns.length === 2 && s2.args[0] === 'exec' && s2.args[3] === 'resume' && s2.args[4] === threadId && s2.args[5] === 'again' && s2.args.includes('--json') &&
+  ok('codex.2.c the second send spawns a NEW process with `exec -C <cwd> resume … -- <thread id> <prompt>`',
+    r2 === 'sent' && spawns.length === 2 && s2.args[0] === 'exec' && s2.args[3] === 'resume' && s2.args.at(-2) === threadId && s2.args.at(-1) === 'again' && s2.args.includes('--json') &&
       manager.get('cx').status === 'streaming',
     JSON.stringify({ r2, args: s2 && s2.args, status: manager.get('cx').status }))
 
@@ -1700,7 +1700,7 @@ const isResult = (l) => l.includes('"type":"result"')
   s2.proc.emitLines(codexFixture('resume.jsonl'))
   s2.proc.exit(0, null)
   ok('codex.2.e when the turn\'s process ends, the queued message spawns the next process (resume again) and the queue is never dropped as an exit would drop it',
-    spawns.length === 3 && spawns[2].args[3] === 'resume' && spawns[2].args[5] === 'queued one' && manager.get('cx').queued === 0 && manager.get('cx').turns === 2 &&
+    spawns.length === 3 && spawns[2].args[3] === 'resume' && spawns[2].args.at(-1) === 'queued one' && manager.get('cx').queued === 0 && manager.get('cx').turns === 2 &&
       !events.some((e) => e.id === 'cx' && e.type === 'queue-dropped'),
     JSON.stringify({ n: spawns.length, args: spawns[2] && spawns[2].args, snap: manager.get('cx') }))
 
@@ -1722,7 +1722,7 @@ const isResult = (l) => l.includes('"type":"result"')
     const spawnedEarly = w.spawns.length
     w.spawns[0].proc.exit(0, null)
     ok('codex.2.i a send between turn.completed and the process\'s exit QUEUES (the thread is still held) and is served by the exit — never answered sent with nothing spawned',
-      between === 'queued' && spawnedEarly === 1 && w.spawns.length === 2 && w.spawns[1].args[3] === 'resume' && w.spawns[1].args[5] === 'two',
+      between === 'queued' && spawnedEarly === 1 && w.spawns.length === 2 && w.spawns[1].args[3] === 'resume' && w.spawns[1].args.at(-1) === 'two',
       JSON.stringify({ between, spawnedEarly, n: w.spawns.length, args: w.spawns[1] && w.spawns[1].args }))
   }
   {
@@ -1759,7 +1759,7 @@ const isResult = (l) => l.includes('"type":"result"')
     rs.manager.send('old', 'again')
     rs.manager.send('new', 'first')
     ok('codex.2.l a codex session whose panel already has turns resumes the thread its record names on its FIRST send; one with none starts a thread',
-      rs.spawns[0].args[3] === 'resume' && rs.spawns[0].args[4] === 'thread-from-record' && rs.spawns[1].args[3] !== 'resume',
+      rs.spawns[0].args[3] === 'resume' && rs.spawns[0].args.at(-2) === 'thread-from-record' && rs.spawns[1].args[3] !== 'resume',
       JSON.stringify({ old: rs.spawns[0].args, fresh: rs.spawns[1].args }))
   }
 

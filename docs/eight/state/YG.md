@@ -1,11 +1,15 @@
 # YG: agents and plans
 
 **Done**
-- M1250: what an agent runs on is kept with it: `startOn`, `changeEngine`, `undoEngine` in `shared/agent-engine.ts`. A room of mixed agents works.
+- M1250 (#330): what an agent runs on is kept with it. Agents of different makers work in one room.
+
+- M1251 and M1252 (#344): model lists and plan use, only as the service reports them, and `staff`, which says who should run on what. The agent's profile, opened from its shape anywhere, and the Agents and plans part of Settings.
+
+**Now**
+- M1253: what a room does near a limit. Built; being joined to the runner (`ready`, and `full` for a turn that met the limit half way). YM said yes to both on 1 January, in its thread.
 
 **Next**
-- M1251: model lists and plan use, only as the service reports them, and who should run on what, for the lead to call.
-- Then the agent's profile, opened from its shape anywhere, and what a room does near a limit.
+- Which sides each program may take, and a start sheet that knows the agent's engine.
 
 **Blocked**
 - Nothing.
@@ -18,7 +22,6 @@
 - YS said yes to `CenterPages.tsx` and `useBoardVerbs.ts`, YM to the lines in `join` in `one/room/hands.ts` (24 December, by message).
 
 **For other lanes**
-- YA: a function that says who runs on what, with a reason, comes with M1251. Save the teammates it returns.
-- YM: `readyFor` in `one/agents/ready.ts` will answer your `ready(teammateId, item)`.
+- YA: a function that says who runs on what, with a reason, is there since M1251: `staff` in `shared/agent-choice.ts`. Save the teammates it returns.
 - YM, small: `refusals` in `one/room/talk.ts` takes a later run of the same command as your yes. Codex never asks in a lane, so there it is only a run.
 - YB: `toolFilePaths` in `shared/tool-index.ts` gives every file a Codex edit names. `one/screen/moments.ts` still reads one path only.

@@ -12,8 +12,17 @@ import type { Source } from './types'
  */
 export interface News { text: string; keys: string[]; /** Where it opens. Absent: there are several, and the answer lists them. */ from?: Source }
 
+/** An agent is seen to need you a moment before its request has a name. Told of the one, you are told of the other, as long as it is one: two that come together are news. */
+const unnamed = (key: string): string => key.slice(0, key.lastIndexOf('/') + 1)
+
 export function newsFor(waits: readonly Waits[], told: ReadonlySet<string>, looking: (w: Waits) => boolean): { news?: News; seen: string[] } {
-  const fresh = waits.filter((w) => w.keys.some((k) => !told.has(k))), seen = fresh.filter(looking).flatMap((w) => w.keys), left = fresh.filter((w) => !looking(w)), first = left[0]
+  const same = (w: Waits): boolean => w.keys.length === 1 && w.keys.every((k) => k.startsWith('asks/') && k !== unnamed(k) && told.has(unnamed(k)))
+  const fresh = waits.filter((w) => w.keys.some((k) => !told.has(k)))
+  return newsOf(fresh, (w) => same(w) || looking(w))
+}
+
+function newsOf(fresh: readonly Waits[], looking: (w: Waits) => boolean): { news?: News; seen: string[] } {
+  const seen = fresh.filter(looking).flatMap((w) => w.keys), left = fresh.filter((w) => !looking(w)), first = left[0]
   if (first === undefined) return { seen }
   return { seen, news: left.length === 1 ? { text: first.text, keys: first.keys, from: first.from } : { text: `${left.length} things wait for you.`, keys: left.flatMap((w) => w.keys) } }
 }
