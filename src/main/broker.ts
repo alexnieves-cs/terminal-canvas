@@ -263,15 +263,16 @@ export function createBroker(deps: BrokerDeps): Broker {
         inFlight -= 1
       }
       // Bytes, not UTF-16 units, and cut on a character boundary.
-      const raw = Buffer.from(answer.body, 'utf8')
+      // M1401. Scrubbed before the cut, which could leave the first half of a secret.
+      const safe = scrub(answer.body, resolved.secrets), raw = Buffer.from(safe, 'utf8')
       const truncated = raw.length > BROKER_BODY_MAX
-      const body = truncated ? raw.subarray(0, BROKER_BODY_MAX).toString('utf8').replace(/\uFFFD$/, '') : answer.body
+      const body = truncated ? raw.subarray(0, BROKER_BODY_MAX).toString('utf8').replace(/\uFFFD$/, '') : safe
       // A 401 seen HERE marks the credential rejected — the one place every
       // service call passes, so the Integrations page and a work panel cannot
       // show two states for one token.
       if (answer.status === 401) deps.store.markRejected(req.service)
       record(asked, answer.status, Buffer.byteLength(body))
-      return { ok: true, status: answer.status, body: scrub(body, resolved.secrets), truncated }
+      return { ok: true, status: answer.status, body, truncated }
     }
   }
 }

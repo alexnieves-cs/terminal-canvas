@@ -12,6 +12,8 @@
  * Pure: no DOM. `verify:ux ux.paste.*`.
  */
 
+import { outwardClip } from './outward'
+
 export interface PasteTaskSeed {
   title: string
   brief: string
@@ -21,7 +23,7 @@ const MAX_TITLE = 80
 
 function clip(line: string): string {
   const t = line.trim().replace(/\s+/g, ' ')
-  return t.length > MAX_TITLE ? `${t.slice(0, MAX_TITLE - 1)}…` : t
+  return outwardClip(t, MAX_TITLE)
 }
 
 /** A seed for New task from pasted text, or null when the text is none of the shapes it knows. */

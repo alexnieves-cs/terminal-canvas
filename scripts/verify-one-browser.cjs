@@ -63,6 +63,7 @@ const P = {
  '/far3': page('Far3', '<script>print();fetch("/printed")</script>'),
  '/theirs': page('Theirs', '<iframe src="' + OTHER.replace('127.0.0.1', 'localhost') + '/pw"></iframe>'),
  '/token': page('Token', '<p>ghp_' + 'A1b2C3d4E5'.repeat(4) + '</p><button>' + 'w'.repeat(380) + ' ghp_' + 'A1b2C3d4E5'.repeat(4) + '</button>'),
+ '/cut': page('Cut', '<p>ghp_' + 'A1b2C3d4E5'.repeat(4) + ' ' + 'blue mug '.repeat(20) + '$5</p><button>Buy now</button><p>Ships ' + 'by post '.repeat(21) + 'from us ghp_' + 'A1b2C3d4E5'.repeat(4) + '</p>'),
  '/nag': page('Nag', '<p>Nag</p><script>setInterval(()=>{location.href="' + OTHER + '/nag"},800)</script>')
 }
 let swaps = 0
@@ -443,6 +444,11 @@ app.whenReady().then(async () => {
     const last = /Saved to (.*)/.exec(third.text ?? '')?.[1]
     ok('one-browser.late.7 a press that only hears the no keeps no file for the next yes', /said no/.test(heardNo.why ?? '') && asked.length === 2 && last !== undefined && last.endsWith(asked[1].q.name) && fs.readFileSync(last, 'utf8') === 'note' && !fs.readdirSync(dirname(last)).some((f) => /evil|third/.test(f)), JSON.stringify({ heardNo, third, asked: asked.map((a) => a.q), dir: last && fs.readdirSync(dirname(last)) }))
   }
+  asked.length = 0
+  answer = () => false
+  await open('/cut', p)
+  await go({ do: 'click', ref: ref('button "Buy now"') }, p)
+  ok('one-browser.pay.5 words beside the button that were cut say so, and show no half of a key', asked.length === 1 && asked[0].q.near.startsWith('…') && asked[0].q.near.endsWith('$5') && asked[0].q.after.startsWith('Ships') && asked[0].q.after.endsWith('…') && !/A1b2|3d4E|ghp/.test(JSON.stringify(asked)), JSON.stringify(asked.map((a) => a.q)))
   answer = () => { throw new Error('no window') }
   const q = { panelId: 'q1', roomId: 'r5' }
   const faulty = await go({ do: 'open', url: `${OTHER}/q` }, q)

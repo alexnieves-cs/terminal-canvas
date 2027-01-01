@@ -61,7 +61,7 @@ export async function readBrowserPage(deps: BrowserReadDeps): Promise<BrowserRea
     text = Buffer.from(text, 'utf8').subarray(0, BROWSER_READ_MAX_BYTES).toString('utf8').replace(/�$/, '')
     truncated = true
   }
-  const gate = outward(text, `a remote page at ${browserHost(url)}`)
+  const gate = outward(text, `a remote page at ${browserHost(url)}`, truncated ? { end: true } : undefined)
   return {
     kind: 'read',
     text: gate.text,

@@ -177,11 +177,13 @@
     ],
     "YO": [
       "src/renderer/one/moving/**",
+      "src/renderer/one/yours/**",
       "src/shared/moving/**",
       "src/main/moving*.ts",
       "src/shared/layout-schema.ts",
       "src/shared/layout-schema/**",
-      "scripts/verify-one-moving*.cjs"
+      "scripts/verify-one-moving*.cjs",
+      "scripts/verify-one-yours*.cjs"
     ],
     "YP": [
       "src/phone/**",

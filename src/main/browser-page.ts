@@ -49,7 +49,9 @@ export const FACTS_FN = `function () {
         for (let n = walk[next](), k = 0; n && k < 400 && words.length < 25; n = walk[next](), k++) {
           const p = n.parentElement
           if (from.contains(n) || !p || is(p, 'script,style,noscript,template') || String(n.data).trim() === '') continue
-          const part = (next === 'nextNode' ? String(n.data).slice(0, 200) : String(n.data).slice(-200)).replace(/\\s+/g, ' ').trim()
+          // A word the cut fell in goes, and says so: it could be half a key.
+          const t = String(n.data)
+          const part = (t.length <= 200 ? t : next === 'nextNode' ? t.slice(0, 200).replace(/[\\x21-\\x7e]+$/, '') + '\u2026' : '\u2026' + t.slice(-200).replace(/^[\\x21-\\x7e]+/, '')).replace(/\\s+/g, ' ').trim()
           words = (next === 'nextNode' ? words + ' ' + part : part + ' ' + words).trim()
         }
       }
