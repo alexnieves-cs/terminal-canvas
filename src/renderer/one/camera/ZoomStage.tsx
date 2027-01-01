@@ -5,7 +5,7 @@ import { Ground, isStill, useStill, type GroundHandle, type GroundLight } from '
 import type { Place } from '../contract'
 import { maySlide, scrollsUnder, wheelMeans } from './gestures'
 import {
-  boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
+  boxOver, depthOf, drawnAt, flightMs, floorHome, floorTo, homeOf, inSteps, MEANT, nearestTo, pivotOf, planFloor, paperAt, restingLevel, shownAt, wordsAt, WORLD,
   type Box, type Clear, type FloorPlan
 } from './levels'
 import { setCoverMoving } from '@renderer/covered'
@@ -165,12 +165,12 @@ export function ZoomStage({ place, go, roomIds, clear, lightsOf, floor, part, na
       if (shown < 0.01 && el.contains(document.activeElement)) host.current?.focus({ preventScroll: true })
       el.style.visibility = shown < 0.01 ? 'hidden' : 'visible'
       if (p.level === 'floor') return
-      el.style.setProperty('--z-one-paper', paperAt(levelOf(p), depth).toFixed(3))
+      el.style.setProperty('--z-one-paper', inSteps(paperAt(levelOf(p), depth)))
       // Its corners are the corners of what it grows out of, not those shrunk with it.
       const chain = chainOf(p)
       el.style.setProperty('--z-one-shrunk', (boxOf(p).s / (chain[chain.length - 2] ?? WORLD).s).toFixed(4))
       const card = p.level === 'room' ? layers.current.get('floor')?.querySelector<HTMLElement>(`[data-room-card="${CSS.escape(p.roomId)}"]`) : null
-      card?.style.setProperty('--z-one-open', (off ? 0 : wordsAt(depth)).toFixed(3))
+      card?.style.setProperty('--z-one-open', inSteps(off ? 0 : wordsAt(depth)))
     }
     const depth = depthOf(view.scale, chainOf(deepest))
     draw({ level: 'floor' }, depth)

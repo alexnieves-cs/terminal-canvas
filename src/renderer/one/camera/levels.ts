@@ -65,6 +65,12 @@ export const paperAt = (i: number, depth: number): number => (i === 0 ? 0 : 1 - 
 /** How far a card's own words have gone as its room opens. Ahead of the room's coming, or the two are read through each other. */
 export const wordsAt = (depth: number): number => ramp(0.08, 0.4, depth)
 
+/**
+ * Both of those fade a part of a layer, not a layer, and the browser draws the part again for every new value: the
+ * paper is as large as the window. So they go in steps. (Each on a layer of its own was worse: see build log m1279.)
+ */
+export const inSteps = (v: number): string => String(Math.round(v * 8) / 8)
+
 /** A gesture that changed the scale by this much meant to change level. */
 export const MEANT = 1.1
 

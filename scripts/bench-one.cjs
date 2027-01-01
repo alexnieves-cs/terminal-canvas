@@ -66,8 +66,9 @@ const PARTS = {
 const KEPT = '.one-stage .one-layer { will-change: transform, opacity !important }'
 const NO_EDGE = '[data-eight] { --z-edge: 0 0 0 0 transparent !important; --z-edge-need: 0 0 0 0 transparent !important }'
 const NO_LIFT = '[data-eight] { --z-lift-0: 0 0 0 0 transparent !important; --z-lift-1: 0 0 0 0 transparent !important; --z-lift-2: 0 0 0 0 transparent !important }'
-const APART = '.one-stage[data-moving] .one-layer::before, .one-stage[data-moving] [data-room-card][style*="--z-one-open"] > * > * { will-change: opacity }'
-Object.assign(PARTS, { apart: APART, kept: KEPT, edges: NO_EDGE, lifts: NO_LIFT, keptflat: `${KEPT} ${PARTS.shadows}` })
+/* Nothing turns and nothing slides in while the camera moves: every one of those has a layer of its own. */
+const STILL = '.one-stage[data-moving] .one-layer *, .one-stage[data-moving] .one-layer *::before, .one-stage[data-moving] .one-layer *::after { animation: none !important }'
+Object.assign(PARTS, { still: STILL, kept: KEPT, edges: NO_EDGE, lifts: NO_LIFT, keptflat: `${KEPT} ${PARTS.shadows}` })
 const BUSY_BIN = join(R.ROOT, 'scripts', 'fixtures', 'busy-agent')
 
 function flags(argv) {
